@@ -2,6 +2,9 @@
 
 No-wallet liquidation risk and Fable 5.2 model sizing calculator for perpetual markets across Pacifica, Arcus, Variational, and RISEx, with instant dark PNG share card export.
 
+- **Live App:** https://crypto-mma.github.io/fable-desk/
+- **Repository:** https://github.com/crypto-mma/fable-desk
+
 ## Features
 
 - Instant 5-day and 20-day liquidation risk estimates for BTC, NVDA, MU, and SOXL (1x to 20x)
