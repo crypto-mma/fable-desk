@@ -5,6 +5,12 @@ import {
   VENUES,
   type VenueId,
 } from '../data/markets';
+import {
+  type LiveVenuesState,
+  type OutlierReason,
+  resolveVenueFreshness,
+  type VenueFreshness,
+} from './liveVenues';
 
 export type RiskTier = 'low' | 'caution' | 'high';
 
@@ -15,6 +21,8 @@ export interface CalculatorInput {
   leverage: number;
   riskPct: number;
   variationalTrap: boolean;
+  liveFeeds?: LiveVenuesState | null;
+  nowMs?: number;
 }
 
 export type FundingTag = 'lowest' | 'best_short' | null;
@@ -38,6 +46,11 @@ export interface VenueComparisonRow {
   /** Backwards-compatible alias: true only when LONG and lowest funding. */
   isLowestFunding: boolean;
   fundingTag: FundingTag;
+  freshness: VenueFreshness;
+  isOutlier: boolean;
+  outlierReasons: OutlierReason[];
+  markPrice: number | null;
+  spreadBps: number | null;
   noteEn?: string;
   noteKo?: string;
 }
@@ -239,31 +252,87 @@ export function evaluateVenues(
   leverage: number,
   variationalTrap: boolean,
   direction: Direction = 'LONG',
+  liveFeeds?: LiveVenuesState | null,
+  nowMs: number = Date.now(),
 ): VenueComparisonRow[] {
   const spec = MARKET_DATA[asset];
 
+  const resolvedPerVenue = VENUES.map((venue) => {
+    const base = spec.venues[venue];
+    const feed = liveFeeds?.[venue];
+    const freshness: VenueFreshness = feed
+      ? resolveVenueFreshness(feed, nowMs)
+      : 'snapshot';
+    const liveQuote =
+      freshness !== 'snapshot' ? feed?.quotes[asset] ?? null : null;
+
+    if (!base.listed) {
+      return {
+        venue,
+        base,
+        freshness,
+        liveQuote: null,
+        effectiveFundingAprPct: null,
+        effectiveRangeLabel: undefined,
+        effectiveExcludeFromBest: Boolean(base.excludeFromBestFunding),
+      };
+    }
+
+    if (liveQuote) {
+      return {
+        venue,
+        base,
+        freshness,
+        liveQuote,
+        effectiveFundingAprPct: liveQuote.fundingAprPct,
+        effectiveRangeLabel: undefined,
+        effectiveExcludeFromBest: false,
+      };
+    }
+
+    return {
+      venue,
+      base,
+      freshness: 'snapshot' as VenueFreshness,
+      liveQuote: null,
+      effectiveFundingAprPct: base.fundingAprPct,
+      effectiveRangeLabel: base.fundingRangeLabel,
+      effectiveExcludeFromBest: Boolean(base.excludeFromBestFunding),
+    };
+  });
+
   let bestFundingApr: number | null = null;
-  for (const venue of VENUES) {
-    const data = spec.venues[venue];
+  for (const item of resolvedPerVenue) {
     if (
-      data.listed &&
-      data.fundingAprPct !== null &&
-      !data.excludeFromBestFunding
+      item.base.listed &&
+      item.effectiveFundingAprPct !== null &&
+      !item.effectiveExcludeFromBest
     ) {
       if (bestFundingApr === null) {
-        bestFundingApr = data.fundingAprPct;
-      } else if (direction === 'LONG' && data.fundingAprPct < bestFundingApr) {
-        bestFundingApr = data.fundingAprPct;
-      } else if (direction === 'SHORT' && data.fundingAprPct > bestFundingApr) {
-        bestFundingApr = data.fundingAprPct;
+        bestFundingApr = item.effectiveFundingAprPct;
+      } else if (
+        direction === 'LONG' &&
+        item.effectiveFundingAprPct < bestFundingApr
+      ) {
+        bestFundingApr = item.effectiveFundingAprPct;
+      } else if (
+        direction === 'SHORT' &&
+        item.effectiveFundingAprPct > bestFundingApr
+      ) {
+        bestFundingApr = item.effectiveFundingAprPct;
       }
     }
   }
 
-  return VENUES.map((venue) => {
-    const data = spec.venues[venue];
-    const excluded = Boolean(data.excludeFromBestFunding);
-    if (!data.listed || data.mm === null || data.maxLeverage === null || data.fundingAprPct === null) {
+  return resolvedPerVenue.map((item) => {
+    const { venue, base: data, freshness, liveQuote } = item;
+    const excluded = item.effectiveExcludeFromBest;
+    if (
+      !data.listed ||
+      data.mm === null ||
+      data.maxLeverage === null ||
+      item.effectiveFundingAprPct === null
+    ) {
       return {
         venue,
         listed: false,
@@ -277,9 +346,15 @@ export function evaluateVenues(
         isBestFunding: false,
         isLowestFunding: false,
         fundingTag: null,
+        freshness,
+        isOutlier: false,
+        outlierReasons: [],
+        markPrice: null,
+        spreadBps: null,
       };
     }
 
+    const fundingAprPct = item.effectiveFundingAprPct;
     const exceedsMax = leverage > data.maxLeverage;
     const isVariational = venue === 'Variational';
     const effectiveMm = isVariational
@@ -306,7 +381,7 @@ export function evaluateVenues(
     const isBest =
       !excluded &&
       bestFundingApr !== null &&
-      Math.abs(data.fundingAprPct - bestFundingApr) < EPSILON;
+      Math.abs(fundingAprPct - bestFundingApr) < EPSILON;
 
     const fundingTag: FundingTag = isBest
       ? direction === 'SHORT'
@@ -314,16 +389,16 @@ export function evaluateVenues(
         : 'lowest'
       : null;
 
-    const funding8hPct = data.fundingRangeLabel
+    const funding8hPct = item.effectiveRangeLabel
       ? null
-      : data.fundingAprPct / 1095;
+      : fundingAprPct / 1095;
 
     return {
       venue,
       listed: true,
-      fundingAprPct: data.fundingAprPct,
+      fundingAprPct,
       funding8hPct,
-      fundingRangeLabel: data.fundingRangeLabel,
+      fundingRangeLabel: item.effectiveRangeLabel,
       excludeFromBestFunding: excluded,
       mmPct: effectiveMm * 100,
       maxLeverage: data.maxLeverage,
@@ -334,8 +409,13 @@ export function evaluateVenues(
       isBestFunding: isBest,
       isLowestFunding: fundingTag === 'lowest',
       fundingTag,
-      noteEn: data.noteEn,
-      noteKo: data.noteKo,
+      freshness,
+      isOutlier: liveQuote?.isOutlier ?? false,
+      outlierReasons: liveQuote?.outlierReasons ?? [],
+      markPrice: liveQuote?.markPrice ?? null,
+      spreadBps: liveQuote?.spreadBps ?? null,
+      noteEn: liveQuote ? undefined : data.noteEn,
+      noteKo: liveQuote ? undefined : data.noteKo,
     };
   });
 }
@@ -410,6 +490,8 @@ export function calculateDeskResult(input: CalculatorInput): DeskCalculation {
     leverage,
     input.variationalTrap,
     input.direction,
+    input.liveFeeds,
+    input.nowMs,
   );
   const safeSizing = calcSafeSizing(
     input.asset,
