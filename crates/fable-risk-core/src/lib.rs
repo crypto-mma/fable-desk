@@ -253,6 +253,13 @@ pub fn run_monte_carlo(params: SimulationParams) -> SimulationOutput {
     } else {
         0.0
     };
+    // Isolated margin liq: 1 + L*(S - 1) - cf <= MM * L * S
+    // Price-drop-basis funding deduction: (cf / L) / (1 - MM) = ((step + 1) * signed_funding / steps_per_year) / (1 - MM).
+    let funding_d_step = if params.include_funding {
+        (signed_funding / steps_per_year) / (1.0 - mm)
+    } else {
+        0.0
+    };
 
     let mut rng = Xoshiro256PlusPlus::from_seed(params.seed);
 
@@ -272,8 +279,9 @@ pub fn run_monte_carlo(params: SimulationParams) -> SimulationOutput {
     for step in 0..HORIZON_STEPS {
         let cf = ((step + 1) as f64) * f_dt;
         cum_funding_arr[step] = cf;
-        let eff_d = (d_liq - cf).max(0.0);
-        funding_exhausted_arr[step] = cf >= d_liq;
+        let funding_d = ((step + 1) as f64) * funding_d_step;
+        let eff_d = (d_liq - funding_d).max(0.0);
+        funding_exhausted_arr[step] = funding_d >= d_liq;
         let thresh = if params.is_short {
             1.0 + eff_d
         } else {
@@ -913,6 +921,63 @@ mod tests {
             "Expected negative funding on SHORT to raise 60d liq prob: neg={:.2}% vs zero={:.2}%",
             r_neg.liq_prob_60d,
             r0.liq_prob_60d
+        );
+    }
+
+    #[test]
+    fn reverse_btc_20x_long_zero_vol_funding_drag_unit() {
+        let out = run_monte_carlo(SimulationParams {
+            steps_per_year: 365.0,
+            annual_vol: 0.0,
+            nu: 5.0,
+            leverage: 20.0,
+            mm: 0.01,
+            is_short: false,
+            is_soxl: false,
+            funding_apr: 0.1095, // +10.95% APR
+            include_funding: true,
+            paths: DEFAULT_PATHS,
+            seed: DEFAULT_SEED,
+        });
+        // Exhaustion occurs around (1/20 - 0.01) / (0.1095 / 365) = 133.33 days (> 60d horizon)
+        assert_eq!(out.liq_prob_5d, 0.0);
+        assert_eq!(out.liq_prob_20d, 0.0);
+        assert_eq!(out.liq_prob_60d, 0.0);
+        assert!(out.median_days_to_liq.is_none());
+        // Margin-unit equity after 60d funding: 1 - 60 * (0.1095 / 365) * 20 = 0.64 -> -36.0%
+        assert!(
+            (out.median_return_pct - (-36.0)).abs() < 1e-6,
+            "Expected -36.0% margin-unit return, got {:.6}%",
+            out.median_return_pct
+        );
+    }
+
+    #[test]
+    fn reverse_soxl_5x_short_zero_vol_funding_exhaustion_day() {
+        let out = run_monte_carlo(SimulationParams {
+            steps_per_year: 252.0,
+            annual_vol: 0.0,
+            nu: 5.0,
+            leverage: 5.0,
+            mm: 0.025,
+            is_short: true,
+            is_soxl: true,
+            funding_apr: -1.3543, // -135.43% APR: shorts pay funding
+            include_funding: true,
+            paths: DEFAULT_PATHS,
+            seed: DEFAULT_SEED,
+        });
+        // Exhaustion occurs at (1/5 - 0.025) / (1.3543 / 252) = 32.563 trading days -> day 33
+        assert_eq!(out.liq_prob_5d, 0.0);
+        assert_eq!(out.liq_prob_20d, 0.0);
+        assert_eq!(out.liq_prob_60d, 100.0);
+        let med_day = out
+            .median_days_to_liq
+            .expect("Expected deterministic liquidation day");
+        assert!(
+            (32.0..=33.0).contains(&med_day),
+            "Expected liquidation around trading day 32-33, got {:.2}",
+            med_day
         );
     }
 
