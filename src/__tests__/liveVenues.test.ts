@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateVenues } from '../lib/calculator';
+import { evaluateVenues, selectRefFundingAprPct } from '../lib/calculator';
 import {
   AUTO_REFRESH_INTERVAL_MS,
   MIN_AUTO_REFRESH_INTERVAL_MS,
@@ -7,13 +7,17 @@ import {
   annualizeFunding8hPct,
   clampFundingAprPctForWasm,
   clampRefreshIntervalMs,
+  createSnapshotVenuesState,
   detectQuoteOutlier,
   fetchAllLiveVenues,
+  formatKstHHMM,
+  formatVenueSourceLine,
   parseArcusPayload,
   parsePacificaPayload,
   parseRisexPayload,
   parseVariationalPayload,
   resolveVenueFreshness,
+  summarizeVenueSources,
 } from '../lib/liveVenues';
 import {
   getDefaultWasmSeed,
@@ -241,6 +245,122 @@ describe('liveVenues funding annualization, outlier detection, and freshness', (
     expect(byVenue.RISEx.freshness).toBe('snapshot');
     expect(byVenue.RISEx.fundingAprPct).toBeCloseTo(1.3, 4);
     expect(byVenue.Arcus.freshness).toBe('snapshot');
+  });
+
+  it('excludes isOutlier venues from isBestFunding and selectRefFundingAprPct whenever non-outlier venues exist', () => {
+    const t0 = Date.UTC(2026, 11, 18, 5, 15, 0); // 14:15 KST
+    const feeds = createSnapshotVenuesState();
+    feeds.Pacifica = {
+      ...feeds.Pacifica,
+      source: 'live',
+      fetchedAtMs: t0,
+      quotes: parsePacificaPayload({
+        success: true,
+        data: [{ symbol: 'BTC', funding: '0.0000125', mark: '95000' }], // +10.95%
+      }),
+    };
+    feeds.Variational = {
+      ...feeds.Variational,
+      source: 'live',
+      fetchedAtMs: t0,
+      quotes: parseVariationalPayload({
+        listings: [
+          {
+            ticker: 'BTC-PERP',
+            mark_price: '95000',
+            base_spread_bps: '160', // Outlier spread > 100 bps with ultra-low -50% APR
+            funding: {
+              interval_seconds: 28800,
+              last: { interval_rate: '-0.00045662', annualized_rate: '-0.50' },
+            },
+          },
+        ],
+      }),
+    };
+    feeds.Arcus = {
+      ...feeds.Arcus,
+      source: 'live',
+      fetchedAtMs: t0,
+      quotes: parseArcusPayload({
+        markets: [
+          {
+            baseAsset: 'BTC',
+            fundingRate: '0.0005', // +438% APR -> Outlier funding > 200%
+            markPrice: '95000',
+            maintenanceMarginFraction: '0.016667',
+            initialMarginFraction: '0.025',
+          },
+        ],
+      }),
+    };
+
+    // LONG: Variational (-50%, outlier spread) must NOT win lowest funding; RISEx (1.30%, non-outlier) wins.
+    const longRows = evaluateVenues('BTC', 5, false, 'LONG', feeds, t0);
+    const longByVenue = Object.fromEntries(longRows.map((r) => [r.venue, r]));
+    expect(longByVenue.Variational.isOutlier).toBe(true);
+    expect(longByVenue.Variational.isBestFunding).toBe(false);
+    expect(longByVenue.Variational.isLowestFunding).toBe(false);
+    expect(longByVenue.Variational.fundingTag).toBeNull();
+    expect(longByVenue.RISEx.isBestFunding).toBe(true);
+    expect(longByVenue.RISEx.fundingTag).toBe('lowest');
+    expect(selectRefFundingAprPct(longRows)).toBeCloseTo(1.3, 4);
+
+    // SHORT: Arcus (+438%, outlier funding) must NOT win best_short; Pacifica (10.95%, non-outlier) wins.
+    const shortRows = evaluateVenues('BTC', 5, false, 'SHORT', feeds, t0);
+    const shortByVenue = Object.fromEntries(shortRows.map((r) => [r.venue, r]));
+    expect(shortByVenue.Arcus.isOutlier).toBe(true);
+    expect(shortByVenue.Arcus.isBestFunding).toBe(false);
+    expect(shortByVenue.Arcus.fundingTag).toBeNull();
+    expect(shortByVenue.Pacifica.isBestFunding).toBe(true);
+    expect(shortByVenue.Pacifica.fundingTag).toBe('best_short');
+    expect(selectRefFundingAprPct(shortRows)).toBeCloseTo(10.95, 4);
+  });
+
+  it('formats dynamic Live + Snapshot source summaries cleanly in EN and KO', () => {
+    const tKst = Date.UTC(2026, 11, 18, 5, 25, 0); // 14:25 KST
+    expect(formatKstHHMM(tKst)).toBe('14:25');
+
+    const allSnapshot = summarizeVenueSources([
+      { venue: 'Pacifica', listed: true, freshness: 'snapshot', fetchedAtMs: null },
+      { venue: 'Arcus', listed: true, freshness: 'snapshot', fetchedAtMs: null },
+      { venue: 'Variational', listed: true, freshness: 'snapshot', fetchedAtMs: null },
+      { venue: 'RISEx', listed: true, freshness: 'snapshot', fetchedAtMs: null },
+    ]);
+    expect(allSnapshot.mode).toBe('all_snapshot');
+    expect(formatVenueSourceLine(allSnapshot, 'en')).toBe(
+      'Snapshot 2026-12-18 KST · Public venue data',
+    );
+    expect(formatVenueSourceLine(allSnapshot, 'ko')).toBe(
+      '스냅샷 2026-12-18 KST · 거래소 공개 데이터',
+    );
+
+    const mixed = summarizeVenueSources([
+      { venue: 'Pacifica', listed: true, freshness: 'live', fetchedAtMs: tKst },
+      { venue: 'Arcus', listed: true, freshness: 'live', fetchedAtMs: tKst },
+      { venue: 'Variational', listed: true, freshness: 'live', fetchedAtMs: tKst },
+      { venue: 'RISEx', listed: true, freshness: 'snapshot', fetchedAtMs: null },
+    ]);
+    expect(mixed.mode).toBe('mixed');
+    expect(formatVenueSourceLine(mixed, 'en')).toBe(
+      'Funding: 3 live (14:25 KST), RISEx snapshot 2026-12-18',
+    );
+    expect(formatVenueSourceLine(mixed, 'ko')).toBe(
+      '펀딩: 3곳 실시간 (14:25 KST), RISEx 스냅샷 2026-12-18',
+    );
+
+    const allLive = summarizeVenueSources([
+      { venue: 'Pacifica', listed: true, freshness: 'live', fetchedAtMs: tKst },
+      { venue: 'Arcus', listed: true, freshness: 'live', fetchedAtMs: tKst },
+      { venue: 'Variational', listed: true, freshness: 'live', fetchedAtMs: tKst },
+      { venue: 'RISEx', listed: true, freshness: 'live', fetchedAtMs: tKst },
+    ]);
+    expect(allLive.mode).toBe('all_live');
+    expect(formatVenueSourceLine(allLive, 'en')).toBe(
+      'Funding: 4 live (14:25 KST)',
+    );
+    expect(formatVenueSourceLine(allLive, 'ko')).toBe(
+      '펀딩: 4곳 실시간 (14:25 KST)',
+    );
   });
 });
 

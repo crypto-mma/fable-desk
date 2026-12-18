@@ -1,6 +1,7 @@
 import {
   ASSETS,
   type AssetId,
+  type Lang,
   SNAPSHOT_TIMESTAMP_KST,
   VENUES,
   type VenueId,
@@ -489,6 +490,93 @@ export async function fetchAllLiveVenues(options?: {
   return next;
 }
 
+export const SNAPSHOT_DATE_ISO = '2026-12-18';
+
 export function getSnapshotBadgeDate(): string {
   return SNAPSHOT_TIMESTAMP_KST;
+}
+
+/** Formats a UTC epoch ms timestamp into KST (UTC+9) HH:MM string deterministically. */
+export function formatKstHHMM(timestampMs: number): string {
+  const kstDate = new Date(timestampMs + 9 * 60 * 60 * 1000);
+  const hh = String(kstDate.getUTCHours()).padStart(2, '0');
+  const mm = String(kstDate.getUTCMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export type VenueSourceMode = 'all_live' | 'mixed' | 'all_snapshot';
+
+export interface VenueSourceSummary {
+  mode: VenueSourceMode;
+  liveCount: number;
+  snapshotVenues: VenueId[];
+  latestFetchedAtMs: number | null;
+  latestTimeKst: string | null;
+}
+
+export function summarizeVenueSources(
+  venues: ReadonlyArray<{
+    venue: VenueId;
+    listed: boolean;
+    freshness: VenueFreshness;
+    fetchedAtMs: number | null;
+  }>,
+): VenueSourceSummary {
+  const listed = venues.filter((v) => v.listed);
+  let liveCount = 0;
+  const snapshotVenues: VenueId[] = [];
+  let latestFetchedAtMs: number | null = null;
+
+  for (const row of listed) {
+    if (row.freshness !== 'snapshot') {
+      liveCount += 1;
+      if (
+        row.fetchedAtMs !== null &&
+        (latestFetchedAtMs === null || row.fetchedAtMs > latestFetchedAtMs)
+      ) {
+        latestFetchedAtMs = row.fetchedAtMs;
+      }
+    } else {
+      snapshotVenues.push(row.venue);
+    }
+  }
+
+  const mode: VenueSourceMode =
+    liveCount === 0
+      ? 'all_snapshot'
+      : snapshotVenues.length === 0
+        ? 'all_live'
+        : 'mixed';
+
+  return {
+    mode,
+    liveCount,
+    snapshotVenues,
+    latestFetchedAtMs,
+    latestTimeKst:
+      latestFetchedAtMs !== null ? formatKstHHMM(latestFetchedAtMs) : null,
+  };
+}
+
+export function formatVenueSourceLine(
+  summary: VenueSourceSummary,
+  lang: Lang,
+): string {
+  if (summary.mode === 'all_snapshot') {
+    return lang === 'ko'
+      ? `스냅샷 ${SNAPSHOT_TIMESTAMP_KST} · 거래소 공개 데이터`
+      : `Snapshot ${SNAPSHOT_TIMESTAMP_KST} · Public venue data`;
+  }
+  const timeLabel = summary.latestTimeKst
+    ? `${summary.latestTimeKst} KST`
+    : SNAPSHOT_TIMESTAMP_KST;
+  if (summary.mode === 'all_live') {
+    return lang === 'ko'
+      ? `펀딩: ${summary.liveCount}곳 실시간 (${timeLabel})`
+      : `Funding: ${summary.liveCount} live (${timeLabel})`;
+  }
+  const snapNames = summary.snapshotVenues.join(', ');
+  return lang === 'ko'
+    ? `펀딩: ${summary.liveCount}곳 실시간 (${timeLabel}), ${snapNames} 스냅샷 ${SNAPSHOT_DATE_ISO}`
+    : `Funding: ${summary.liveCount} live (${timeLabel}), ${snapNames} snapshot ${SNAPSHOT_DATE_ISO}`;
 }

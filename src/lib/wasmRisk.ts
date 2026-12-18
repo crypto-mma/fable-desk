@@ -117,6 +117,7 @@ export interface WasmMonteCarloResult {
   stepsPerYear: number;
   annualVol: number;
   nu: number;
+  isSoxl: boolean;
   fundingAprDecimal: number;
   includeFunding: boolean;
 }
@@ -232,6 +233,7 @@ export function runWasmMonteCarlo(
       stepsPerYear: profile.stepsPerYear,
       annualVol: profile.annualVol,
       nu: profile.nu,
+      isSoxl: profile.isSoxl,
       fundingAprDecimal: clampedFunding,
       includeFunding: req.includeFunding,
     };
