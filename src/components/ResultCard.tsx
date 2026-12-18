@@ -1,9 +1,28 @@
-import type { DeskCalculation, RiskTier } from '../lib/calculator';
+import {
+  type DeskCalculation,
+  getRiskTier,
+  type RiskTier,
+} from '../lib/calculator';
 import type { CopyDict } from '../lib/i18n';
+import type { WasmMonteCarloResult } from '../lib/wasmRisk';
 
 interface ResultCardProps {
   result: DeskCalculation;
+  mc: WasmMonteCarloResult | null;
+  mcError: string | null;
   copy: CopyDict;
+}
+
+function formatMs(ms: number): string {
+  if (!Number.isFinite(ms)) return '0';
+  if (ms < 10) return ms.toFixed(1);
+  return String(Math.round(ms));
+}
+
+function formatSignedPct(val: number): string {
+  const rounded = val.toFixed(1);
+  if (val > 0) return `+${rounded}%`;
+  return `${rounded}%`;
 }
 
 function tierClasses(tier: RiskTier): {
@@ -32,11 +51,15 @@ function tierClasses(tier: RiskTier): {
   };
 }
 
-export function ResultCard({ result, copy }: ResultCardProps) {
+export function ResultCard({ result, mc, mcError, copy }: ResultCardProps) {
   const meta5d = tierClasses(result.tier5d);
   const meta20d = tierClasses(result.tier20d);
   const label5d = copy.tierLabels[result.tier5d];
   const label20d = copy.tierLabels[result.tier20d];
+
+  const mc5dTier = mc ? tierClasses(getRiskTier(mc.liqProb5d)) : null;
+  const mc20dTier = mc ? tierClasses(getRiskTier(mc.liqProb20d)) : null;
+  const mc60dTier = mc ? tierClasses(getRiskTier(mc.liqProb60d)) : null;
 
   return (
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-5">
@@ -120,6 +143,124 @@ export function ResultCard({ result, copy }: ResultCardProps) {
             style={{ width: `${Math.min(100, Math.max(0, result.risk20d))}%` }}
           />
         </div>
+      </div>
+
+      {/* Integrated 60-day Monte Carlo Stress Test Line + Collapsed Methodology Accordion */}
+      <div className="pt-4 border-t border-divider flex flex-col gap-2.5">
+        {mcError ? (
+          <p data-testid="mc-error" className="text-[13px] text-risk-high">
+            {mcError}
+          </p>
+        ) : mc ? (
+          <p
+            data-testid="mc-60d-stress-line"
+            className="text-[13px] sm:text-[14px] leading-5 font-medium text-ink tabular-nums"
+          >
+            {copy.stressTest60dLine(Math.round(mc.liqProb60d))}
+          </p>
+        ) : (
+          <p className="text-[13px] leading-5 text-[#4E5968]">
+            {copy.mcLoading}
+          </p>
+        )}
+
+        <details data-testid="mc-methodology-details" className="group">
+          <summary className="list-none cursor-pointer inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#4E5968] hover:text-ink transition-colors select-none">
+            <span>{copy.howCalculatedLabel}</span>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="transition-transform group-open:rotate-180"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </summary>
+
+          {mc && mc5dTier && mc20dTier && mc60dTier && (
+            <div className="mt-3 p-3.5 sm:p-4 rounded-xl bg-[#F5F7FA] flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  data-testid="mc-elapsed-badge"
+                  className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-card border border-divider text-[#4E5968] text-[11px] font-semibold leading-4 tabular-nums"
+                >
+                  {copy.mcEngineBadge(formatMs(mc.elapsedMs))}
+                </span>
+              </div>
+
+              <p
+                data-testid="mc-params-line"
+                className="text-[12px] leading-4 font-medium text-[#4E5968] tabular-nums"
+              >
+                {copy.mcParamsLine(
+                  `${Math.round(mc.annualVol * 100)}%`,
+                  mc.nu.toFixed(1),
+                  mc.includeFunding,
+                  `${mc.fundingAprDecimal >= 0 ? '+' : ''}${(mc.fundingAprDecimal * 100).toFixed(1)}%`,
+                  mc.isSoxl,
+                )}
+              </p>
+
+              {/* 5d / 20d / 60d MC Detail Tiles (Pretendard tabular + risk-tier ink) */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2.5 rounded-lg bg-card border border-divider flex flex-col gap-0.5">
+                  <span className="text-[11px] font-semibold text-secondary">
+                    {copy.mcLiq5d}
+                  </span>
+                  <span
+                    data-testid="mc-liq-5d"
+                    className={`font-sans text-[19px] sm:text-[21px] leading-7 font-bold tabular-nums ${mc5dTier.text}`}
+                  >
+                    {mc.liqProb5d.toFixed(1)}%
+                  </span>
+                </div>
+
+                <div className="p-2.5 rounded-lg bg-card border border-divider flex flex-col gap-0.5">
+                  <span className="text-[11px] font-semibold text-secondary">
+                    {copy.mcLiq20d}
+                  </span>
+                  <span
+                    data-testid="mc-liq-20d"
+                    className={`font-sans text-[19px] sm:text-[21px] leading-7 font-bold tabular-nums ${mc20dTier.text}`}
+                  >
+                    {mc.liqProb20d.toFixed(1)}%
+                  </span>
+                </div>
+
+                <div className="p-2.5 rounded-lg bg-card border border-divider flex flex-col gap-0.5">
+                  <span className="text-[11px] font-semibold text-secondary">
+                    {copy.mcLiq60d}
+                  </span>
+                  <span
+                    data-testid="mc-liq-60d"
+                    className={`font-sans text-[19px] sm:text-[21px] leading-7 font-bold tabular-nums ${mc60dTier.text}`}
+                  >
+                    {mc.liqProb60d.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Optional Tail-Loss Summary + Full Margin Loss Note */}
+              <div className="pt-2 border-t border-divider/80 flex flex-col gap-1 text-[12px] leading-[18px] text-[#4E5968] tabular-nums">
+                <p data-testid="mc-tail-summary" className="font-medium text-ink">
+                  {copy.mcVar95} {formatSignedPct(mc.p05ReturnPct)} ·{' '}
+                  {copy.mcCvar95} {formatSignedPct(mc.cvar95Pct)} ·{' '}
+                  {copy.mcMaxDd95} {mc.p95MaxDdPct.toFixed(1)}%
+                </p>
+                <p>{copy.mcTailLossNote}</p>
+                <p data-testid="mc-methodology-note">
+                  {copy.mcMethodologyNote}
+                </p>
+              </div>
+            </div>
+          )}
+        </details>
       </div>
     </section>
   );

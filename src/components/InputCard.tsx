@@ -447,6 +447,7 @@ export function InputCard({
               {copy.volPresetActiveParams(
                 `${Math.round(activeMcParams.annualVol * 100)}%`,
                 activeMcParams.nu.toFixed(1),
+                activeMcParams.isSoxl,
               )}
             </p>
           </div>

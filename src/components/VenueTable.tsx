@@ -1,6 +1,7 @@
 import type { Direction, Lang } from '../data/markets';
 import type { VenueComparisonRow } from '../lib/calculator';
 import { type CopyDict, getNegativeFundingLabel } from '../lib/i18n';
+import type { VenueSourceSummary } from '../lib/liveVenues';
 
 interface VenueTableProps {
   venues: VenueComparisonRow[];
@@ -8,6 +9,7 @@ interface VenueTableProps {
   variationalTrap: boolean;
   lang: Lang;
   copy: CopyDict;
+  sourceSummary: VenueSourceSummary;
   isRefreshing: boolean;
   onRefresh: () => void;
 }
@@ -18,6 +20,7 @@ export function VenueTable({
   variationalTrap,
   lang,
   copy,
+  sourceSummary,
   isRefreshing,
   onRefresh,
 }: VenueTableProps) {
@@ -32,34 +35,44 @@ export function VenueTable({
 
   return (
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[17px] leading-6 font-semibold tracking-tight text-ink">
           {copy.tableTitle}
         </h2>
-        <button
-          type="button"
-          data-testid="refresh-venues-btn"
-          disabled={isRefreshing}
-          onClick={onRefresh}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-canvas border border-divider text-[12px] font-semibold text-secondary hover:text-ink disabled:opacity-60 transition-colors"
-        >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className={isRefreshing ? 'animate-spin' : undefined}
+        <div className="flex items-center gap-2 ml-auto">
+          <span
+            data-testid="venues-updated-at"
+            className="text-[12px] leading-4 font-medium text-[#4E5968] tabular-nums whitespace-nowrap"
           >
-            <polyline points="23 4 23 10 17 10" />
-            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-          </svg>
-          <span>{isRefreshing ? copy.refreshingBtn : copy.refreshBtn}</span>
-        </button>
+            {sourceSummary.latestTimeKst
+              ? copy.updatedAtKst(sourceSummary.latestTimeKst)
+              : copy.snapshotAtShort}
+          </span>
+          <button
+            type="button"
+            data-testid="refresh-venues-btn"
+            disabled={isRefreshing}
+            onClick={onRefresh}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-canvas border border-divider text-[12px] font-semibold text-secondary hover:text-ink disabled:opacity-60 transition-colors whitespace-nowrap"
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className={isRefreshing ? 'animate-spin' : undefined}
+            >
+              <polyline points="23 4 23 10 17 10" />
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+            </svg>
+            <span>{isRefreshing ? copy.refreshingBtn : copy.refreshBtn}</span>
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto -mx-1 px-1">
@@ -97,11 +110,16 @@ export function VenueTable({
                 );
               }
 
+              const isSnapshotWinner = row.freshness === 'snapshot';
               const bestTagText =
                 row.fundingTag === 'best_short'
-                  ? copy.tagBestForShort
+                  ? isSnapshotWinner
+                    ? copy.tagBestForShortSnapshot
+                    : copy.tagBestForShort
                   : row.fundingTag === 'lowest'
-                    ? copy.tagLowestFunding
+                    ? isSnapshotWinner
+                      ? copy.tagLowestFundingSnapshot
+                      : copy.tagLowestFunding
                     : null;
 
               const aprDisplay = row.fundingRangeLabel
@@ -140,7 +158,7 @@ export function VenueTable({
                           }
                           className={
                             row.freshness === 'live'
-                              ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full risk-low-badge text-[10px] font-semibold leading-3.5 whitespace-nowrap'
+                              ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-canvas border border-divider text-[10px] font-semibold leading-3.5 text-ink whitespace-nowrap'
                               : row.freshness === 'stale'
                                 ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full risk-caution-badge text-[10px] font-semibold leading-3.5 whitespace-nowrap'
                                 : 'inline-flex items-center px-1.5 py-0.5 rounded-full bg-canvas border border-divider text-[10px] font-semibold leading-3.5 text-[#4E5968] whitespace-nowrap'
@@ -148,7 +166,7 @@ export function VenueTable({
                         >
                           {row.freshness === 'live' && (
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-risk-low"
+                              className="w-1.5 h-1.5 rounded-full bg-[#6B7684]"
                               aria-hidden="true"
                             />
                           )}

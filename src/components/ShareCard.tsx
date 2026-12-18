@@ -2,6 +2,10 @@ import { forwardRef } from 'react';
 import type { CardAspect, Lang } from '../data/markets';
 import type { DeskCalculation, RiskTier } from '../lib/calculator';
 import { type CopyDict, getNegativeFundingLabel } from '../lib/i18n';
+import {
+  formatVenueSourceLine,
+  summarizeVenueSources,
+} from '../lib/liveVenues';
 import type { WasmMonteCarloResult } from '../lib/wasmRisk';
 
 interface ShareCardProps {
@@ -51,6 +55,10 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
 
     const hasSubNotice =
       result.asset === 'SOXL' || result.direction === 'SHORT';
+    const sourceLine = formatVenueSourceLine(
+      summarizeVenueSources(result.venues),
+      lang,
+    );
 
     return (
       <div
@@ -444,17 +452,17 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   {sc.backtestPrefix}: {result.backtest5xLiqDate}
                 </div>
                 <div
-                  data-testid="share-card-wasm-line"
+                  data-testid="share-card-stress-line"
                   style={{
                     fontSize: isLandscape ? '16px' : '20px',
-                    fontWeight: 600,
-                    color: '#8FA2FF',
-                    fontFamily: "'JetBrains Mono', monospace",
+                    fontWeight: 500,
+                    color: '#9CA3AF',
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {sc.wasmLinePrefix} · {sc.maxDd95Label}{' '}
-                  {mc ? `${mc.p95MaxDdPct.toFixed(1)}%` : '-'}
+                  {sc.stressTest60dLine(
+                    mc ? `${Math.round(mc.liqProb60d)}%` : '-',
+                  )}
                 </div>
               </div>
             </div>
@@ -508,11 +516,16 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                     ? `${row.fundingAprPct.toFixed(2)}%`
                     : sc.notListed;
 
+                const isSnapshotWinner = row.freshness === 'snapshot';
                 const bestTagLabel =
                   row.fundingTag === 'best_short'
-                    ? sc.bestShortTag
+                    ? isSnapshotWinner
+                      ? sc.bestShortTagSnapshot
+                      : sc.bestShortTag
                     : row.fundingTag === 'lowest'
-                      ? sc.lowestTag
+                      ? isSnapshotWinner
+                        ? sc.lowestTagSnapshot
+                        : sc.lowestTag
                       : null;
 
                 const negativeFundingLabel = row.listed
@@ -704,7 +717,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
             alignItems: isLandscape ? 'center' : 'flex-start',
             justifyContent: 'space-between',
             gap: isLandscape ? '16px' : '8px',
-            fontSize: isLandscape ? '16px' : '19px',
+            fontSize: isLandscape ? '15px' : '19px',
             fontWeight: 500,
             color: '#9CA3AF',
             letterSpacing: '-0.015em',
@@ -714,8 +727,11 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
           <span style={{ color: '#E5E7EB', fontWeight: 600, whiteSpace: 'nowrap' }}>
             Fable Desk · github.com/crypto-mma/fable-desk
           </span>
-          <span style={{ whiteSpace: isLandscape ? 'nowrap' : 'normal' }}>
-            {sc.footerRight}
+          <span
+            data-testid="share-card-footer-source"
+            style={{ whiteSpace: isLandscape ? 'nowrap' : 'normal' }}
+          >
+            {sc.footerRightWithSource(sourceLine)}
           </span>
         </div>
       </div>

@@ -28,11 +28,15 @@ export interface CopyDict {
   volPresetDefault: string;
   volPresetNormal: string;
   volPresetHigh: string;
-  volPresetActiveParams: (sigmaPct: string, nu: string) => string;
+  volPresetActiveParams: (
+    sigmaPct: string,
+    nu: string,
+    isSoxl?: boolean,
+  ) => string;
   fundingDragLabel: string;
   fundingDragDescOn: (aprPct: string, clamped: boolean) => string;
   fundingDragDescOff: string;
-  mcTitle: string;
+  stressTest60dLine: (pct: number) => string;
   mcEngineBadge: (ms: string) => string;
   mcLoading: string;
   mcError: string;
@@ -41,6 +45,7 @@ export interface CopyDict {
     nu: string,
     fundingActive: boolean,
     aprPct: string,
+    isSoxl?: boolean,
   ) => string;
   mcLiq5d: string;
   mcLiq20d: string;
@@ -48,8 +53,12 @@ export interface CopyDict {
   mcVar95: string;
   mcCvar95: string;
   mcMaxDd95: string;
+  mcTailLossNote: string;
+  mcMethodologyNote: string;
   refreshBtn: string;
   refreshingBtn: string;
+  updatedAtKst: (hhmm: string) => string;
+  snapshotAtShort: string;
   badgeLive: string;
   badgeStale: string;
   badgeSnapshot: string;
@@ -78,7 +87,9 @@ export interface CopyDict {
   colFunding: string;
   colLiqDist: string;
   tagLowestFunding: string;
+  tagLowestFundingSnapshot: string;
   tagBestForShort: string;
+  tagBestForShortSnapshot: string;
   tagNotListed: string;
   tagExceedsMax: (maxLev: number) => string;
   tagMax: (maxLev: number) => string;
@@ -117,7 +128,7 @@ export interface CopyDict {
   aspect16x9: string;
   aspect4x5: string;
   snapshotLine: string;
-  trustLine: string;
+  trustLineWithSource: (sourceLine: string) => string;
   footerSummary: string;
   shareCard: {
     risk5d: string;
@@ -134,7 +145,9 @@ export interface CopyDict {
     colFunding: string;
     colLiqDist: string;
     lowestTag: string;
+    lowestTagSnapshot: string;
     bestShortTag: string;
+    bestShortTagSnapshot: string;
     notListed: string;
     maxPrefix: string;
     trapChip: string;
@@ -142,9 +155,8 @@ export interface CopyDict {
     shortBasisNotice: string;
     disclaimer: string;
     backtestPrefix: string;
-    wasmLinePrefix: string;
-    maxDd95Label: string;
-    footerRight: string;
+    stressTest60dLine: (pctText: string) => string;
+    footerRightWithSource: (sourceLine: string) => string;
   };
 }
 
@@ -180,8 +192,10 @@ export const COPY: Record<Lang, CopyDict> = {
     volPresetDefault: 'Model default',
     volPresetNormal: 'Normal',
     volPresetHigh: 'High vol',
-    volPresetActiveParams: (sigmaPct, nu) =>
-      `Active MC params: sigma ${sigmaPct}, Student-t nu = ${nu}`,
+    volPresetActiveParams: (sigmaPct, nu, isSoxl = false) =>
+      isSoxl
+        ? `Active MC params: sigma ${sigmaPct} (1x base, 3x daily reset), Student-t nu = ${nu}`
+        : `Active MC params: sigma ${sigmaPct}, Student-t nu = ${nu}`,
     fundingDragLabel: 'Include funding drag',
     fundingDragDescOn: (aprPct, clamped) =>
       clamped
@@ -189,22 +203,33 @@ export const COPY: Record<Lang, CopyDict> = {
         : `ON (default): applies reference venue funding (${aprPct} APR) per step.`,
     fundingDragDescOff:
       'OFF: price-only simulation with zero funding carry or drag.',
-    mcTitle: 'Monte Carlo Tail Risk (60d)',
+    stressTest60dLine: (pct) =>
+      `Over 60 days: ${pct}% liquidation risk (10,000 simulations)`,
     mcEngineBadge: (ms) => `10,000 paths in ${ms}ms · Rust WASM`,
-    mcLoading: 'Loading Rust WASM engine...',
+    mcLoading: 'Running 60-day simulation...',
     mcError: 'Rust WASM module failed to initialize.',
-    mcParamsLine: (sigmaPct, nu, fundingActive, aprPct) =>
-      fundingActive
-        ? `Student-t (nu=${nu}) · sigma ${sigmaPct} · Funding ${aprPct} APR`
-        : `Student-t (nu=${nu}) · sigma ${sigmaPct} · Funding OFF`,
-    mcLiq5d: '5d Liq',
-    mcLiq20d: '20d Liq',
-    mcLiq60d: '60d Liq',
-    mcVar95: '95% VaR (p05)',
+    mcParamsLine: (sigmaPct, nu, fundingActive, aprPct, isSoxl = false) => {
+      const volText = isSoxl
+        ? `sigma ${sigmaPct} (1x base, 3x daily reset)`
+        : `sigma ${sigmaPct}`;
+      return fundingActive
+        ? `Student-t (nu=${nu}) · ${volText} · Funding ${aprPct} APR`
+        : `Student-t (nu=${nu}) · ${volText} · Funding OFF`;
+    },
+    mcLiq5d: '5d MC',
+    mcLiq20d: '20d MC',
+    mcLiq60d: '60d MC',
+    mcVar95: '95% VaR',
     mcCvar95: 'CVaR 95%',
     mcMaxDd95: '95% Max DD',
+    mcTailLossNote:
+      'On liquidation, full isolated margin is lost (-100% return / 100% max drawdown).',
+    mcMethodologyNote:
+      'Past 150-day backtest and Monte Carlo simulation use different methods, so figures differ.',
     refreshBtn: 'Refresh',
     refreshingBtn: 'Refreshing...',
+    updatedAtKst: (hhmm) => `Updated ${hhmm} KST`,
+    snapshotAtShort: 'Snapshot 2026-12-18',
     badgeLive: 'Live',
     badgeStale: 'Stale',
     badgeSnapshot: 'Snapshot',
@@ -231,7 +256,9 @@ export const COPY: Record<Lang, CopyDict> = {
     colFunding: 'Funding APR',
     colLiqDist: 'Liq. Dist',
     tagLowestFunding: 'Lowest funding',
+    tagLowestFundingSnapshot: 'Lowest (snapshot)',
     tagBestForShort: 'Best for short',
+    tagBestForShortSnapshot: 'Best for short (snapshot)',
     tagNotListed: 'Not listed',
     tagExceedsMax: (maxLev) => `Max ${maxLev}x`,
     tagMax: (maxLev) => `${maxLev}x max`,
@@ -266,10 +293,10 @@ export const COPY: Record<Lang, CopyDict> = {
     aspect16x9: '16:9 (2400x1350)',
     aspect4x5: '4:5 (2160x2700)',
     snapshotLine: 'Snapshot 2026-12-18 KST · Public venue data',
-    trustLine:
-      'Snapshot 2026-12-18 KST · Public venue data · Fable 5.2 daily-bar model · Not financial advice. Backtest & model estimate only.',
+    trustLineWithSource: (sourceLine) =>
+      `${sourceLine} · Fable 5.2 daily-bar model · Not financial advice. Backtest & model estimate only.`,
     footerSummary:
-      'Fable Desk · Educational liquidation risk & model sizing calculator',
+      'Fable Desk · Rust WASM engine · Educational liquidation risk & model sizing calculator',
     shareCard: {
       risk5d: '5-Day Risk',
       risk20d: '20-Day Risk',
@@ -282,7 +309,9 @@ export const COPY: Record<Lang, CopyDict> = {
       colFunding: 'Funding APR',
       colLiqDist: 'Liq. Dist',
       lowestTag: 'Lowest funding',
+      lowestTagSnapshot: 'Lowest (snapshot)',
       bestShortTag: 'Best for short',
+      bestShortTagSnapshot: 'Best for short (snapshot)',
       notListed: 'Not listed',
       maxPrefix: 'Max',
       trapChip: '0.5/L Trap',
@@ -290,10 +319,10 @@ export const COPY: Record<Lang, CopyDict> = {
       shortBasisNotice: 'LONG-basis model estimate',
       disclaimer: 'Not financial advice · Model estimate',
       backtestPrefix: '150d 5x LONG liq',
-      wasmLinePrefix: 'Rust WASM · 10k paths',
-      maxDd95Label: '95% Max DD',
-      footerRight:
-        'Snapshot 2026-12-18 KST · Public venue data · Not financial advice · Model estimate',
+      stressTest60dLine: (pctText) =>
+        `60-day stress test: ${pctText} liquidation`,
+      footerRightWithSource: (sourceLine) =>
+        `${sourceLine} · Not financial advice · Model estimate`,
     },
   },
   ko: {
@@ -327,8 +356,10 @@ export const COPY: Record<Lang, CopyDict> = {
     volPresetDefault: '모델 기본값',
     volPresetNormal: '보통',
     volPresetHigh: '고변동성',
-    volPresetActiveParams: (sigmaPct, nu) =>
-      `적용 파라미터: sigma ${sigmaPct}, Student-t nu = ${nu}`,
+    volPresetActiveParams: (sigmaPct, nu, isSoxl = false) =>
+      isSoxl
+        ? `적용 파라미터: sigma ${sigmaPct} (기초 1x, 일일 3x 리셋), Student-t nu = ${nu}`
+        : `적용 파라미터: sigma ${sigmaPct}, Student-t nu = ${nu}`,
     fundingDragLabel: '펀딩 드래그 반영',
     fundingDragDescOn: (aprPct, clamped) =>
       clamped
@@ -336,22 +367,33 @@ export const COPY: Record<Lang, CopyDict> = {
         : `켜짐 (기본값): 기준 거래소 펀딩(${aprPct} APR)을 스텝마다 반영합니다.`,
     fundingDragDescOff:
       '꺼짐: 펀딩 손익을 제외하고 가격 변동만 시뮬레이션합니다.',
-    mcTitle: '몬테카를로 테일 리스크 (60일)',
+    stressTest60dLine: (pct) =>
+      `60일까지 보면 청산 확률 ${pct}% (10,000번 시뮬레이션)`,
     mcEngineBadge: (ms) => `10,000 paths in ${ms}ms · Rust WASM`,
-    mcLoading: 'Rust WASM 엔진 초기화 중...',
+    mcLoading: '60일 시뮬레이션 계산 중...',
     mcError: 'Rust WASM 모듈을 불러오지 못했습니다.',
-    mcParamsLine: (sigmaPct, nu, fundingActive, aprPct) =>
-      fundingActive
-        ? `Student-t (nu=${nu}) · sigma ${sigmaPct} · 펀딩 ${aprPct} APR`
-        : `Student-t (nu=${nu}) · sigma ${sigmaPct} · 펀딩 꺼짐`,
-    mcLiq5d: '5일 청산',
-    mcLiq20d: '20일 청산',
-    mcLiq60d: '60일 청산',
-    mcVar95: '95% VaR (p05)',
+    mcParamsLine: (sigmaPct, nu, fundingActive, aprPct, isSoxl = false) => {
+      const volText = isSoxl
+        ? `sigma ${sigmaPct} (기초 1x, 일일 3x 리셋)`
+        : `sigma ${sigmaPct}`;
+      return fundingActive
+        ? `Student-t (nu=${nu}) · ${volText} · 펀딩 ${aprPct} APR`
+        : `Student-t (nu=${nu}) · ${volText} · 펀딩 꺼짐`;
+    },
+    mcLiq5d: '5일 MC',
+    mcLiq20d: '20일 MC',
+    mcLiq60d: '60일 MC',
+    mcVar95: '95% VaR',
     mcCvar95: 'CVaR 95%',
     mcMaxDd95: '95% Max DD',
+    mcTailLossNote:
+      '청산 시 증거금 전액 손실(-100% 수익률 / 최대 낙폭 100%)이 발생합니다.',
+    mcMethodologyNote:
+      '과거 150거래일 백테스트와 몬테카를로 시뮬레이션은 방법이 달라 숫자가 다릅니다.',
     refreshBtn: '새로고침',
     refreshingBtn: '갱신 중...',
+    updatedAtKst: (hhmm) => `업데이트 ${hhmm} KST`,
+    snapshotAtShort: '스냅샷 2026-12-18',
     badgeLive: 'Live',
     badgeStale: 'Stale',
     badgeSnapshot: 'Snapshot',
@@ -378,7 +420,9 @@ export const COPY: Record<Lang, CopyDict> = {
     colFunding: '펀딩 APR',
     colLiqDist: '청산 거리',
     tagLowestFunding: '최저 펀딩',
+    tagLowestFundingSnapshot: '최저 (스냅샷)',
     tagBestForShort: '숏 유리',
+    tagBestForShortSnapshot: '숏 유리 (스냅샷)',
     tagNotListed: '미상장',
     tagExceedsMax: (maxLev) => `최대 ${maxLev}x`,
     tagMax: (maxLev) => `최대 ${maxLev}x`,
@@ -413,10 +457,10 @@ export const COPY: Record<Lang, CopyDict> = {
     aspect16x9: '16:9 (2400x1350)',
     aspect4x5: '4:5 (2160x2700)',
     snapshotLine: '스냅샷 2026-12-18 KST · 거래소 공개 데이터',
-    trustLine:
-      '스냅샷 2026-12-18 KST · 거래소 공개 데이터 · Fable 5.2 일봉 모델 · 투자 조언이 아닙니다. 백테스트 및 모델 추정치입니다.',
+    trustLineWithSource: (sourceLine) =>
+      `${sourceLine} · Fable 5.2 일봉 모델 · 투자 조언이 아닙니다. 백테스트 및 모델 추정치입니다.`,
     footerSummary:
-      'Fable Desk · 교육용 청산 위험 및 모델 사이징 계산기',
+      'Fable Desk · Rust WASM 엔진 · 교육용 청산 위험 및 모델 사이징 계산기',
     shareCard: {
       risk5d: '5일 청산 위험',
       risk20d: '20일 청산 위험',
@@ -429,7 +473,9 @@ export const COPY: Record<Lang, CopyDict> = {
       colFunding: '펀딩 APR',
       colLiqDist: '청산 거리',
       lowestTag: '최저 펀딩',
+      lowestTagSnapshot: '최저 (스냅샷)',
       bestShortTag: '숏 유리',
+      bestShortTagSnapshot: '숏 유리 (스냅샷)',
       notListed: '미상장',
       maxPrefix: '최대',
       trapChip: '0.5/L 함정',
@@ -437,10 +483,10 @@ export const COPY: Record<Lang, CopyDict> = {
       shortBasisNotice: '롱 기준 모델 추정치',
       disclaimer: '투자 조언 아님 · 모델 추정치',
       backtestPrefix: '150일 5x LONG 청산',
-      wasmLinePrefix: 'Rust WASM · 10k paths',
-      maxDd95Label: '95% Max DD',
-      footerRight:
-        '스냅샷 2026-12-18 KST · 거래소 공개 데이터 · 투자 조언 아님 · 모델 추정치',
+      stressTest60dLine: (pctText) =>
+        `60일 스트레스 테스트: 청산 확률 ${pctText}`,
+      footerRightWithSource: (sourceLine) =>
+        `${sourceLine} · 투자 조언 아님 · 모델 추정치`,
     },
   },
 };

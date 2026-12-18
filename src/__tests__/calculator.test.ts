@@ -355,5 +355,22 @@ describe('i18n helpers & copy polish', () => {
     expect(COPY.en.stopContextExample('LONG', '3.3%', '96.70')).toBe(
       'Stop -3.3% (e.g. $96.70 per $100 entry)',
     );
+    expect(COPY.en.stressTest60dLine(34)).toBe(
+      'Over 60 days: 34% liquidation risk (10,000 simulations)',
+    );
+    expect(COPY.ko.stressTest60dLine(34)).toBe(
+      '60일까지 보면 청산 확률 34% (10,000번 시뮬레이션)',
+    );
+    expect(COPY.en.mcParamsLine('45%', '5.0', true, '+10.3%', true)).toContain(
+      '1x base, 3x daily reset',
+    );
+    expect(COPY.ko.mcParamsLine('45%', '5.0', true, '+10.3%', true)).toContain(
+      '기초 1x, 일일 3x 리셋',
+    );
+    expect(COPY.en.tagLowestFundingSnapshot).toBe('Lowest (snapshot)');
+    expect(COPY.ko.tagLowestFundingSnapshot).toBe('최저 (스냅샷)');
+    expect(COPY.en.shareCard.stressTest60dLine('34%')).toBe(
+      '60-day stress test: 34% liquidation',
+    );
   });
 });

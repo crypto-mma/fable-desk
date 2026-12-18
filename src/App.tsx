@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InputCard } from './components/InputCard';
-import { MonteCarloCard } from './components/MonteCarloCard';
 import { ResultCard } from './components/ResultCard';
 import { SafeSizingCard } from './components/SafeSizingCard';
 import { ShareCard } from './components/ShareCard';
@@ -12,7 +11,11 @@ import {
   type Direction,
   MARKET_DATA,
 } from './data/markets';
-import { calculateDeskResult, getVariationalMm } from './lib/calculator';
+import {
+  calculateDeskResult,
+  getVariationalMm,
+  selectRefFundingAprPct,
+} from './lib/calculator';
 import { exportShareCardPng } from './lib/exportCard';
 import { COPY } from './lib/i18n';
 import {
@@ -20,7 +23,9 @@ import {
   clampRefreshIntervalMs,
   createSnapshotVenuesState,
   fetchAllLiveVenues,
+  formatVenueSourceLine,
   type LiveVenuesState,
+  summarizeVenueSources,
 } from './lib/liveVenues';
 import {
   parseUrlState,
@@ -138,17 +143,20 @@ export function App() {
     ],
   );
 
-  // Reference funding APR% for WASM MC: best funding venue for active direction, else first listed venue
-  const refFundingAprPct = useMemo(() => {
-    const best = result.venues.find(
-      (v) => v.listed && v.isBestFunding && v.fundingAprPct !== null,
-    );
-    if (best && best.fundingAprPct !== null) return best.fundingAprPct;
-    const anyListed = result.venues.find(
-      (v) => v.listed && v.fundingAprPct !== null,
-    );
-    return anyListed?.fundingAprPct ?? 0;
-  }, [result.venues]);
+  // Reference funding APR% for WASM MC: best non-outlier funding venue for active direction
+  const refFundingAprPct = useMemo(
+    () => selectRefFundingAprPct(result.venues),
+    [result.venues],
+  );
+
+  const sourceSummary = useMemo(
+    () => summarizeVenueSources(result.venues),
+    [result.venues],
+  );
+  const sourceLine = useMemo(
+    () => formatVenueSourceLine(sourceSummary, state.lang),
+    [sourceSummary, state.lang],
+  );
 
   const mcResult: WasmMonteCarloResult | null = useMemo(() => {
     if (!wasmReady) return null;
@@ -267,7 +275,10 @@ export function App() {
       <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Column: Input Card (sticky on desktop >= 1024px) */}
-          <div className="lg:col-span-5 lg:sticky lg:top-6">
+          <div
+            data-testid="desktop-sticky-input"
+            className="lg:col-span-5 lg:sticky lg:top-6 lg:self-start"
+          >
             <InputCard
               asset={state.asset}
               direction={state.direction}
@@ -303,11 +314,14 @@ export function App() {
             />
           </div>
 
-          {/* Right Column: Result + Rust WASM MC + 4-Venue Table + Model Sizing + Actions */}
+          {/* Right Column: Result (with integrated 60d MC) + 4-Venue Table + Model Sizing + Actions */}
           <div className="lg:col-span-7 flex flex-col gap-5">
-            <ResultCard result={result} copy={copy} />
-
-            <MonteCarloCard mc={mcResult} error={wasmError} copy={copy} />
+            <ResultCard
+              result={result}
+              mc={mcResult}
+              mcError={wasmError}
+              copy={copy}
+            />
 
             <VenueTable
               venues={result.venues}
@@ -315,6 +329,7 @@ export function App() {
               variationalTrap={state.variationalTrap}
               lang={state.lang}
               copy={copy}
+              sourceSummary={sourceSummary}
               isRefreshing={isRefreshingVenues}
               onRefresh={() => {
                 void refreshLiveVenues();
@@ -439,9 +454,12 @@ export function App() {
                 <span>{copied ? copy.copiedLinkBtn : copy.copyLinkBtn}</span>
               </button>
 
-              {/* Single disclaimer location in result footer area */}
-              <p className="text-[12px] leading-[18px] text-[#4E5968] text-center">
-                {copy.trustLine}
+              {/* Single dynamic disclaimer location in result footer area */}
+              <p
+                data-testid="bottom-source-disclaimer"
+                className="text-[12px] leading-[18px] text-[#4E5968] text-center"
+              >
+                {copy.trustLineWithSource(sourceLine)}
               </p>
             </section>
           </div>
