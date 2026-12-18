@@ -1,8 +1,5 @@
 import { forwardRef } from 'react';
-import {
-  type CardAspect,
-  SNAPSHOT_TIMESTAMP_KST,
-} from '../data/markets';
+import type { CardAspect } from '../data/markets';
 import type { DeskCalculation, RiskTier } from '../lib/calculator';
 import type { CopyDict } from '../lib/i18n';
 
@@ -37,7 +34,20 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
     const formattedNotional = `$${Math.round(
       result.safeSizing.safeNotionalUsd,
     ).toLocaleString('en-US')}`;
+    const formattedPlanned = `$${Math.round(
+      result.capitalUsd * result.leverage,
+    ).toLocaleString('en-US')}`;
     const formattedStop = `${result.safeSizing.stopDistancePct.toFixed(1)}%`;
+
+    const verdictHeadline = copy.shareVerdictLine(
+      result.leverage,
+      result.asset,
+      result.direction,
+      result.risk20d,
+    );
+
+    const hasSubNotice =
+      result.asset === 'SOXL' || result.direction === 'SHORT';
 
     return (
       <div
@@ -52,44 +62,83 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
             "'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
           fontVariantNumeric: 'tabular-nums',
           boxSizing: 'border-box',
-          padding: isLandscape ? '34px 44px 30px 44px' : '56px 56px 48px 56px',
+          padding: isLandscape ? '32px 42px 26px 42px' : '52px 52px 44px 52px',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
           overflow: 'hidden',
         }}
       >
-        {/* Top Row: Brand + Chips */}
+        {/* Top Row: Prominent Verdict Headline (left) + Compact Metadata Chips (right) */}
         <div
           style={{
             display: 'flex',
-            alignItems: 'center',
+            flexDirection: isLandscape ? 'row' : 'column',
+            alignItems: isLandscape ? 'flex-start' : 'flex-start',
             justifyContent: 'space-between',
-            gap: '20px',
+            gap: isLandscape ? '20px' : '18px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+              minWidth: 0,
+              flex: 1,
+            }}
+          >
+            <div
               style={{
-                fontSize: '28px',
+                fontSize: isLandscape ? '28px' : '36px',
                 fontWeight: 700,
-                letterSpacing: '-0.02em',
+                letterSpacing: '-0.025em',
                 color: '#FFFFFF',
                 lineHeight: 1.2,
               }}
             >
-              Fable Desk
-            </span>
+              {verdictHeadline}
+            </div>
+
+            {hasSubNotice && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '12px',
+                  fontSize: isLandscape ? '16px' : '20px',
+                  fontWeight: 500,
+                  color: '#9CA3AF',
+                  lineHeight: 1.3,
+                }}
+              >
+                {result.asset === 'SOXL' && <span>{sc.soxlProxyNotice}</span>}
+                {result.asset === 'SOXL' && result.direction === 'SHORT' && (
+                  <span style={{ color: '#4B5563' }}>·</span>
+                )}
+                {result.direction === 'SHORT' && (
+                  <span style={{ color: '#F5A623' }}>{sc.shortBasisNotice}</span>
+                )}
+              </div>
+            )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              flexShrink: 0,
+            }}
+          >
             <span
               style={{
                 backgroundColor: '#3A4BE0',
                 color: '#FFFFFF',
-                fontSize: '22px',
+                fontSize: isLandscape ? '18px' : '22px',
                 fontWeight: 700,
-                padding: '8px 20px',
+                padding: isLandscape ? '7px 16px' : '8px 20px',
                 borderRadius: '9999px',
                 lineHeight: 1.1,
               }}
@@ -101,9 +150,9 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 backgroundColor: '#1B202A',
                 border: '1px solid #2C3340',
                 color: '#E5E7EB',
-                fontSize: '22px',
+                fontSize: isLandscape ? '18px' : '22px',
                 fontWeight: 600,
-                padding: '8px 18px',
+                padding: isLandscape ? '7px 15px' : '8px 18px',
                 borderRadius: '9999px',
                 lineHeight: 1.1,
               }}
@@ -115,9 +164,9 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 backgroundColor: '#1B202A',
                 border: '1px solid #2C3340',
                 color: '#FFFFFF',
-                fontSize: '22px',
+                fontSize: isLandscape ? '18px' : '22px',
                 fontWeight: 700,
-                padding: '8px 18px',
+                padding: isLandscape ? '7px 15px' : '8px 18px',
                 borderRadius: '9999px',
                 lineHeight: 1.1,
               }}
@@ -129,10 +178,10 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 style={{
                   backgroundColor: '#262B36',
                   border: '1px solid #3C4454',
-                  color: '#E5E7EB',
-                  fontSize: '22px',
+                  color: '#F5A623',
+                  fontSize: isLandscape ? '18px' : '22px',
                   fontWeight: 600,
-                  padding: '8px 16px',
+                  padding: isLandscape ? '7px 14px' : '8px 16px',
                   borderRadius: '9999px',
                   lineHeight: 1.1,
                 }}
@@ -148,20 +197,20 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
           style={{
             display: 'flex',
             flexDirection: isLandscape ? 'row' : 'column',
-            gap: isLandscape ? '28px' : '32px',
+            gap: isLandscape ? '24px' : '28px',
             flex: 1,
-            marginTop: isLandscape ? '24px' : '40px',
-            marginBottom: isLandscape ? '22px' : '40px',
+            marginTop: isLandscape ? '20px' : '32px',
+            marginBottom: isLandscape ? '18px' : '32px',
           }}
         >
-          {/* Left Column: Hero Risks + Safe Sizing */}
+          {/* Left Column: Hero Risks + Balanced Model Sizing Box */}
           <div
             style={{
-              width: isLandscape ? '472px' : '100%',
+              width: isLandscape ? '480px' : '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              gap: '20px',
+              gap: isLandscape ? '18px' : '24px',
             }}
           >
             {/* 5d & 20d Hero Risk Cards */}
@@ -169,7 +218,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
               style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
-                gap: '18px',
+                gap: isLandscape ? '16px' : '20px',
               }}
             >
               <div
@@ -177,16 +226,16 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   backgroundColor: '#161A22',
                   border: '1px solid #252A35',
                   borderRadius: '20px',
-                  padding: isLandscape ? '22px 22px 20px 22px' : '32px',
+                  padding: isLandscape ? '20px 22px' : '30px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  gap: '14px',
+                  gap: '12px',
                 }}
               >
                 <span
                   style={{
-                    fontSize: '22px',
+                    fontSize: isLandscape ? '20px' : '24px',
                     fontWeight: 600,
                     color: '#9CA3AF',
                     lineHeight: 1.2,
@@ -196,7 +245,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 </span>
                 <div
                   style={{
-                    fontSize: isLandscape ? '66px' : '82px',
+                    fontSize: isLandscape ? '64px' : '84px',
                     fontWeight: 700,
                     lineHeight: 1.0,
                     letterSpacing: '-0.03em',
@@ -211,9 +260,9 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                       display: 'inline-block',
                       backgroundColor: tier5Style.bg,
                       color: tier5Style.color,
-                      fontSize: '22px',
+                      fontSize: isLandscape ? '18px' : '22px',
                       fontWeight: 600,
-                      padding: '5px 14px',
+                      padding: '4px 13px',
                       borderRadius: '9999px',
                       lineHeight: 1.15,
                     }}
@@ -228,16 +277,16 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   backgroundColor: '#161A22',
                   border: '1px solid #252A35',
                   borderRadius: '20px',
-                  padding: isLandscape ? '22px 22px 20px 22px' : '32px',
+                  padding: isLandscape ? '20px 22px' : '30px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  gap: '14px',
+                  gap: '12px',
                 }}
               >
                 <span
                   style={{
-                    fontSize: '22px',
+                    fontSize: isLandscape ? '20px' : '24px',
                     fontWeight: 600,
                     color: '#9CA3AF',
                     lineHeight: 1.2,
@@ -247,7 +296,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 </span>
                 <div
                   style={{
-                    fontSize: isLandscape ? '66px' : '82px',
+                    fontSize: isLandscape ? '64px' : '84px',
                     fontWeight: 700,
                     lineHeight: 1.0,
                     letterSpacing: '-0.03em',
@@ -262,9 +311,9 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                       display: 'inline-block',
                       backgroundColor: tier20Style.bg,
                       color: tier20Style.color,
-                      fontSize: '22px',
+                      fontSize: isLandscape ? '18px' : '22px',
                       fontWeight: 600,
-                      padding: '5px 14px',
+                      padding: '4px 13px',
                       borderRadius: '9999px',
                       lineHeight: 1.15,
                     }}
@@ -275,20 +324,47 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
               </div>
             </div>
 
-            {/* Safe Notional & Stop Distance Box */}
+            {/* Balanced Model Sizing Box (comparison verdict + 2 big numbers + 150d 5x LONG liq) */}
             <div
               style={{
                 backgroundColor: '#161A22',
                 border: '1px solid #252A35',
                 borderRadius: '20px',
-                padding: isLandscape ? '22px 24px' : '32px',
+                padding: isLandscape ? '20px 24px' : '30px 32px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                gap: '16px',
+                gap: isLandscape ? '14px' : '20px',
                 flex: 1,
               }}
             >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span
+                  style={{
+                    fontSize: isLandscape ? '17px' : '21px',
+                    fontWeight: 600,
+                    color: '#9CA3AF',
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {sc.modelSizingLabel}
+                </span>
+                <span
+                  style={{
+                    fontSize: isLandscape ? '20px' : '25px',
+                    fontWeight: 600,
+                    color: '#E5E7EB',
+                    lineHeight: 1.25,
+                  }}
+                >
+                  {sc.sizingVerdict(
+                    formattedNotional,
+                    formattedPlanned,
+                    result.leverage,
+                  )}
+                </span>
+              </div>
+
               <div
                 style={{
                   display: 'grid',
@@ -296,10 +372,10 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   gap: '16px',
                 }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <span
                     style={{
-                      fontSize: '22px',
+                      fontSize: isLandscape ? '18px' : '22px',
                       fontWeight: 600,
                       color: '#9CA3AF',
                       lineHeight: 1.2,
@@ -309,21 +385,21 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   </span>
                   <span
                     style={{
-                      fontSize: isLandscape ? '42px' : '52px',
+                      fontSize: isLandscape ? '42px' : '54px',
                       fontWeight: 700,
                       letterSpacing: '-0.02em',
                       color: '#FFFFFF',
-                      lineHeight: 1.1,
+                      lineHeight: 1.05,
                     }}
                   >
                     {formattedNotional}
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <span
                     style={{
-                      fontSize: '22px',
+                      fontSize: isLandscape ? '18px' : '22px',
                       fontWeight: 600,
                       color: '#9CA3AF',
                       lineHeight: 1.2,
@@ -333,11 +409,11 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   </span>
                   <span
                     style={{
-                      fontSize: isLandscape ? '42px' : '52px',
+                      fontSize: isLandscape ? '42px' : '54px',
                       fontWeight: 700,
                       letterSpacing: '-0.02em',
                       color: '#FFFFFF',
-                      lineHeight: 1.1,
+                      lineHeight: 1.05,
                     }}
                   >
                     {formattedStop}
@@ -348,11 +424,11 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
               <div
                 style={{
                   borderTop: '1px solid #252A35',
-                  paddingTop: '12px',
-                  fontSize: '22px',
+                  paddingTop: isLandscape ? '12px' : '16px',
+                  fontSize: isLandscape ? '18px' : '22px',
                   fontWeight: 500,
                   color: '#9CA3AF',
-                  lineHeight: 1.2,
+                  lineHeight: 1.25,
                 }}
               >
                 {sc.backtestPrefix}: {result.backtest5xLiqDate}
@@ -360,14 +436,14 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
             </div>
           </div>
 
-          {/* Right Column: Compact 4-Venue Comparison Table */}
+          {/* Right Column: Compact 4-Venue Comparison Table (3 columns) */}
           <div
             style={{
               flex: 1,
               backgroundColor: '#161A22',
               border: '1px solid #252A35',
               borderRadius: '20px',
-              padding: isLandscape ? '24px 28px' : '36px 36px',
+              padding: isLandscape ? '22px 26px' : '32px 34px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
@@ -377,11 +453,11 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: '1.25fr 1.35fr 0.9fr',
+                gridTemplateColumns: '1.1fr 1.55fr 0.85fr',
                 alignItems: 'center',
-                paddingBottom: '16px',
+                paddingBottom: '14px',
                 borderBottom: '1px solid #252A35',
-                fontSize: '22px',
+                fontSize: isLandscape ? '19px' : '22px',
                 fontWeight: 600,
                 color: '#9CA3AF',
               }}
@@ -398,129 +474,177 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 flexDirection: 'column',
                 flex: 1,
                 justifyContent: 'space-between',
-                marginTop: '6px',
+                marginTop: '4px',
               }}
             >
-              {result.venues.map((row, idx) => (
-                <div
-                  key={row.venue}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1.25fr 1.35fr 0.9fr',
-                    alignItems: 'center',
-                    flex: 1,
-                    borderBottom:
-                      idx < result.venues.length - 1
-                        ? '1px solid #202530'
-                        : 'none',
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: '24px',
-                      fontWeight: 600,
-                      color: row.listed ? '#FFFFFF' : '#6B7684',
-                    }}
-                  >
-                    {row.venue}
-                  </span>
+              {result.venues.map((row, idx) => {
+                const aprLabel = row.fundingRangeLabel
+                  ? row.fundingRangeLabel
+                  : row.fundingAprPct !== null
+                    ? `${row.fundingAprPct.toFixed(2)}%`
+                    : sc.notListed;
 
+                const bestTagLabel =
+                  row.fundingTag === 'best_short'
+                    ? sc.bestShortTag
+                    : row.fundingTag === 'lowest'
+                      ? sc.lowestTag
+                      : null;
+
+                return (
                   <div
+                    key={row.venue}
                     style={{
-                      display: 'flex',
-                      justifyContent: 'flex-end',
+                      display: 'grid',
+                      gridTemplateColumns: '1.1fr 1.55fr 0.85fr',
                       alignItems: 'center',
-                      gap: '10px',
+                      flex: 1,
+                      padding: isLandscape ? '10px 0' : '16px 0',
+                      borderBottom:
+                        idx < result.venues.length - 1
+                          ? '1px solid #202530'
+                          : 'none',
                     }}
                   >
-                    {!row.listed ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                       <span
                         style={{
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontSize: '22px',
-                          fontWeight: 500,
-                          color: '#6B7684',
-                        }}
-                      >
-                        {sc.notListed}
-                      </span>
-                    ) : row.isLowestFunding ? (
-                      <span
-                        style={{
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontSize: '22px',
+                          fontSize: isLandscape ? '22px' : '26px',
                           fontWeight: 600,
-                          backgroundColor: '#3A4BE0',
-                          color: '#FFFFFF',
-                          padding: '5px 12px',
-                          borderRadius: '10px',
-                          lineHeight: 1.15,
-                          whiteSpace: 'nowrap',
+                          color: row.listed ? '#FFFFFF' : '#6B7684',
+                          lineHeight: 1.2,
                         }}
                       >
-                        {row.fundingAprPct!.toFixed(2)}%
+                        {row.venue}
                       </span>
-                    ) : (
                       <span
                         style={{
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontSize: '22px',
+                          fontSize: isLandscape ? '15px' : '18px',
                           fontWeight: 500,
-                          color: '#D1D5DB',
-                          whiteSpace: 'nowrap',
+                          color: '#8B95A1',
+                          lineHeight: 1.15,
                         }}
                       >
-                        {row.fundingAprPct!.toFixed(2)}%
+                        {row.listed && row.maxLeverage !== null
+                          ? copy.tagMax(row.maxLeverage)
+                          : sc.notListed}
                       </span>
-                    )}
-                  </div>
+                    </div>
 
-                  <div
-                    style={{
-                      textAlign: 'right',
-                      fontFamily: "'JetBrains Mono', monospace",
-                      fontSize: '22px',
-                      fontWeight: 500,
-                      color: !row.listed || row.exceedsMaxLeverage
-                        ? '#6B7684'
-                        : '#F9FAFB',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {!row.listed
-                      ? '-'
-                      : row.exceedsMaxLeverage || row.liqDistancePct === null
-                        ? `${sc.maxPrefix} ${row.maxLeverage}x`
-                        : `${row.liqDistancePct.toFixed(1)}%`}
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-end',
+                        justifyContent: 'center',
+                        gap: '4px',
+                      }}
+                    >
+                      {!row.listed ? (
+                        <span
+                          style={{
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: isLandscape ? '20px' : '23px',
+                            fontWeight: 500,
+                            color: '#6B7684',
+                          }}
+                        >
+                          {sc.notListed}
+                        </span>
+                      ) : row.isBestFunding ? (
+                        <>
+                          <span
+                            style={{
+                              fontFamily: "'JetBrains Mono', monospace",
+                              fontSize: isLandscape ? '21px' : '25px',
+                              fontWeight: 600,
+                              backgroundColor: '#3A4BE0',
+                              color: '#FFFFFF',
+                              padding: '4px 12px',
+                              borderRadius: '10px',
+                              lineHeight: 1.15,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {aprLabel}
+                          </span>
+                          {bestTagLabel && (
+                            <span
+                              style={{
+                                fontSize: isLandscape ? '14px' : '17px',
+                                fontWeight: 600,
+                                color: '#8FA2FF',
+                                lineHeight: 1.15,
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {bestTagLabel}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span
+                          style={{
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: isLandscape ? '21px' : '25px',
+                            fontWeight: 500,
+                            color: '#D1D5DB',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {aprLabel}
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        textAlign: 'right',
+                        fontFamily: "'JetBrains Mono', monospace",
+                        fontSize: isLandscape ? '21px' : '25px',
+                        fontWeight: 600,
+                        color:
+                          !row.listed || row.exceedsMaxLeverage
+                            ? '#6B7684'
+                            : '#F9FAFB',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {!row.listed
+                        ? '-'
+                        : row.exceedsMaxLeverage || row.liqDistancePct === null
+                          ? `${sc.maxPrefix} ${row.maxLeverage}x`
+                          : `${row.liqDistancePct.toFixed(1)}%`}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Bottom Trust & Source Bar */}
+        {/* Bottom Trust & Source Bar (Fable Desk compact here, honest snapshot copy) */}
         <div
           style={{
             borderTop: '1px solid #252A35',
-            paddingTop: '16px',
+            paddingTop: isLandscape ? '14px' : '18px',
             display: 'flex',
             flexDirection: isLandscape ? 'row' : 'column',
             alignItems: isLandscape ? 'center' : 'flex-start',
             justifyContent: 'space-between',
-            gap: isLandscape ? '16px' : '10px',
-            fontSize: '22px',
+            gap: isLandscape ? '16px' : '8px',
+            fontSize: isLandscape ? '16px' : '19px',
             fontWeight: 500,
             color: '#9CA3AF',
-            letterSpacing: '-0.02em',
-            lineHeight: 1.2,
+            letterSpacing: '-0.015em',
+            lineHeight: 1.25,
           }}
         >
-          <span style={{ whiteSpace: 'nowrap' }}>
+          <span style={{ color: '#E5E7EB', fontWeight: 600, whiteSpace: 'nowrap' }}>
             Fable Desk · github.com/crypto-mma/fable-desk
           </span>
-          <span style={{ whiteSpace: 'nowrap' }}>
-            {SNAPSHOT_TIMESTAMP_KST} · {sc.disclaimer}
+          <span style={{ whiteSpace: isLandscape ? 'nowrap' : 'normal' }}>
+            {sc.footerRight}
           </span>
         </div>
       </div>

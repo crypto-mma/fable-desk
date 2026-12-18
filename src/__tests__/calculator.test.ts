@@ -12,7 +12,7 @@ import {
 
 describe('liquidation distance & venue evaluation', () => {
   it('computes exact (1/L - MM) / (1 - MM) across all 4 venues for BTC 5x', () => {
-    const rows = evaluateVenues('BTC', 5, false);
+    const rows = evaluateVenues('BTC', 5, false, 'LONG');
     const byVenue = Object.fromEntries(rows.map((r) => [r.venue, r]));
 
     expect(byVenue.Pacifica.liqDistancePct).toBeCloseTo(
@@ -34,7 +34,7 @@ describe('liquidation distance & venue evaluation', () => {
   });
 
   it('marks unlisted SOXL venues honestly without fabricating numbers', () => {
-    const rows = evaluateVenues('SOXL', 5, false);
+    const rows = evaluateVenues('SOXL', 5, false, 'LONG');
     const byVenue = Object.fromEntries(rows.map((r) => [r.venue, r]));
 
     expect(byVenue.Pacifica.listed).toBe(false);
@@ -50,45 +50,113 @@ describe('liquidation distance & venue evaluation', () => {
     expect(byVenue.RISEx.fundingAprPct).toBeCloseTo(-135.43, 6);
     expect(byVenue.RISEx.funding8hPct).toBeCloseTo(-135.43 / 1095, 6);
     expect(byVenue.RISEx.isLowestFunding).toBe(true);
+    expect(byVenue.RISEx.isBestFunding).toBe(true);
+    expect(byVenue.RISEx.fundingTag).toBe('lowest');
   });
 
-  it('highlights lowest funding venues including ties on MU', () => {
-    const btcRows = evaluateVenues('BTC', 5, false);
+  it('highlights lowest funding venues on LONG including ties on MU', () => {
+    const btcRows = evaluateVenues('BTC', 5, false, 'LONG');
     expect(btcRows.filter((r) => r.isLowestFunding).map((r) => r.venue)).toEqual([
       'RISEx',
     ]);
 
-    const nvdaRows = evaluateVenues('NVDA', 5, false);
+    const nvdaRows = evaluateVenues('NVDA', 5, false, 'LONG');
     expect(nvdaRows.filter((r) => r.isLowestFunding).map((r) => r.venue)).toEqual([
       'RISEx',
     ]);
 
-    const muRows = evaluateVenues('MU', 5, false);
+    const muRows = evaluateVenues('MU', 5, false, 'LONG');
     expect(muRows.filter((r) => r.isLowestFunding).map((r) => r.venue)).toEqual([
       'Pacifica',
       'Variational',
       'RISEx',
     ]);
 
-    const soxlRows = evaluateVenues('SOXL', 5, false);
+    const soxlRows = evaluateVenues('SOXL', 5, false, 'LONG');
     expect(soxlRows.filter((r) => r.isLowestFunding).map((r) => r.venue)).toEqual([
       'RISEx',
     ]);
   });
 
-  it('reverse verification (c): flags leverage above venue maxLeverage without negative distance', () => {
-    const nvda15 = evaluateVenues('NVDA', 15, false);
+  it('reverse verification (a): SOXL SHORT never highlights RISEx (-135.43%) and tags Variational (10.29%) as best_short', () => {
+    const soxlShort = evaluateVenues('SOXL', 5, false, 'SHORT');
+    const byVenue = Object.fromEntries(soxlShort.map((r) => [r.venue, r]));
+
+    expect(byVenue.RISEx.isBestFunding).toBe(false);
+    expect(byVenue.RISEx.isLowestFunding).toBe(false);
+    expect(byVenue.RISEx.fundingTag).toBeNull();
+
+    expect(byVenue.Variational.isBestFunding).toBe(true);
+    expect(byVenue.Variational.isLowestFunding).toBe(false);
+    expect(byVenue.Variational.fundingTag).toBe('best_short');
+
+    // Also verify through full desk calculation
+    const desk = calculateDeskResult({
+      asset: 'SOXL',
+      direction: 'SHORT',
+      capitalUsd: 1000,
+      leverage: 5,
+      riskPct: 2,
+      variationalTrap: false,
+    });
+    expect(
+      desk.venues.filter((v) => v.isBestFunding).map((v) => v.venue),
+    ).toEqual(['Variational']);
+  });
+
+  it('BTC SHORT highlights equal 10.95% venues over RISEx 1.30%', () => {
+    const btcShort = evaluateVenues('BTC', 5, false, 'SHORT');
+    expect(
+      btcShort.filter((r) => r.isBestFunding).map((r) => r.venue),
+    ).toEqual(['Pacifica', 'Arcus', 'Variational']);
+    expect(
+      btcShort.filter((r) => r.fundingTag === 'best_short').map((r) => r.venue),
+    ).toEqual(['Pacifica', 'Arcus', 'Variational']);
+    const risex = btcShort.find((r) => r.venue === 'RISEx')!;
+    expect(risex.isBestFunding).toBe(false);
+    expect(risex.fundingTag).toBeNull();
+  });
+
+  it('reverse verification (c): Arcus NVDA displays 35~49% with no 8h precision and is excluded from funding rank; Arcus MU displays ~30%', () => {
+    expect(MARKET_DATA.NVDA.venues.Arcus.fundingRangeLabel).toBe('35~49%');
+    expect(MARKET_DATA.NVDA.venues.Arcus.excludeFromBestFunding).toBe(true);
+    expect(MARKET_DATA.MU.venues.Arcus.fundingRangeLabel).toBe('~30%');
+
+    const nvdaLong = evaluateVenues('NVDA', 5, false, 'LONG');
+    const arcusNvdaLong = nvdaLong.find((r) => r.venue === 'Arcus')!;
+    expect(arcusNvdaLong.fundingRangeLabel).toBe('35~49%');
+    expect(arcusNvdaLong.excludeFromBestFunding).toBe(true);
+    expect(arcusNvdaLong.funding8hPct).toBeNull();
+    expect(arcusNvdaLong.isBestFunding).toBe(false);
+
+    // Even on NVDA SHORT (where Arcus midpoint 42% > Pacifica 27.26%), Arcus is excluded
+    const nvdaShort = evaluateVenues('NVDA', 5, false, 'SHORT');
+    const arcusNvdaShort = nvdaShort.find((r) => r.venue === 'Arcus')!;
+    expect(arcusNvdaShort.isBestFunding).toBe(false);
+    expect(arcusNvdaShort.fundingTag).toBeNull();
+    expect(
+      nvdaShort.filter((r) => r.isBestFunding).map((r) => r.venue),
+    ).toEqual(['Pacifica']);
+
+    const muLong = evaluateVenues('MU', 5, false, 'LONG');
+    const arcusMu = muLong.find((r) => r.venue === 'Arcus')!;
+    expect(arcusMu.fundingRangeLabel).toBe('~30%');
+    expect(arcusMu.funding8hPct).toBeNull();
+  });
+
+  it('flags leverage above venue maxLeverage without negative distance', () => {
+    const nvda15 = evaluateVenues('NVDA', 15, false, 'LONG');
     const pacificaNvda = nvda15.find((r) => r.venue === 'Pacifica')!;
     expect(pacificaNvda.exceedsMaxLeverage).toBe(true);
     expect(pacificaNvda.liqDistancePct).toBeNull();
 
-    const mu15 = evaluateVenues('MU', 15, false);
+    const mu15 = evaluateVenues('MU', 15, false, 'LONG');
     expect(mu15.find((r) => r.venue === 'Pacifica')!.exceedsMaxLeverage).toBe(true);
     expect(mu15.find((r) => r.venue === 'Pacifica')!.liqDistancePct).toBeNull();
     expect(mu15.find((r) => r.venue === 'Arcus')!.exceedsMaxLeverage).toBe(true);
     expect(mu15.find((r) => r.venue === 'Arcus')!.liqDistancePct).toBeNull();
 
-    const soxl15 = evaluateVenues('SOXL', 15, false);
+    const soxl15 = evaluateVenues('SOXL', 15, false, 'LONG');
     const risexSoxl = soxl15.find((r) => r.venue === 'RISEx')!;
     expect(risexSoxl.exceedsMaxLeverage).toBe(true);
     expect(risexSoxl.liqDistancePct).toBeNull();
@@ -98,7 +166,7 @@ describe('liquidation distance & venue evaluation', () => {
     expect(calcLiquidationDistance(25, 0.05)).toBeNull();
   });
 
-  it('reverse verification (b): Variational entry-leverage trap MM = 0.5/L cuts margin buffer in half and shifts SOXL 5x from 34%/59% to 53%/72%', () => {
+  it('Variational entry-leverage trap MM = 0.5/L cuts margin buffer in half and shifts SOXL 5x from 34%/59% to 53%/72%', () => {
     const safeMm = getVariationalMm(0.025, 5, false);
     const trapMm = getVariationalMm(0.025, 5, true);
     expect(safeMm).toBeCloseTo(0.025, 6);
@@ -107,10 +175,10 @@ describe('liquidation distance & venue evaluation', () => {
     // Initial margin buffer (1/L - MM) in trap mode is exactly half of (1/L)
     expect(1 / 5 - trapMm).toBeCloseTo(0.5 / 5, 6);
 
-    const safeSoxlRow = evaluateVenues('SOXL', 5, false).find(
+    const safeSoxlRow = evaluateVenues('SOXL', 5, false, 'LONG').find(
       (r) => r.venue === 'Variational',
     )!;
-    const trapSoxlRow = evaluateVenues('SOXL', 5, true).find(
+    const trapSoxlRow = evaluateVenues('SOXL', 5, true, 'LONG').find(
       (r) => r.venue === 'Variational',
     )!;
 
@@ -146,9 +214,10 @@ describe('exact anchor probabilities & monotonicity', () => {
     { asset: 'SOXL', leverage: 5, trap: false, risk5d: 34, risk20d: 59 },
     { asset: 'SOXL', leverage: 7, trap: false, risk5d: 50, risk20d: 71 },
     { asset: 'SOXL', leverage: 5, trap: true, risk5d: 53, risk20d: 72 },
+    { asset: 'SOXL', leverage: 7, trap: true, risk5d: 65, risk20d: 80 },
   ];
 
-  it('matches all 11 confirmed anchor probability points exactly', () => {
+  it('matches all 12 confirmed anchor probability points exactly including SOXL 7x trap (65% / 80%)', () => {
     for (const anchor of expectedAnchors) {
       const res = calcLiquidationProbabilities(
         anchor.asset,
@@ -158,6 +227,14 @@ describe('exact anchor probabilities & monotonicity', () => {
       expect(res.risk5d).toBe(anchor.risk5d);
       expect(res.risk20d).toBe(anchor.risk20d);
     }
+  });
+
+  it('reverse verification (b): SOXL 7x trapMode hits exact 65% / 80% and proxy notes declare upper-bound estimate', () => {
+    const res = calcLiquidationProbabilities('SOXL', 7, true);
+    expect(res.risk5d).toBe(65);
+    expect(res.risk20d).toBe(80);
+    expect(MARKET_DATA.SOXL.proxyNoteEn).toContain('upper-bound estimate');
+    expect(MARKET_DATA.SOXL.proxyNoteKo).toContain('상한 추정');
   });
 
   it('is monotonically non-decreasing across 1x..20x for every asset in safe and trap modes', () => {
@@ -210,7 +287,7 @@ describe('Fable 5.2 safe sizing & reverse verification guard', () => {
     expect(res.safeSizing.safeNotionalUsd).toBeCloseTo(20 / 0.033, 4);
   });
 
-  it('reverse verification (a): Fable 5.2 guard s <= 0.4 * d fires at BTC 15x and clamps stop distance', () => {
+  it('reverse verification (d): Fable 5.2 guard s <= 0.4 * d fires at BTC 15x and clamps stop distance', () => {
     const res = calculateDeskResult({
       asset: 'BTC',
       direction: 'LONG',

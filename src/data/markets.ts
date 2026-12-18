@@ -26,8 +26,10 @@ export interface VenueMarketData {
   /** Optional concise factual note for this venue/asset pair. */
   noteEn?: string;
   noteKo?: string;
-  /** Optional funding range display override label (e.g. "35~49%"). */
+  /** Optional funding range display override label (e.g. "35~49%", "~30%"). */
   fundingRangeLabel?: string;
+  /** Exclude range-only venues from lowest/best funding comparison. */
+  excludeFromBestFunding?: boolean;
 }
 
 export interface RiskAnchor {
@@ -126,8 +128,9 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
         mm: 0.0333,
         maxLeverage: 20,
         fundingRangeLabel: '35~49%',
-        noteEn: 'Midpoint of 35~49% APR range',
-        noteKo: '35~49% APR 구간 중간값',
+        excludeFromBestFunding: true,
+        noteEn: 'Reported as 35~49% APR range; excluded from funding rank',
+        noteKo: '35~49% APR 구간 공시로 펀딩 비교에서 제외',
       },
       Variational: {
         listed: true,
@@ -167,6 +170,7 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
         fundingAprPct: 30.0,
         mm: 0.0667,
         maxLeverage: 10,
+        fundingRangeLabel: '~30%',
       },
       Variational: {
         listed: true,
@@ -190,9 +194,10 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
     baseStopPct: 6.0,
     refMm: 0.025,
     backtest5xLiqDate: '2026-06-23',
-    proxyNoteEn: 'SOXL proxy (NVDA · MU · AMD 3x basket)',
-    proxyNoteKo: 'SOXL 프록시 (NVDA · MU · AMD 3배 바스켓)',
+    proxyNoteEn: 'SOXL proxy (NVDA · MU · AMD 3x basket, upper-bound estimate)',
+    proxyNoteKo: 'SOXL 대용 (NVDA · MU · AMD 3x 바스켓, 상한 추정)',
     anchors: [
+      { leverage: 7, trapMode: true, risk5d: 65, risk20d: 80 },
       { leverage: 5, trapMode: true, risk5d: 53, risk20d: 72 },
       { leverage: 7, trapMode: false, risk5d: 50, risk20d: 71 },
       { leverage: 5, trapMode: false, risk5d: 34, risk20d: 59 },
@@ -225,8 +230,8 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
         fundingAprPct: -135.43,
         mm: 0.06,
         maxLeverage: 10,
-        noteEn: 'Negative funding: longs receive at snapshot',
-        noteKo: '음수 펀딩: 스냅샷 기준 롱 수취',
+        noteEn: 'Negative funding: longs receive, shorts pay at snapshot',
+        noteKo: '음수 펀딩: 스냅샷 기준 롱 수취, 숏 지불',
       },
     },
   },

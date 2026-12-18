@@ -19,6 +19,7 @@ export function App() {
   const [state, setState] = useState<UrlDeskState>(() =>
     parseUrlState(typeof window !== 'undefined' ? window.location.search : ''),
   );
+  const [entryPriceUsd, setEntryPriceUsd] = useState<number | null>(null);
   const [aspect, setAspect] = useState<CardAspect>('16:9');
   const [isExporting, setIsExporting] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -129,8 +130,8 @@ export function App() {
 
       <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Column: Input Card (~40% = 5 of 12 cols) */}
-          <div className="lg:col-span-5">
+          {/* Left Column: Input Card (sticky on desktop >= 1024px) */}
+          <div className="lg:col-span-5 lg:sticky lg:top-6">
             <InputCard
               asset={state.asset}
               direction={state.direction}
@@ -138,6 +139,7 @@ export function App() {
               leverage={state.leverage}
               riskPct={state.riskPct}
               variationalTrap={state.variationalTrap}
+              entryPriceUsd={entryPriceUsd}
               riskBudgetUsd={result.safeSizing.riskBudgetUsd}
               impliedLeverage={result.safeSizing.impliedLeverage}
               lang={state.lang}
@@ -148,10 +150,11 @@ export function App() {
               onLeverageChange={handleLeverageChange}
               onRiskPctChange={handleRiskPctChange}
               onVariationalTrapToggle={handleVariationalTrapToggle}
+              onEntryPriceChange={setEntryPriceUsd}
             />
           </div>
 
-          {/* Right Column: Result + 4-Venue Table + Safe Sizing + Actions (~60% = 7 of 12 cols) */}
+          {/* Right Column: Result + 4-Venue Table + Model Sizing + Actions */}
           <div className="lg:col-span-7 flex flex-col gap-5">
             <ResultCard result={result} copy={copy} />
 
@@ -164,19 +167,23 @@ export function App() {
 
             <SafeSizingCard
               safeSizing={result.safeSizing}
+              capitalUsd={result.capitalUsd}
+              leverage={result.leverage}
+              direction={result.direction}
+              entryPriceUsd={entryPriceUsd}
               refLiqDistancePct={result.refLiqDistancePct}
               copy={copy}
             />
 
-            {/* Action Bar & Trust Line */}
+            {/* Action Bar & Trust Line (Aspect Toggle ABOVE Save Button on mobile < 1024px) */}
             <section className="flex flex-col items-center gap-3.5 pt-1">
-              <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="w-full flex flex-col-reverse lg:flex-row items-stretch lg:items-center gap-2.5">
                 <button
                   type="button"
                   data-testid="save-png-btn"
                   disabled={isExporting}
                   onClick={handleSavePng}
-                  className="w-full sm:flex-1 h-12 min-h-[48px] shrink-0 px-5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-60 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                  className="w-full lg:flex-1 h-12 min-h-[48px] shrink-0 px-5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-60 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors"
                 >
                   <svg
                     width="18"
@@ -198,32 +205,34 @@ export function App() {
                   </span>
                 </button>
 
-                {/* Subtle Aspect Ratio Selector */}
+                {/* Aspect Ratio Selector */}
                 <div
                   role="group"
                   aria-label="PNG card aspect ratio"
-                  className="inline-flex h-12 p-1 rounded-xl bg-card border border-divider shrink-0 justify-center"
+                  className="inline-flex w-full lg:w-auto h-12 p-1 rounded-xl bg-card border border-divider shrink-0 justify-center"
                 >
                   <button
                     type="button"
+                    data-testid="aspect-16x9-btn"
                     aria-pressed={aspect === '16:9'}
                     onClick={() => setAspect('16:9')}
                     className={
                       aspect === '16:9'
-                        ? 'px-3 rounded-lg bg-accent-soft text-accent text-[12px] font-semibold transition-colors whitespace-nowrap'
-                        : 'px-3 rounded-lg text-secondary hover:text-ink text-[12px] font-medium transition-colors whitespace-nowrap'
+                        ? 'flex-1 lg:flex-none px-3 rounded-lg bg-accent-soft text-accent text-[12px] font-semibold transition-colors whitespace-nowrap'
+                        : 'flex-1 lg:flex-none px-3 rounded-lg text-secondary hover:text-ink text-[12px] font-medium transition-colors whitespace-nowrap'
                     }
                   >
                     16:9
                   </button>
                   <button
                     type="button"
+                    data-testid="aspect-4x5-btn"
                     aria-pressed={aspect === '4:5'}
                     onClick={() => setAspect('4:5')}
                     className={
                       aspect === '4:5'
-                        ? 'px-3 rounded-lg bg-accent-soft text-accent text-[12px] font-semibold transition-colors whitespace-nowrap'
-                        : 'px-3 rounded-lg text-secondary hover:text-ink text-[12px] font-medium transition-colors whitespace-nowrap'
+                        ? 'flex-1 lg:flex-none px-3 rounded-lg bg-accent-soft text-accent text-[12px] font-semibold transition-colors whitespace-nowrap'
+                        : 'flex-1 lg:flex-none px-3 rounded-lg text-secondary hover:text-ink text-[12px] font-medium transition-colors whitespace-nowrap'
                     }
                   >
                     4:5
@@ -274,7 +283,8 @@ export function App() {
                 <span>{copied ? copy.copiedLinkBtn : copy.copyLinkBtn}</span>
               </button>
 
-              <p className="text-[12px] leading-[18px] text-secondary text-center">
+              {/* Single disclaimer location in result footer area */}
+              <p className="text-[12px] leading-[18px] text-[#4E5968] text-center">
                 {copy.trustLine}
               </p>
             </section>
@@ -283,9 +293,9 @@ export function App() {
       </main>
 
       <footer className="w-full bg-canvas border-t border-divider mt-auto">
-        <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-secondary">
+        <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-[#4E5968]">
           <span>{copy.footerSummary}</span>
-          <span className="text-[12px]">Fable 5.2 · 2026-12-18 KST</span>
+          <span className="text-[12px]">{copy.snapshotLine}</span>
         </div>
       </footer>
 

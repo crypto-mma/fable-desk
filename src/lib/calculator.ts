@@ -17,12 +17,15 @@ export interface CalculatorInput {
   variationalTrap: boolean;
 }
 
+export type FundingTag = 'lowest' | 'best_short' | null;
+
 export interface VenueComparisonRow {
   venue: VenueId;
   listed: boolean;
   fundingAprPct: number | null;
   funding8hPct: number | null;
   fundingRangeLabel?: string;
+  excludeFromBestFunding: boolean;
   mmPct: number | null;
   maxLeverage: number | null;
   exceedsMaxLeverage: boolean;
@@ -30,7 +33,11 @@ export interface VenueComparisonRow {
   /** For Variational: comparison safe vs trap liquidation distance in percent. */
   variationalSafeLiqDistancePct?: number | null;
   variationalTrapLiqDistancePct?: number | null;
+  /** True when venue is most favorable for the active direction (lowest APR for LONG, highest APR for SHORT). */
+  isBestFunding: boolean;
+  /** Backwards-compatible alias: true only when LONG and lowest funding. */
   isLowestFunding: boolean;
+  fundingTag: FundingTag;
   noteEn?: string;
   noteKo?: string;
 }
@@ -223,38 +230,53 @@ export function calcLiquidationProbabilities(
 }
 
 /**
- * Evaluates all 4 venues for the selected asset, leverage, and Variational trap mode.
+ * Evaluates all 4 venues for the selected asset, leverage, Variational trap mode, and direction.
+ * LONG highlights lowest funding APR; SHORT highlights highest funding APR (shorts receive most / pay least).
+ * Venues marked excludeFromBestFunding (e.g. range-only Arcus NVDA) are excluded from best-funding comparison.
  */
 export function evaluateVenues(
   asset: AssetId,
   leverage: number,
   variationalTrap: boolean,
+  direction: Direction = 'LONG',
 ): VenueComparisonRow[] {
   const spec = MARKET_DATA[asset];
 
-  let lowestFundingApr: number | null = null;
+  let bestFundingApr: number | null = null;
   for (const venue of VENUES) {
     const data = spec.venues[venue];
-    if (data.listed && data.fundingAprPct !== null) {
-      if (lowestFundingApr === null || data.fundingAprPct < lowestFundingApr) {
-        lowestFundingApr = data.fundingAprPct;
+    if (
+      data.listed &&
+      data.fundingAprPct !== null &&
+      !data.excludeFromBestFunding
+    ) {
+      if (bestFundingApr === null) {
+        bestFundingApr = data.fundingAprPct;
+      } else if (direction === 'LONG' && data.fundingAprPct < bestFundingApr) {
+        bestFundingApr = data.fundingAprPct;
+      } else if (direction === 'SHORT' && data.fundingAprPct > bestFundingApr) {
+        bestFundingApr = data.fundingAprPct;
       }
     }
   }
 
   return VENUES.map((venue) => {
     const data = spec.venues[venue];
+    const excluded = Boolean(data.excludeFromBestFunding);
     if (!data.listed || data.mm === null || data.maxLeverage === null || data.fundingAprPct === null) {
       return {
         venue,
         listed: false,
         fundingAprPct: null,
         funding8hPct: null,
+        excludeFromBestFunding: excluded,
         mmPct: null,
         maxLeverage: null,
         exceedsMaxLeverage: false,
         liqDistancePct: null,
+        isBestFunding: false,
         isLowestFunding: false,
+        fundingTag: null,
       };
     }
 
@@ -281,23 +303,37 @@ export function evaluateVenues(
           )
         : null;
 
-    const isLowest =
-      lowestFundingApr !== null &&
-      Math.abs(data.fundingAprPct - lowestFundingApr) < EPSILON;
+    const isBest =
+      !excluded &&
+      bestFundingApr !== null &&
+      Math.abs(data.fundingAprPct - bestFundingApr) < EPSILON;
+
+    const fundingTag: FundingTag = isBest
+      ? direction === 'SHORT'
+        ? 'best_short'
+        : 'lowest'
+      : null;
+
+    const funding8hPct = data.fundingRangeLabel
+      ? null
+      : data.fundingAprPct / 1095;
 
     return {
       venue,
       listed: true,
       fundingAprPct: data.fundingAprPct,
-      funding8hPct: data.fundingAprPct / 1095,
+      funding8hPct,
       fundingRangeLabel: data.fundingRangeLabel,
+      excludeFromBestFunding: excluded,
       mmPct: effectiveMm * 100,
       maxLeverage: data.maxLeverage,
       exceedsMaxLeverage: exceedsMax,
       liqDistancePct: liqDist === null ? null : liqDist * 100,
       variationalSafeLiqDistancePct: safeDist === null ? null : safeDist * 100,
       variationalTrapLiqDistancePct: trapDist === null ? null : trapDist * 100,
-      isLowestFunding: isLowest,
+      isBestFunding: isBest,
+      isLowestFunding: fundingTag === 'lowest',
+      fundingTag,
       noteEn: data.noteEn,
       noteKo: data.noteKo,
     };
@@ -369,7 +405,12 @@ export function calculateDeskResult(input: CalculatorInput): DeskCalculation {
     leverage,
     input.variationalTrap,
   );
-  const venues = evaluateVenues(input.asset, leverage, input.variationalTrap);
+  const venues = evaluateVenues(
+    input.asset,
+    leverage,
+    input.variationalTrap,
+    input.direction,
+  );
   const safeSizing = calcSafeSizing(
     input.asset,
     capitalUsd,

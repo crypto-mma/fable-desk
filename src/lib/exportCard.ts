@@ -1,8 +1,13 @@
 import { toPng } from 'html-to-image';
 import type { AssetId, CardAspect } from '../data/markets';
 
-export function buildCardFilename(asset: AssetId, leverage: number): string {
-  return `fable-desk-${asset.toLowerCase()}-${leverage}x.png`;
+export function buildCardFilename(
+  asset: AssetId,
+  leverage: number,
+  aspect: CardAspect = '16:9',
+): string {
+  const suffix = aspect === '4:5' ? '-4x5' : '';
+  return `fable-desk-${asset.toLowerCase()}-${leverage}x${suffix}.png`;
 }
 
 export async function exportShareCardPng(
@@ -17,7 +22,7 @@ export async function exportShareCardPng(
 
   const width = aspect === '16:9' ? 1200 : 1080;
   const height = aspect === '16:9' ? 675 : 1350;
-  const pixelRatio = aspect === '16:9' ? 2 : 1;
+  const pixelRatio = 2;
 
   const dataUrl = await toPng(node, {
     pixelRatio,
@@ -32,7 +37,7 @@ export async function exportShareCardPng(
   });
 
   const link = document.createElement('a');
-  link.download = buildCardFilename(asset, leverage);
+  link.download = buildCardFilename(asset, leverage, aspect);
   link.href = dataUrl;
   document.body.appendChild(link);
   link.click();

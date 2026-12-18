@@ -6,14 +6,30 @@ interface ResultCardProps {
   copy: CopyDict;
 }
 
-function tierClasses(tier: RiskTier): { text: string; badge: string } {
+function tierClasses(tier: RiskTier): {
+  text: string;
+  badge: string;
+  bar: string;
+} {
   if (tier === 'low') {
-    return { text: 'risk-low-text', badge: 'risk-low-badge' };
+    return {
+      text: 'risk-low-text',
+      badge: 'risk-low-badge',
+      bar: 'bg-risk-low',
+    };
   }
   if (tier === 'caution') {
-    return { text: 'risk-caution-text', badge: 'risk-caution-badge' };
+    return {
+      text: 'risk-caution-text',
+      badge: 'risk-caution-badge',
+      bar: 'bg-risk-caution',
+    };
   }
-  return { text: 'risk-high-text', badge: 'risk-high-badge' };
+  return {
+    text: 'risk-high-text',
+    badge: 'risk-high-badge',
+    bar: 'bg-risk-high',
+  };
 }
 
 export function ResultCard({ result, copy }: ResultCardProps) {
@@ -24,7 +40,7 @@ export function ResultCard({ result, copy }: ResultCardProps) {
 
   return (
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
         <h1 className="text-[17px] leading-6 font-semibold tracking-tight text-ink">
           {copy.verdictLine(
             result.leverage,
@@ -34,9 +50,19 @@ export function ResultCard({ result, copy }: ResultCardProps) {
             label20d,
           )}
         </h1>
-        <p className="text-[14px] leading-5 text-secondary">
+        <p className="text-[14px] leading-5 text-[#4E5968]">
           {copy.backtestLine(result.backtest5xLiqDate, result.asset)}
         </p>
+        {result.direction === 'SHORT' && (
+          <div>
+            <span
+              data-testid="short-basis-badge"
+              className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-canvas border border-divider text-[12px] font-medium text-[#4E5968]"
+            >
+              {copy.shortModelBadge}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -81,15 +107,16 @@ export function ResultCard({ result, copy }: ResultCardProps) {
         </div>
       </div>
 
-      {/* Single Clean Horizontal Risk Meter Bar */}
+      {/* Single Clean Horizontal Risk Meter Bar (matches active 20-day risk tier color) */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between text-[12px] font-medium text-secondary">
+        <div className="flex items-center justify-between text-[12px] font-medium text-[#4E5968]">
           <span>{copy.riskMeterLabel}</span>
           <span className="tabular-nums">{result.risk20d}% / 100%</span>
         </div>
         <div className="w-full h-2.5 rounded-full bg-canvas overflow-hidden">
           <div
-            className="h-full rounded-full bg-accent transition-all duration-150"
+            data-testid="risk-meter-fill"
+            className={`h-full rounded-full transition-all duration-150 ${meta20d.bar}`}
             style={{ width: `${Math.min(100, Math.max(0, result.risk20d))}%` }}
           />
         </div>

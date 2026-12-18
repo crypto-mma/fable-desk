@@ -1,28 +1,79 @@
+import type { Direction } from '../data/markets';
 import type { SafeSizingResult } from '../lib/calculator';
 import type { CopyDict } from '../lib/i18n';
 
 interface SafeSizingCardProps {
   safeSizing: SafeSizingResult;
+  capitalUsd: number;
+  leverage: number;
+  direction: Direction;
+  entryPriceUsd: number | null;
   refLiqDistancePct: number;
   copy: CopyDict;
 }
 
+function formatPrice(val: number): string {
+  if (val >= 1000) {
+    return val.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+  return val.toFixed(2);
+}
+
 export function SafeSizingCard({
   safeSizing,
+  capitalUsd,
+  leverage,
+  direction,
+  entryPriceUsd,
   refLiqDistancePct,
   copy,
 }: SafeSizingCardProps) {
   const formattedNotional = `$${Math.round(safeSizing.safeNotionalUsd).toLocaleString('en-US')}`;
+  const formattedPlanned = `$${Math.round(capitalUsd * leverage).toLocaleString('en-US')}`;
   const formattedStop = `${safeSizing.stopDistancePct.toFixed(1)}%`;
+
+  const stopRatio = safeSizing.stopDistancePct / 100;
+  const stopContextText =
+    entryPriceUsd !== null && entryPriceUsd > 0
+      ? copy.stopContextCustom(
+          direction,
+          formattedStop,
+          formatPrice(entryPriceUsd),
+          formatPrice(
+            direction === 'LONG'
+              ? entryPriceUsd * (1 - stopRatio)
+              : entryPriceUsd * (1 + stopRatio),
+          ),
+        )
+      : copy.stopContextExample(
+          direction,
+          formattedStop,
+          formatPrice(
+            direction === 'LONG' ? 100 * (1 - stopRatio) : 100 * (1 + stopRatio),
+          ),
+        );
 
   return (
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-4">
-      <h2 className="text-[17px] leading-6 font-semibold tracking-tight text-ink">
-        {copy.safeSizingTitle}
-      </h2>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-[17px] leading-6 font-semibold tracking-tight text-ink">
+          {copy.safeSizingTitle}
+        </h2>
+        <p
+          data-testid="sizing-verdict"
+          className="text-[14px] leading-5 font-medium text-[#4E5968] tabular-nums"
+        >
+          {capitalUsd > 0
+            ? copy.sizingVerdictLine(formattedNotional, formattedPlanned, leverage)
+            : copy.capitalZeroHint}
+        </p>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <div className="p-4 rounded-xl bg-[#F5F7FA] flex flex-col gap-1">
+        <div className="p-3.5 sm:p-4 rounded-xl bg-[#F5F7FA] flex flex-col gap-1">
           <span className="text-[13px] font-semibold text-secondary">
             {copy.safeNotionalLabel}
           </span>
@@ -34,7 +85,7 @@ export function SafeSizingCard({
           </span>
         </div>
 
-        <div className="p-4 rounded-xl bg-[#F5F7FA] flex flex-col gap-1">
+        <div className="p-3.5 sm:p-4 rounded-xl bg-[#F5F7FA] flex flex-col gap-1">
           <span className="text-[13px] font-semibold text-secondary">
             {copy.stopDistanceLabel}
           </span>
@@ -44,12 +95,14 @@ export function SafeSizingCard({
           >
             {formattedStop}
           </span>
+          <span
+            data-testid="stop-price-context"
+            className="text-[12px] leading-[16px] text-[#4E5968] tabular-nums pt-0.5"
+          >
+            {stopContextText}
+          </span>
         </div>
       </div>
-
-      <p className="text-[13px] leading-[18px] text-secondary">
-        {copy.formulaLine}
-      </p>
 
       {safeSizing.guardTriggered && (
         <div
@@ -63,6 +116,29 @@ export function SafeSizingCard({
           )}
         </div>
       )}
+
+      <details className="pt-1 group">
+        <summary className="list-none cursor-pointer inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#4E5968] hover:text-ink transition-colors select-none">
+          <span>{copy.howCalculatedLabel}</span>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="transition-transform group-open:rotate-180"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </summary>
+        <p className="mt-2 px-3 py-2 rounded-lg bg-[#F5F7FA] text-[12px] leading-[18px] font-mono text-[#4E5968]">
+          {copy.formulaLine}
+        </p>
+      </details>
     </section>
   );
 }

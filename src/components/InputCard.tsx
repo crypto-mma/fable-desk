@@ -15,6 +15,7 @@ interface InputCardProps {
   leverage: number;
   riskPct: number;
   variationalTrap: boolean;
+  entryPriceUsd: number | null;
   riskBudgetUsd: number;
   impliedLeverage: number;
   lang: 'en' | 'ko';
@@ -25,6 +26,7 @@ interface InputCardProps {
   onLeverageChange: (lev: number) => void;
   onRiskPctChange: (risk: number) => void;
   onVariationalTrapToggle: () => void;
+  onEntryPriceChange: (price: number | null) => void;
 }
 
 export function InputCard({
@@ -34,6 +36,7 @@ export function InputCard({
   leverage,
   riskPct,
   variationalTrap,
+  entryPriceUsd,
   riskBudgetUsd,
   impliedLeverage,
   lang,
@@ -44,12 +47,17 @@ export function InputCard({
   onLeverageChange,
   onRiskPctChange,
   onVariationalTrapToggle,
+  onEntryPriceChange,
 }: InputCardProps) {
   const [activeTab, setActiveTab] = useState<'leverage' | 'risk'>('leverage');
   const [capitalText, setCapitalText] = useState<string>(
     capitalUsd.toLocaleString('en-US'),
   );
   const [isFocused, setIsFocused] = useState(false);
+  const [entryPriceText, setEntryPriceText] = useState<string>(
+    entryPriceUsd !== null ? String(entryPriceUsd) : '',
+  );
+  const [advancedOpen, setAdvancedOpen] = useState<boolean>(variationalTrap);
 
   useEffect(() => {
     if (!isFocused) {
@@ -57,19 +65,26 @@ export function InputCard({
     }
   }, [capitalUsd, isFocused]);
 
+  useEffect(() => {
+    if (variationalTrap) {
+      setAdvancedOpen(true);
+    }
+  }, [variationalTrap]);
+
   const spec = MARKET_DATA[asset];
   const proxyNote = lang === 'ko' ? spec.proxyNoteKo : spec.proxyNoteEn;
+  const maxLeverageMmEnabled = !variationalTrap;
 
   return (
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-6">
-      {/* 4-Asset Segmented Chips */}
+      {/* 1. 4-Asset Segmented Chips */}
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <span className="text-[13px] font-semibold text-secondary">
             {copy.assetLabel}
           </span>
           {proxyNote && (
-            <span className="text-[12px] text-secondary">{proxyNote}</span>
+            <span className="text-[12px] text-[#4E5968]">{proxyNote}</span>
           )}
         </div>
         <div
@@ -99,7 +114,7 @@ export function InputCard({
         </div>
       </div>
 
-      {/* Direction Chips (Neutral ONLY, never red/green) */}
+      {/* 2. Direction Chips (Neutral ONLY, never red/green) */}
       <div className="flex flex-col gap-2">
         <span className="text-[13px] font-semibold text-secondary">
           {copy.directionLabel}
@@ -130,13 +145,13 @@ export function InputCard({
           })}
         </div>
         {direction === 'SHORT' && (
-          <p className="text-[12px] leading-4 text-secondary">
+          <p className="text-[12px] leading-4 text-[#4E5968]">
             {copy.shortNotice}
           </p>
         )}
       </div>
 
-      {/* Position Capital (USD) */}
+      {/* 3. Position Capital (USD) */}
       <div className="flex flex-col gap-2">
         <label
           htmlFor="capital-input"
@@ -171,13 +186,13 @@ export function InputCard({
           />
         </div>
         {capitalUsd === 0 && (
-          <p className="text-[12px] leading-4 text-secondary">
+          <p className="text-[12px] leading-4 text-[#4E5968]">
             {copy.capitalZeroHint}
           </p>
         )}
       </div>
 
-      {/* Tab Toggle: Leverage vs Risk % */}
+      {/* 4. Tab Toggle: Leverage vs Risk % */}
       <div className="flex flex-col gap-4">
         <div
           role="tablist"
@@ -270,7 +285,7 @@ export function InputCard({
               <span>5%</span>
               <span>8%</span>
             </div>
-            <p className="text-[12px] leading-4 text-secondary tabular-nums pt-0.5">
+            <p className="text-[12px] leading-4 text-[#4E5968] tabular-nums pt-0.5">
               {copy.riskBudgetCaption(
                 `$${Math.round(riskBudgetUsd).toLocaleString('en-US')}`,
                 impliedLeverage.toFixed(2),
@@ -280,41 +295,118 @@ export function InputCard({
         )}
       </div>
 
-      {/* Variational Slider Mode Toggle */}
-      <div className="pt-4 border-t border-divider flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1 min-w-0">
-          <span className="text-[13px] font-semibold text-ink">
-            {variationalTrap
-              ? copy.variationalTitleTrap
-              : copy.variationalTitleSafe}
+      {/* Collapsible Advanced Options (Variational MM toggle + optional Entry Price) */}
+      <details
+        data-testid="advanced-options"
+        open={advancedOpen}
+        onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
+        className="pt-4 border-t border-divider group"
+      >
+        <summary className="list-none cursor-pointer flex items-center justify-between gap-2 text-[13px] font-semibold text-secondary hover:text-ink transition-colors select-none">
+          <span className="inline-flex items-center gap-2">
+            <span>{copy.advancedOptionsLabel}</span>
+            {variationalTrap && (
+              <span className="px-2 py-0.5 rounded-full bg-risk-caution/10 text-risk-caution text-[11px] font-semibold leading-4">
+                {copy.advancedTrapActiveChip}
+              </span>
+            )}
           </span>
-          <p className="text-[13px] leading-[18px] text-secondary">
-            {variationalTrap
-              ? copy.variationalDescTrap
-              : copy.variationalDescSafe}
-          </p>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="transition-transform group-open:rotate-180 text-secondary"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </summary>
+
+        <div className="pt-4 flex flex-col gap-4">
+          {/* Calculate with max-leverage MM (Default ON = safe; OFF = 0.5/L trap) */}
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1 min-w-0">
+              <span className="text-[13px] font-semibold text-ink">
+                {copy.variationalMaxMmLabel}
+              </span>
+              <p
+                className={
+                  variationalTrap
+                    ? 'text-[12px] leading-[18px] text-risk-caution font-medium'
+                    : 'text-[12px] leading-[18px] text-[#4E5968]'
+                }
+              >
+                {variationalTrap
+                  ? copy.variationalDescTrap
+                  : copy.variationalDescSafe}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              data-testid="variational-mm-switch"
+              aria-checked={maxLeverageMmEnabled}
+              aria-label={copy.variationalMaxMmLabel}
+              onClick={onVariationalTrapToggle}
+              className={
+                maxLeverageMmEnabled
+                  ? 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-accent transition-colors focus:outline-none focus:ring-2 focus:ring-accent/30'
+                  : 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-canvas border border-divider transition-colors focus:outline-none focus:ring-2 focus:ring-accent/30'
+              }
+            >
+              <span
+                className={
+                  maxLeverageMmEnabled
+                    ? 'inline-block h-5 w-5 translate-x-5 rounded-full bg-card transition-transform'
+                    : 'inline-block h-5 w-5 translate-x-0.5 rounded-full bg-card border border-divider transition-transform'
+                }
+              />
+            </button>
+          </div>
+
+          {/* Optional Entry Price for exact Stop Price calculation */}
+          <div className="flex flex-col gap-1.5 pt-3 border-t border-divider/70">
+            <label
+              htmlFor="entry-price-input"
+              className="text-[12px] font-semibold text-secondary"
+            >
+              {copy.entryPriceLabel}
+            </label>
+            <div className="flex items-center px-3 py-2 rounded-lg border border-divider bg-card focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+              <span className="text-[14px] font-semibold text-secondary mr-1.5 select-none">
+                $
+              </span>
+              <input
+                id="entry-price-input"
+                type="text"
+                inputMode="decimal"
+                placeholder={copy.entryPricePlaceholder}
+                value={entryPriceText}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setEntryPriceText(raw);
+                  const cleaned = raw.replace(/[^0-9.]/g, '');
+                  const parsed = Number(cleaned);
+                  if (!cleaned || !Number.isFinite(parsed) || parsed <= 0) {
+                    onEntryPriceChange(null);
+                  } else {
+                    onEntryPriceChange(parsed);
+                  }
+                }}
+                className="w-full min-w-0 bg-transparent border-none p-0 text-[14px] font-medium text-ink tabular-nums focus:outline-none focus:ring-0"
+              />
+            </div>
+            <p className="text-[12px] leading-4 text-[#4E5968]">
+              {copy.entryPriceHint}
+            </p>
+          </div>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={variationalTrap}
-          aria-label="Toggle Variational entry-leverage trap mode"
-          onClick={onVariationalTrapToggle}
-          className={
-            variationalTrap
-              ? 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-accent transition-colors focus:outline-none focus:ring-2 focus:ring-accent/30'
-              : 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-canvas border border-divider transition-colors focus:outline-none focus:ring-2 focus:ring-accent/30'
-          }
-        >
-          <span
-            className={
-              variationalTrap
-                ? 'inline-block h-5 w-5 translate-x-5 rounded-full bg-card transition-transform'
-                : 'inline-block h-5 w-5 translate-x-0.5 rounded-full bg-card border border-divider transition-transform'
-            }
-          />
-        </button>
-      </div>
+      </details>
     </section>
   );
 }

@@ -8,6 +8,7 @@ export interface CopyDict {
   assetLabel: string;
   directionLabel: string;
   shortNotice: string;
+  shortModelBadge: string;
   capitalLabel: string;
   capitalZeroHint: string;
   tabLeverage: string;
@@ -15,16 +16,26 @@ export interface CopyDict {
   selectedLeverage: string;
   perTradeRisk: string;
   riskBudgetCaption: (budgetUsd: string, impliedLev: string) => string;
-  variationalTitleSafe: string;
-  variationalTitleTrap: string;
+  advancedOptionsLabel: string;
+  advancedTrapActiveChip: string;
+  variationalMaxMmLabel: string;
   variationalDescSafe: string;
   variationalDescTrap: string;
+  entryPriceLabel: string;
+  entryPricePlaceholder: string;
+  entryPriceHint: string;
   verdictLine: (
     leverage: number,
     asset: AssetId,
     direction: Direction,
     risk20d: number,
     tierLabel: string,
+  ) => string;
+  shareVerdictLine: (
+    leverage: number,
+    asset: AssetId,
+    direction: Direction,
+    risk20d: number,
   ) => string;
   backtestLine: (date: string, asset: AssetId) => string;
   risk5dLabel: string;
@@ -35,16 +46,35 @@ export interface CopyDict {
   colVenue: string;
   colFunding: string;
   colLiqDist: string;
-  colTag: string;
-  tagLowest: string;
+  tagLowestFunding: string;
+  tagBestForShort: string;
   tagNotListed: string;
   tagExceedsMax: (maxLev: number) => string;
   tagMax: (maxLev: number) => string;
   tagTrapActive: string;
+  fundingRangeSubLabel: string;
+  fundingApproxSubLabel: string;
   variationalTrapCaption: (safePct: string, trapPct: string) => string;
   safeSizingTitle: string;
+  sizingVerdictLine: (
+    safeNotional: string,
+    plannedNotional: string,
+    leverage: number,
+  ) => string;
   safeNotionalLabel: string;
   stopDistanceLabel: string;
+  stopContextExample: (
+    direction: Direction,
+    stopPct: string,
+    examplePrice: string,
+  ) => string;
+  stopContextCustom: (
+    direction: Direction,
+    stopPct: string,
+    entryPrice: string,
+    stopPrice: string,
+  ) => string;
+  howCalculatedLabel: string;
   formulaLine: string;
   guardActiveNotice: (baseStop: string, cappedStop: string, liqDist: string) => string;
   savePngBtn: string;
@@ -53,22 +83,33 @@ export interface CopyDict {
   copiedLinkBtn: string;
   aspect16x9: string;
   aspect4x5: string;
+  snapshotLine: string;
   trustLine: string;
   footerSummary: string;
   shareCard: {
     risk5d: string;
     risk20d: string;
+    modelSizingLabel: string;
+    sizingVerdict: (
+      safeNotional: string,
+      plannedNotional: string,
+      leverage: number,
+    ) => string;
     safeNotional: string;
     stopDistance: string;
     colVenue: string;
     colFunding: string;
     colLiqDist: string;
     lowestTag: string;
+    bestShortTag: string;
     notListed: string;
     maxPrefix: string;
     trapChip: string;
+    soxlProxyNotice: string;
+    shortBasisNotice: string;
     disclaimer: string;
     backtestPrefix: string;
+    footerRight: string;
   };
 }
 
@@ -80,27 +121,34 @@ export const COPY: Record<Lang, CopyDict> = {
     assetLabel: 'Asset',
     directionLabel: 'Direction',
     shortNotice:
-      '150-day backtest and liquidation model default to LONG; published funding uses standard long-pay convention.',
+      '150-day backtest and liquidation model use a LONG basis; funding highlights flip to favor shorts (highest APR).',
+    shortModelBadge: 'LONG-basis model estimate',
     capitalLabel: 'Position Capital (USD)',
-    capitalZeroHint: 'Enter capital above $0 to compute safe notional.',
+    capitalZeroHint: 'Enter capital above $0 to compute model sizing.',
     tabLeverage: 'Leverage',
     tabRisk: 'Risk %',
     selectedLeverage: 'Selected Leverage',
     perTradeRisk: 'Per-Trade Risk Budget',
     riskBudgetCaption: (budgetUsd, impliedLev) =>
-      `Risk budget R = ${budgetUsd} (implied safe leverage ${impliedLev}x)`,
-    variationalTitleSafe: 'Variational slider: Max 20x/50x (safe)',
-    variationalTitleTrap: 'Variational slider: Entry leverage (0.5/L trap)',
+      `Risk budget R = ${budgetUsd} (implied sizing leverage ${impliedLev}x)`,
+    advancedOptionsLabel: 'Advanced options',
+    advancedTrapActiveChip: '0.5/L trap ON',
+    variationalMaxMmLabel: 'Calculate with max-leverage MM',
     variationalDescSafe:
-      'Safe mode uses venue max-leverage MM (0.5 / maxL) so initial margin buffer stays intact.',
+      'ON (default): uses venue max-leverage MM (0.5 / maxL) so initial margin buffer stays intact.',
     variationalDescTrap:
-      'Trap active: MM rises to 0.5 / L, cutting margin buffer in half and accelerating liquidation.',
+      'OFF (0.5/L trap active): Variational MM rises to 0.5 / L, cutting initial margin buffer in half and accelerating liquidation.',
+    entryPriceLabel: 'Entry Price (optional, USD)',
+    entryPricePlaceholder: 'e.g. 100',
+    entryPriceHint: 'Optional: computes an exact stop price from your entry.',
     verdictLine: (lev, asset, dir, risk20d, tierLabel) =>
-      `${lev}x ${asset} ${dir.toLowerCase()}: 20-day liquidation risk ${risk20d}% (${tierLabel})`,
+      `${lev}x ${asset} ${dir}: 20-day liquidation risk ${risk20d}% (${tierLabel})`,
+    shareVerdictLine: (lev, asset, dir, risk20d) =>
+      `${lev}x ${asset} ${dir}: 20-day liquidation risk ${risk20d}%`,
     backtestLine: (date, asset) =>
       asset === 'SOXL'
-        ? `Last 150 trading days (SOXL 3x proxy): 5x buy-and-hold liquidated on ${date}`
-        : `Last 150 trading days: 5x buy-and-hold liquidated on ${date}`,
+        ? `Last 150 trading days (SOXL 3x proxy): 5x LONG buy-and-hold liquidated on ${date}`
+        : `Last 150 trading days: 5x LONG buy-and-hold liquidated on ${date}`,
     risk5dLabel: '5-Day Risk',
     risk20dLabel: '20-Day Risk',
     riskMeterLabel: '20-Day Risk Meter',
@@ -111,19 +159,32 @@ export const COPY: Record<Lang, CopyDict> = {
     },
     tableTitle: '4-Venue Comparison',
     colVenue: 'Venue',
-    colFunding: 'Funding (APR / 8h)',
-    colLiqDist: 'Liq. Distance (%)',
-    colTag: 'Tag',
-    tagLowest: 'Lowest',
+    colFunding: 'Funding APR',
+    colLiqDist: 'Liq. Dist',
+    tagLowestFunding: 'Lowest funding',
+    tagBestForShort: 'Best for short',
     tagNotListed: 'Not listed',
     tagExceedsMax: (maxLev) => `Max ${maxLev}x`,
     tagMax: (maxLev) => `${maxLev}x max`,
     tagTrapActive: '0.5/L trap',
+    fundingRangeSubLabel: 'reported range',
+    fundingApproxSubLabel: 'approx. APR',
     variationalTrapCaption: (safePct, trapPct) =>
-      `Variational trap impact: Liq. Distance drops from ${safePct} (Max safe) to ${trapPct} (MM = 0.5/L).`,
-    safeSizingTitle: 'Recommended Safe Sizing',
+      `Variational trap impact: Liq. Dist drops from ${safePct} (max-leverage MM) to ${trapPct} (MM = 0.5/L).`,
+    safeSizingTitle: 'Model Sizing Estimate',
+    sizingVerdictLine: (safeNotional, plannedNotional, leverage) =>
+      `Keep notional <= ${safeNotional} vs ${plannedNotional} at ${leverage}x`,
     safeNotionalLabel: 'Safe Notional',
     stopDistanceLabel: 'Stop Distance',
+    stopContextExample: (direction, stopPct, examplePrice) =>
+      direction === 'LONG'
+        ? `Stop -${stopPct} (e.g. $${examplePrice} per $100 entry)`
+        : `Stop +${stopPct} (e.g. $${examplePrice} per $100 entry)`,
+    stopContextCustom: (direction, stopPct, entryPrice, stopPrice) =>
+      direction === 'LONG'
+        ? `Stop -${stopPct} ($${stopPrice} from $${entryPrice})`
+        : `Stop +${stopPct} ($${stopPrice} from $${entryPrice})`,
+    howCalculatedLabel: "How it's calculated",
     formulaLine: 's = 2.0 x 1h ATR, guarded by s <= 0.4 x Liq Distance',
     guardActiveNotice: (baseStop, cappedStop, liqDist) =>
       `Fable 5.2 guard active: stop capped from ${baseStop} to ${cappedStop} (0.4 x ${liqDist} liq distance).`,
@@ -132,25 +193,34 @@ export const COPY: Record<Lang, CopyDict> = {
     copyLinkBtn: 'Copy share link',
     copiedLinkBtn: 'Link copied',
     aspect16x9: '16:9 (2400x1350)',
-    aspect4x5: '4:5 (1080x1350)',
+    aspect4x5: '4:5 (2160x2700)',
+    snapshotLine: 'Snapshot 2026-12-18 KST · Public venue data',
     trustLine:
-      '2026-12-18 KST · Public exchange APIs + Fable 5.2 daily-bar model · Not financial advice. Backtest & model estimate only.',
+      'Snapshot 2026-12-18 KST · Public venue data · Fable 5.2 daily-bar model · Not financial advice. Backtest & model estimate only.',
     footerSummary:
-      'Fable Desk · Educational liquidation risk & safe sizing calculator. Not financial advice.',
+      'Fable Desk · Educational liquidation risk & model sizing calculator',
     shareCard: {
       risk5d: '5-Day Risk',
       risk20d: '20-Day Risk',
+      modelSizingLabel: 'Model Sizing Estimate',
+      sizingVerdict: (safeNotional, plannedNotional, leverage) =>
+        `<= ${safeNotional} vs ${plannedNotional} at ${leverage}x`,
       safeNotional: 'Safe Notional',
       stopDistance: 'Stop Distance',
       colVenue: 'Venue',
       colFunding: 'Funding APR',
       colLiqDist: 'Liq. Dist',
-      lowestTag: 'Lowest',
+      lowestTag: 'Lowest funding',
+      bestShortTag: 'Best for short',
       notListed: 'Not listed',
       maxPrefix: 'Max',
       trapChip: '0.5/L Trap',
+      soxlProxyNotice: 'SOXL proxy (3-stock 3x basket, upper-bound estimate)',
+      shortBasisNotice: 'LONG-basis model estimate',
       disclaimer: 'Not financial advice · Model estimate',
-      backtestPrefix: '150d 5x liq',
+      backtestPrefix: '150d 5x LONG liq',
+      footerRight:
+        'Snapshot 2026-12-18 KST · Public venue data · Not financial advice · Model estimate',
     },
   },
   ko: {
@@ -160,27 +230,34 @@ export const COPY: Record<Lang, CopyDict> = {
     assetLabel: '자산',
     directionLabel: '방향',
     shortNotice:
-      '150거래일 백테스트 및 청산 모델은 LONG 기준이며, 펀딩비는 거래소 공시(롱 지불 기준) 그대로 표시됩니다.',
+      '150거래일 백테스트와 청산 모델은 LONG 기준이며, 펀딩 비교는 숏 유리(최고 APR) 기준으로 전환됩니다.',
+    shortModelBadge: '롱 기준 모델 추정치',
     capitalLabel: '포지션 원금 (USD)',
-    capitalZeroHint: '안전 포지션 규모를 계산하려면 $0보다 큰 원금을 입력하세요.',
+    capitalZeroHint: '모델 사이징을 계산하려면 $0보다 큰 원금을 입력하세요.',
     tabLeverage: '레버리지',
     tabRisk: '리스크 %',
     selectedLeverage: '선택 레버리지',
     perTradeRisk: '트레이드당 손실 한도',
     riskBudgetCaption: (budgetUsd, impliedLev) =>
-      `허용 손실 R = ${budgetUsd} (권장 실효 레버리지 ${impliedLev}x)`,
-    variationalTitleSafe: 'Variational 슬라이더: 최대 20x/50x (안전)',
-    variationalTitleTrap: 'Variational 슬라이더: 진입 레버리지 (0.5/L 함정)',
+      `허용 손실 R = ${budgetUsd} (모델 실효 레버리지 ${impliedLev}x)`,
+    advancedOptionsLabel: '고급 옵션',
+    advancedTrapActiveChip: '0.5/L 함정 적용',
+    variationalMaxMmLabel: '최대 레버리지 기준으로 계산',
     variationalDescSafe:
-      '안전 모드는 최대 레버리지 유지증거금(0.5 / maxL)을 적용해 청산 여유 폭을 보존합니다.',
+      '켜짐 (기본값): 거래소 최대 레버리지 유지증거금(0.5 / maxL)을 적용해 마진 버퍼를 유지합니다.',
     variationalDescTrap:
-      '함정 모드 적용 중: 유지증거금이 0.5 / L로 급등해 마진 버퍼가 절반으로 줄어듭니다.',
+      '꺼짐 (0.5/L 함정 활성): Variational 유지증거금이 0.5 / L로 올라가 마진 버퍼가 절반으로 줄어듭니다.',
+    entryPriceLabel: '진입가 (선택, USD)',
+    entryPricePlaceholder: '예: 100',
+    entryPriceHint: '입력 시 진입가 기준 예상 손절가를 계산합니다.',
     verdictLine: (lev, asset, dir, risk20d, tierLabel) =>
       `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 20일 청산 위험 ${risk20d}% (${tierLabel})`,
+    shareVerdictLine: (lev, asset, dir, risk20d) =>
+      `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 20일 청산 위험 ${risk20d}%`,
     backtestLine: (date, asset) =>
       asset === 'SOXL'
-        ? `최근 150거래일(SOXL 3배 프록시): 5배 보유 시 ${date} 청산`
-        : `최근 150거래일: 5배 보유 시 ${date} 청산`,
+        ? `최근 150거래일(SOXL 3x 대용): 5x LONG 보유 시 ${date} 청산`
+        : `최근 150거래일: 5x LONG 보유 시 ${date} 청산`,
     risk5dLabel: '5일 청산 위험',
     risk20dLabel: '20일 청산 위험',
     riskMeterLabel: '20일 위험 게이지',
@@ -191,46 +268,68 @@ export const COPY: Record<Lang, CopyDict> = {
     },
     tableTitle: '4개 거래소 비교',
     colVenue: '거래소',
-    colFunding: '펀딩비 (APR / 8h)',
-    colLiqDist: '청산 거리 (%)',
-    colTag: '구분',
-    tagLowest: '최저',
+    colFunding: '펀딩 APR',
+    colLiqDist: '청산 거리',
+    tagLowestFunding: '최저 펀딩',
+    tagBestForShort: '숏 유리',
     tagNotListed: '미상장',
     tagExceedsMax: (maxLev) => `최대 ${maxLev}x`,
     tagMax: (maxLev) => `최대 ${maxLev}x`,
     tagTrapActive: '0.5/L 함정',
+    fundingRangeSubLabel: '공시 구간',
+    fundingApproxSubLabel: '추정치',
     variationalTrapCaption: (safePct, trapPct) =>
-      `Variational 함정 영향: 청산 거리가 ${safePct}(안전)에서 ${trapPct}(MM = 0.5/L)로 축소됩니다.`,
-    safeSizingTitle: '권장 안전 포지션 (Fable 5.2)',
+      `Variational 함정 영향: 청산 거리가 ${safePct}(최대 레버리지 MM)에서 ${trapPct}(MM = 0.5/L)로 축소됩니다.`,
+    safeSizingTitle: '모델 기준 안전 사이징',
+    sizingVerdictLine: (safeNotional, plannedNotional, leverage) =>
+      `${leverage}x 기준 ${plannedNotional} 대신 ${safeNotional} 이하 기준`,
     safeNotionalLabel: '안전 포지션 규모',
-    stopDistanceLabel: '손절 거리 (s)',
+    stopDistanceLabel: '손절 거리',
+    stopContextExample: (direction, stopPct, examplePrice) =>
+      direction === 'LONG'
+        ? `손절 -${stopPct} ($100 진입 기준 $${examplePrice})`
+        : `손절 +${stopPct} ($100 진입 기준 $${examplePrice})`,
+    stopContextCustom: (direction, stopPct, entryPrice, stopPrice) =>
+      direction === 'LONG'
+        ? `손절 -${stopPct} ($${entryPrice} 기준 $${stopPrice})`
+        : `손절 +${stopPct} ($${entryPrice} 기준 $${stopPrice})`,
+    howCalculatedLabel: '계산 방법',
     formulaLine: 's = 2.0 x 1h ATR, 상한 s <= 0.4 x 청산 거리',
     guardActiveNotice: (baseStop, cappedStop, liqDist) =>
-      `Fable 5.2 가드 발동: 손절 거리가 ${baseStop}에서 ${cappedStop}(청산 거리 ${liqDist}의 0.4배)로 제한되었습니다.`,
+      `Fable 5.2 가드 발동: 손절 거리가 ${baseStop}에서 ${cappedStop}(청산 거리 ${liqDist} x 0.4)로 제한되었습니다.`,
     savePngBtn: '결과 카드 저장 (PNG)',
     savingPngBtn: 'PNG 생성 중...',
     copyLinkBtn: '공유 링크 복사',
     copiedLinkBtn: '링크 복사됨',
     aspect16x9: '16:9 (2400x1350)',
-    aspect4x5: '4:5 (1080x1350)',
+    aspect4x5: '4:5 (2160x2700)',
+    snapshotLine: '스냅샷 2026-12-18 KST · 거래소 공개 데이터',
     trustLine:
-      '2026-12-18 KST · 공개 거래소 API + Fable 5.2 일봉 모델 · 투자 조언이 아닙니다. 백테스트 및 모델 추정치입니다.',
+      '스냅샷 2026-12-18 KST · 거래소 공개 데이터 · Fable 5.2 일봉 모델 · 투자 조언이 아닙니다. 백테스트 및 모델 추정치입니다.',
     footerSummary:
-      'Fable Desk · 교육용 청산 위험 및 안전 포지션 계산기. 투자 조언이 아닙니다.',
+      'Fable Desk · 교육용 청산 위험 및 모델 사이징 계산기',
     shareCard: {
       risk5d: '5일 청산 위험',
       risk20d: '20일 청산 위험',
+      modelSizingLabel: '모델 기준 안전 사이징',
+      sizingVerdict: (safeNotional, plannedNotional, leverage) =>
+        `${leverage}x ${plannedNotional} 대신 ${safeNotional} 이하 기준`,
       safeNotional: '안전 포지션 규모',
       stopDistance: '손절 거리',
       colVenue: '거래소',
-      colFunding: '펀딩비 APR',
+      colFunding: '펀딩 APR',
       colLiqDist: '청산 거리',
-      lowestTag: '최저',
+      lowestTag: '최저 펀딩',
+      bestShortTag: '숏 유리',
       notListed: '미상장',
       maxPrefix: '최대',
       trapChip: '0.5/L 함정',
+      soxlProxyNotice: 'SOXL 대용 (3종목 3x 바스켓, 상한 추정)',
+      shortBasisNotice: '롱 기준 모델 추정치',
       disclaimer: '투자 조언 아님 · 모델 추정치',
-      backtestPrefix: '150일 5x 청산',
+      backtestPrefix: '150일 5x LONG 청산',
+      footerRight:
+        '스냅샷 2026-12-18 KST · 거래소 공개 데이터 · 투자 조언 아님 · 모델 추정치',
     },
   },
 };
