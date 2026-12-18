@@ -1,0 +1,21 @@
+{
+  "name": "fable-risk-core",
+  "type": "module",
+  "description": "Deterministic Rust/WASM 10,000-path Student-t Monte Carlo liquidation engine for Fable Desk",
+  "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/crypto-mma/fable-desk"
+  },
+  "files": [
+    "fable_risk_core_bg.wasm",
+    "fable_risk_core.js",
+    "fable_risk_core.d.ts"
+  ],
+  "main": "fable_risk_core.js",
+  "types": "fable_risk_core.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

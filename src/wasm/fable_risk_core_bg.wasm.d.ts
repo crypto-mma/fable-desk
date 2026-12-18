@@ -1,0 +1,34 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const __wbg_get_simulationoutput_cvar_95_pct: (a: number) => number;
+export const __wbg_get_simulationoutput_elapsed_ms: (a: number) => number;
+export const __wbg_get_simulationoutput_liq_prob_20d: (a: number) => number;
+export const __wbg_get_simulationoutput_liq_prob_5d: (a: number) => number;
+export const __wbg_get_simulationoutput_liq_prob_60d: (a: number) => number;
+export const __wbg_get_simulationoutput_median_days_to_liq: (a: number) => [number, number];
+export const __wbg_get_simulationoutput_median_return_pct: (a: number) => number;
+export const __wbg_get_simulationoutput_p01_return_pct: (a: number) => number;
+export const __wbg_get_simulationoutput_p05_return_pct: (a: number) => number;
+export const __wbg_get_simulationoutput_p95_max_dd_pct: (a: number) => number;
+export const __wbg_get_simulationoutput_p99_max_dd_pct: (a: number) => number;
+export const __wbg_get_simulationoutput_seed: (a: number) => bigint;
+export const __wbg_set_simulationoutput_cvar_95_pct: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_elapsed_ms: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_liq_prob_20d: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_liq_prob_5d: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_liq_prob_60d: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_median_days_to_liq: (a: number, b: number, c: number) => void;
+export const __wbg_set_simulationoutput_median_return_pct: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_p01_return_pct: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_p05_return_pct: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_p95_max_dd_pct: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_p99_max_dd_pct: (a: number, b: number) => void;
+export const __wbg_set_simulationoutput_seed: (a: number, b: bigint) => void;
+export const __wbg_simulationoutput_free: (a: number, b: number) => void;
+export const default_seed: () => bigint;
+export const simulate_position: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: bigint) => number;
+export const __wbindgen_exn_store: (a: number) => void;
+export const __externref_table_alloc: () => number;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __wbindgen_start: () => void;
