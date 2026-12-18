@@ -1,11 +1,12 @@
 import { forwardRef } from 'react';
-import type { CardAspect } from '../data/markets';
+import type { CardAspect, Lang } from '../data/markets';
 import type { DeskCalculation, RiskTier } from '../lib/calculator';
-import type { CopyDict } from '../lib/i18n';
+import { type CopyDict, getNegativeFundingLabel } from '../lib/i18n';
 
 interface ShareCardProps {
   result: DeskCalculation;
   aspect: CardAspect;
+  lang: Lang;
   copy: CopyDict;
 }
 
@@ -20,7 +21,7 @@ function darkTierStyle(tier: RiskTier): { color: string; bg: string } {
 }
 
 export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
-  function ShareCard({ result, aspect, copy }, ref) {
+  function ShareCard({ result, aspect, lang, copy }, ref) {
     const isLandscape = aspect === '16:9';
     const width = isLandscape ? 1200 : 1080;
     const height = isLandscape ? 675 : 1350;
@@ -491,6 +492,14 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                       ? sc.lowestTag
                       : null;
 
+                const negativeFundingLabel = row.listed
+                  ? getNegativeFundingLabel(
+                      row.fundingAprPct,
+                      result.direction,
+                      lang,
+                    )
+                  : null;
+
                 return (
                   <div
                     key={row.venue}
@@ -517,18 +526,18 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                       >
                         {row.venue}
                       </span>
-                      <span
-                        style={{
-                          fontSize: isLandscape ? '15px' : '18px',
-                          fontWeight: 500,
-                          color: '#8B95A1',
-                          lineHeight: 1.15,
-                        }}
-                      >
-                        {row.listed && row.maxLeverage !== null
-                          ? copy.tagMax(row.maxLeverage)
-                          : sc.notListed}
-                      </span>
+                      {row.listed && row.maxLeverage !== null && (
+                        <span
+                          style={{
+                            fontSize: isLandscape ? '15px' : '18px',
+                            fontWeight: 500,
+                            color: '#8B95A1',
+                            lineHeight: 1.15,
+                          }}
+                        >
+                          {copy.tagMax(row.maxLeverage)}
+                        </span>
+                      )}
                     </div>
 
                     <div
@@ -568,32 +577,71 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                           >
                             {aprLabel}
                           </span>
-                          {bestTagLabel && (
+                          {(bestTagLabel || negativeFundingLabel) && (
                             <span
                               style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
                                 fontSize: isLandscape ? '14px' : '17px',
                                 fontWeight: 600,
-                                color: '#8FA2FF',
                                 lineHeight: 1.15,
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              {bestTagLabel}
+                              {bestTagLabel && (
+                                <span style={{ color: '#8FA2FF' }}>
+                                  {bestTagLabel}
+                                </span>
+                              )}
+                              {bestTagLabel && negativeFundingLabel && (
+                                <span style={{ color: '#4B5563' }}>·</span>
+                              )}
+                              {negativeFundingLabel && (
+                                <span
+                                  style={{
+                                    color:
+                                      result.direction === 'LONG'
+                                        ? '#2EC28D'
+                                        : '#F5A623',
+                                  }}
+                                >
+                                  {negativeFundingLabel}
+                                </span>
+                              )}
                             </span>
                           )}
                         </>
                       ) : (
-                        <span
-                          style={{
-                            fontFamily: "'JetBrains Mono', monospace",
-                            fontSize: isLandscape ? '21px' : '25px',
-                            fontWeight: 500,
-                            color: '#D1D5DB',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {aprLabel}
-                        </span>
+                        <>
+                          <span
+                            style={{
+                              fontFamily: "'JetBrains Mono', monospace",
+                              fontSize: isLandscape ? '21px' : '25px',
+                              fontWeight: 500,
+                              color: '#D1D5DB',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {aprLabel}
+                          </span>
+                          {negativeFundingLabel && (
+                            <span
+                              style={{
+                                fontSize: isLandscape ? '14px' : '17px',
+                                fontWeight: 600,
+                                color:
+                                  result.direction === 'LONG'
+                                    ? '#2EC28D'
+                                    : '#F5A623',
+                                lineHeight: 1.15,
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {negativeFundingLabel}
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
 

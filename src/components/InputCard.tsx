@@ -15,6 +15,8 @@ interface InputCardProps {
   leverage: number;
   riskPct: number;
   variationalTrap: boolean;
+  variationalSafeLiqDistancePct: number | null;
+  variationalTrapLiqDistancePct: number | null;
   entryPriceUsd: number | null;
   riskBudgetUsd: number;
   impliedLeverage: number;
@@ -36,6 +38,8 @@ export function InputCard({
   leverage,
   riskPct,
   variationalTrap,
+  variationalSafeLiqDistancePct,
+  variationalTrapLiqDistancePct,
   entryPriceUsd,
   riskBudgetUsd,
   impliedLeverage,
@@ -74,6 +78,11 @@ export function InputCard({
   const spec = MARKET_DATA[asset];
   const proxyNote = lang === 'ko' ? spec.proxyNoteKo : spec.proxyNoteEn;
   const maxLeverageMmEnabled = !variationalTrap;
+  const showTrapDelta =
+    variationalSafeLiqDistancePct !== null &&
+    variationalTrapLiqDistancePct !== null &&
+    Math.abs(variationalSafeLiqDistancePct - variationalTrapLiqDistancePct) >
+      0.05;
 
   return (
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-6">
@@ -368,6 +377,18 @@ export function InputCard({
               />
             </button>
           </div>
+
+          {showTrapDelta && (
+            <p
+              data-testid="variational-trap-impact"
+              className="px-3 py-2 rounded-lg bg-[#F5F7FA] text-[12px] leading-[18px] text-[#4E5968] tabular-nums"
+            >
+              {copy.variationalTrapCaption(
+                `${variationalSafeLiqDistancePct!.toFixed(1)}%`,
+                `${variationalTrapLiqDistancePct!.toFixed(1)}%`,
+              )}
+            </p>
+          )}
 
           {/* Optional Entry Price for exact Stop Price calculation */}
           <div className="flex flex-col gap-1.5 pt-3 border-t border-divider/70">

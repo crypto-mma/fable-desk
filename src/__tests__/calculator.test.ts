@@ -9,6 +9,7 @@ import {
   getRiskTier,
   getVariationalMm,
 } from '../lib/calculator';
+import { COPY, getNegativeFundingLabel } from '../lib/i18n';
 
 describe('liquidation distance & venue evaluation', () => {
   it('computes exact (1/L - MM) / (1 - MM) across all 4 venues for BTC 5x', () => {
@@ -317,5 +318,42 @@ describe('Fable 5.2 safe sizing & reverse verification guard', () => {
       expect(Number.isFinite(sizing.impliedLeverage)).toBe(true);
       expect(sizing.safeNotionalUsd).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('i18n helpers & copy polish', () => {
+  it('resolves negative funding direction labels in EN and KO for LONG and SHORT', () => {
+    expect(getNegativeFundingLabel(-135.43, 'LONG', 'en')).toBe('Longs receive');
+    expect(getNegativeFundingLabel(-135.43, 'LONG', 'ko')).toBe('롱이 받음');
+    expect(getNegativeFundingLabel(-135.43, 'SHORT', 'en')).toBe('Shorts pay');
+    expect(getNegativeFundingLabel(-135.43, 'SHORT', 'ko')).toBe('숏이 지불');
+
+    expect(getNegativeFundingLabel(0, 'LONG', 'en')).toBeNull();
+    expect(getNegativeFundingLabel(10.29, 'SHORT', 'en')).toBeNull();
+    expect(getNegativeFundingLabel(null, 'LONG', 'ko')).toBeNull();
+  });
+
+  it('uses polished sizing verdict and KO stop price example copy without code operators', () => {
+    expect(COPY.en.sizingVerdictLine('$606', '$5,000', 5)).toBe(
+      'Up to $606 vs $5,000 at 5x',
+    );
+    expect(COPY.en.shareCard.sizingVerdict('$606', '$5,000', 5)).toBe(
+      'Up to $606 vs $5,000 at 5x',
+    );
+    expect(COPY.ko.sizingVerdictLine('$606', '$5,000', 5)).toBe(
+      '5x에서 $5,000 대신 $606 이하',
+    );
+    expect(COPY.ko.shareCard.sizingVerdict('$606', '$5,000', 5)).toBe(
+      '5x에서 $5,000 대신 $606 이하',
+    );
+    expect(COPY.ko.stopContextExample('LONG', '3.3%', '96.70')).toBe(
+      '손절 -3.3% (예: $100 진입 시 $96.70)',
+    );
+    expect(COPY.ko.stopContextExample('SHORT', '3.3%', '103.30')).toBe(
+      '손절 +3.3% (예: $100 진입 시 $103.30)',
+    );
+    expect(COPY.en.stopContextExample('LONG', '3.3%', '96.70')).toBe(
+      'Stop -3.3% (e.g. $96.70 per $100 entry)',
+    );
   });
 });

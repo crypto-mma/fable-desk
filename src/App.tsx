@@ -50,6 +50,10 @@ export function App() {
     ],
   );
 
+  const variationalRow = result.venues.find(
+    (venue) => venue.venue === 'Variational',
+  );
+
   const handleAssetChange = useCallback((asset: AssetId) => {
     setState((prev) => ({ ...prev, asset }));
   }, []);
@@ -139,6 +143,12 @@ export function App() {
               leverage={state.leverage}
               riskPct={state.riskPct}
               variationalTrap={state.variationalTrap}
+              variationalSafeLiqDistancePct={
+                variationalRow?.variationalSafeLiqDistancePct ?? null
+              }
+              variationalTrapLiqDistancePct={
+                variationalRow?.variationalTrapLiqDistancePct ?? null
+              }
               entryPriceUsd={entryPriceUsd}
               riskBudgetUsd={result.safeSizing.riskBudgetUsd}
               impliedLeverage={result.safeSizing.impliedLeverage}
@@ -160,6 +170,7 @@ export function App() {
 
             <VenueTable
               venues={result.venues}
+              direction={result.direction}
               variationalTrap={state.variationalTrap}
               lang={state.lang}
               copy={copy}
@@ -293,9 +304,8 @@ export function App() {
       </main>
 
       <footer className="w-full bg-canvas border-t border-divider mt-auto">
-        <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-[#4E5968]">
+        <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 flex items-center justify-center sm:justify-start text-[13px] text-[#4E5968]">
           <span>{copy.footerSummary}</span>
-          <span className="text-[12px]">{copy.snapshotLine}</span>
         </div>
       </footer>
 
@@ -313,7 +323,13 @@ export function App() {
           zIndex: -1,
         }}
       >
-        <ShareCard ref={shareCardRef} result={result} aspect={aspect} copy={copy} />
+        <ShareCard
+          ref={shareCardRef}
+          result={result}
+          aspect={aspect}
+          lang={state.lang}
+          copy={copy}
+        />
       </div>
     </div>
   );

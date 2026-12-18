@@ -52,6 +52,8 @@ export interface CopyDict {
   tagExceedsMax: (maxLev: number) => string;
   tagMax: (maxLev: number) => string;
   tagTrapActive: string;
+  negativeFundingLong: string;
+  negativeFundingShort: string;
   fundingRangeSubLabel: string;
   fundingApproxSubLabel: string;
   variationalTrapCaption: (safePct: string, trapPct: string) => string;
@@ -167,13 +169,15 @@ export const COPY: Record<Lang, CopyDict> = {
     tagExceedsMax: (maxLev) => `Max ${maxLev}x`,
     tagMax: (maxLev) => `${maxLev}x max`,
     tagTrapActive: '0.5/L trap',
+    negativeFundingLong: 'Longs receive',
+    negativeFundingShort: 'Shorts pay',
     fundingRangeSubLabel: 'reported range',
     fundingApproxSubLabel: 'approx. APR',
     variationalTrapCaption: (safePct, trapPct) =>
       `Variational trap impact: Liq. Dist drops from ${safePct} (max-leverage MM) to ${trapPct} (MM = 0.5/L).`,
     safeSizingTitle: 'Model Sizing Estimate',
     sizingVerdictLine: (safeNotional, plannedNotional, leverage) =>
-      `Keep notional <= ${safeNotional} vs ${plannedNotional} at ${leverage}x`,
+      `Up to ${safeNotional} vs ${plannedNotional} at ${leverage}x`,
     safeNotionalLabel: 'Safe Notional',
     stopDistanceLabel: 'Stop Distance',
     stopContextExample: (direction, stopPct, examplePrice) =>
@@ -204,7 +208,7 @@ export const COPY: Record<Lang, CopyDict> = {
       risk20d: '20-Day Risk',
       modelSizingLabel: 'Model Sizing Estimate',
       sizingVerdict: (safeNotional, plannedNotional, leverage) =>
-        `<= ${safeNotional} vs ${plannedNotional} at ${leverage}x`,
+        `Up to ${safeNotional} vs ${plannedNotional} at ${leverage}x`,
       safeNotional: 'Safe Notional',
       stopDistance: 'Stop Distance',
       colVenue: 'Venue',
@@ -276,19 +280,21 @@ export const COPY: Record<Lang, CopyDict> = {
     tagExceedsMax: (maxLev) => `최대 ${maxLev}x`,
     tagMax: (maxLev) => `최대 ${maxLev}x`,
     tagTrapActive: '0.5/L 함정',
+    negativeFundingLong: '롱이 받음',
+    negativeFundingShort: '숏이 지불',
     fundingRangeSubLabel: '공시 구간',
     fundingApproxSubLabel: '추정치',
     variationalTrapCaption: (safePct, trapPct) =>
       `Variational 함정 영향: 청산 거리가 ${safePct}(최대 레버리지 MM)에서 ${trapPct}(MM = 0.5/L)로 축소됩니다.`,
     safeSizingTitle: '모델 기준 안전 사이징',
     sizingVerdictLine: (safeNotional, plannedNotional, leverage) =>
-      `${leverage}x 기준 ${plannedNotional} 대신 ${safeNotional} 이하 기준`,
+      `${leverage}x에서 ${plannedNotional} 대신 ${safeNotional} 이하`,
     safeNotionalLabel: '안전 포지션 규모',
     stopDistanceLabel: '손절 거리',
     stopContextExample: (direction, stopPct, examplePrice) =>
       direction === 'LONG'
-        ? `손절 -${stopPct} ($100 진입 기준 $${examplePrice})`
-        : `손절 +${stopPct} ($100 진입 기준 $${examplePrice})`,
+        ? `손절 -${stopPct} (예: $100 진입 시 $${examplePrice})`
+        : `손절 +${stopPct} (예: $100 진입 시 $${examplePrice})`,
     stopContextCustom: (direction, stopPct, entryPrice, stopPrice) =>
       direction === 'LONG'
         ? `손절 -${stopPct} ($${entryPrice} 기준 $${stopPrice})`
@@ -313,7 +319,7 @@ export const COPY: Record<Lang, CopyDict> = {
       risk20d: '20일 청산 위험',
       modelSizingLabel: '모델 기준 안전 사이징',
       sizingVerdict: (safeNotional, plannedNotional, leverage) =>
-        `${leverage}x ${plannedNotional} 대신 ${safeNotional} 이하 기준`,
+        `${leverage}x에서 ${plannedNotional} 대신 ${safeNotional} 이하`,
       safeNotional: '안전 포지션 규모',
       stopDistance: '손절 거리',
       colVenue: '거래소',
@@ -333,3 +339,15 @@ export const COPY: Record<Lang, CopyDict> = {
     },
   },
 };
+
+export function getNegativeFundingLabel(
+  fundingAprPct: number | null,
+  direction: Direction,
+  lang: Lang,
+): string | null {
+  if (fundingAprPct === null || fundingAprPct >= 0) return null;
+  const dict = COPY[lang];
+  return direction === 'LONG'
+    ? dict.negativeFundingLong
+    : dict.negativeFundingShort;
+}

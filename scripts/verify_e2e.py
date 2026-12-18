@@ -134,6 +134,11 @@ def main() -> None:
                 raise AssertionError(
                     f"Mobile KO table clipped horizontally by {table_overflow_ko}px"
                 )
+            mobile_ko_text = mobile_page.locator("body").inner_text()
+            if "5x에서 $5,000 대신 $606 이하" not in mobile_ko_text:
+                raise AssertionError("Expected polished KO sizing verdict copy")
+            if "예: $100 진입 시 $96.70" not in mobile_ko_text:
+                raise AssertionError("Expected polished KO stop example copy")
             mobile_ko_out = ARTIFACTS / "preview-390-ko.png"
             mobile_page.screenshot(path=str(mobile_ko_out), full_page=True)
             mobile_ctx.close()
@@ -163,7 +168,18 @@ def main() -> None:
             assert page.get_by_test_id("risk-20d-value").inner_text().strip() == "20%"
             assert page.get_by_test_id("safe-notional-value").inner_text().strip() == "$606"
             assert page.get_by_test_id("stop-distance-value").inner_text().strip() == "3.3%"
-            assert "Keep notional <= $606 vs $5,000 at 5x" in page.get_by_test_id("sizing-verdict").inner_text()
+            assert "Up to $606 vs $5,000 at 5x" in page.get_by_test_id("sizing-verdict").inner_text()
+
+            # Verify Variational trap impact note is NOT in the main venue table, and IS inside Advanced options
+            venue_section_text = page.locator("table").locator("..").locator("..").inner_text()
+            if "Variational trap impact" in venue_section_text:
+                raise AssertionError("Variational trap impact caption should not be in the main venue table")
+            assert page.get_by_test_id("advanced-options").get_by_test_id("variational-trap-impact").count() == 1
+
+            # Verify no duplicate snapshot line in footer
+            footer_text = page.locator("footer").inner_text()
+            if "Snapshot 2026-12-18 KST" in footer_text or "스냅샷 2026-12-18 KST" in footer_text:
+                raise AssertionError(f"Duplicate snapshot line found in footer: {footer_text!r}")
 
             # Verify risk meter fill matches caution tier (#9a5200 -> rgb(154, 82, 0))
             meter_bg = page.get_by_test_id("risk-meter-fill").evaluate(
@@ -234,12 +250,16 @@ def main() -> None:
             nvda_card_path = ARTIFACTS / "share-card-nvda-5x.png"
             dl_nvda.save_as(str(nvda_card_path))
 
-            # Download 4: SOXL 5x 16:9 (2400x1350), verify SOXL proxy upper-bound notice
+            # Download 4: SOXL 5x 16:9 (2400x1350), verify SOXL proxy upper-bound notice, Longs receive, single Not listed
             page.locator('button[data-asset="SOXL"]').click()
             page.wait_for_function(
                 "() => document.querySelector('[data-testid=\"risk-20d-value\"]')?.textContent?.trim() === '59%'"
             )
             assert "upper-bound estimate" in page.locator("body").inner_text()
+            assert page.get_by_test_id("negative-funding-label-risex").inner_text().strip() == "Longs receive"
+            pacifica_soxl_text = page.locator('tr[data-venue="Pacifica"]').inner_text()
+            if pacifica_soxl_text.count("Not listed") != 1:
+                raise AssertionError(f"Expected single 'Not listed' on Pacifica SOXL row, got: {pacifica_soxl_text!r}")
             with page.expect_download(timeout=20000) as dl_soxl_info:
                 page.get_by_test_id("save-png-btn").click()
             dl_soxl = dl_soxl_info.value
@@ -250,12 +270,13 @@ def main() -> None:
             soxl_card_path = ARTIFACTS / "share-card-soxl-5x.png"
             dl_soxl.save_as(str(soxl_card_path))
 
-            # Verify SOXL SHORT UI: Variational gets "Best for short", RISEx does NOT, LONG-basis badge visible
+            # Verify SOXL SHORT UI: Variational gets "Best for short", RISEx does NOT and shows "Shorts pay", LONG-basis badge visible
             page.locator('button[data-dir="SHORT"]').click()
             page.wait_for_selector('[data-testid="short-basis-badge"]')
             assert "LONG-basis model estimate" in page.get_by_test_id("short-basis-badge").inner_text()
             assert page.get_by_test_id("funding-tag-variational").inner_text().strip() == "Best for short"
             assert page.locator('[data-testid="funding-tag-risex"]').count() == 0
+            assert page.get_by_test_id("negative-funding-label-risex").inner_text().strip() == "Shorts pay"
 
             # Verify URL hydration for SOXL 7x trap -> 65% / 80% + Advanced options auto-open
             page.goto(

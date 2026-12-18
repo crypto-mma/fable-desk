@@ -1,9 +1,10 @@
-import type { Lang } from '../data/markets';
+import type { Direction, Lang } from '../data/markets';
 import type { VenueComparisonRow } from '../lib/calculator';
-import type { CopyDict } from '../lib/i18n';
+import { type CopyDict, getNegativeFundingLabel } from '../lib/i18n';
 
 interface VenueTableProps {
   venues: VenueComparisonRow[];
+  direction: Direction;
   variationalTrap: boolean;
   lang: Lang;
   copy: CopyDict;
@@ -11,20 +12,11 @@ interface VenueTableProps {
 
 export function VenueTable({
   venues,
+  direction,
   variationalTrap,
   lang,
   copy,
 }: VenueTableProps) {
-  const variationalRow = venues.find((v) => v.venue === 'Variational');
-  const showTrapDelta =
-    variationalRow?.listed &&
-    variationalRow.variationalSafeLiqDistancePct != null &&
-    variationalRow.variationalTrapLiqDistancePct != null &&
-    Math.abs(
-      variationalRow.variationalSafeLiqDistancePct -
-        variationalRow.variationalTrapLiqDistancePct,
-    ) > 0.05;
-
   const extraNotes = venues
     .map((row) => ({
       venue: row.venue,
@@ -61,14 +53,9 @@ export function VenueTable({
                 return (
                   <tr key={row.venue} data-venue={row.venue} className="text-[#4E5968]">
                     <td className="py-3 pr-2 sm:pr-3 align-top">
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-[14px] font-semibold text-ink">
-                          {row.venue}
-                        </span>
-                        <span className="text-[12px] leading-4 text-[#4E5968]">
-                          {copy.tagNotListed}
-                        </span>
-                      </div>
+                      <span className="text-[14px] font-semibold text-ink">
+                        {row.venue}
+                      </span>
                     </td>
                     <td className="py-3 px-2 sm:px-3 text-right align-top font-mono text-[13px] whitespace-nowrap text-[#4E5968]">
                       {copy.tagNotListed}
@@ -98,6 +85,12 @@ export function VenueTable({
                 : row.funding8hPct !== null
                   ? `${row.funding8hPct.toFixed(4)}% / 8h`
                   : null;
+
+              const negativeFundingLabel = getNegativeFundingLabel(
+                row.fundingAprPct,
+                direction,
+                lang,
+              );
 
               return (
                 <tr key={row.venue} data-venue={row.venue}>
@@ -142,6 +135,18 @@ export function VenueTable({
                           {aprDisplay}
                         </span>
                       </div>
+                      {negativeFundingLabel && (
+                        <span
+                          data-testid={`negative-funding-label-${row.venue.toLowerCase()}`}
+                          className={
+                            direction === 'LONG'
+                              ? 'text-[12px] leading-4 font-semibold text-accent whitespace-nowrap'
+                              : 'text-[12px] leading-4 font-semibold text-risk-caution whitespace-nowrap'
+                          }
+                        >
+                          {negativeFundingLabel}
+                        </span>
+                      )}
                       {fundingSubText && (
                         <span className="font-mono text-[12px] leading-4 text-[#4E5968] tabular-nums whitespace-nowrap">
                           {fundingSubText}
@@ -169,16 +174,8 @@ export function VenueTable({
         </table>
       </div>
 
-      {(showTrapDelta || extraNotes.length > 0) && (
+      {extraNotes.length > 0 && (
         <div className="flex flex-col gap-1 pt-2 border-t border-divider text-[12px] leading-[18px] text-[#4E5968]">
-          {showTrapDelta && (
-            <p className="tabular-nums">
-              {copy.variationalTrapCaption(
-                `${variationalRow!.variationalSafeLiqDistancePct!.toFixed(1)}%`,
-                `${variationalRow!.variationalTrapLiqDistancePct!.toFixed(1)}%`,
-              )}
-            </p>
-          )}
           {extraNotes.map((item) => (
             <p key={item.venue}>
               <span className="font-semibold text-ink">{item.venue}:</span>{' '}
