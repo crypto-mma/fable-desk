@@ -277,7 +277,7 @@ export function App() {
           {/* Left Column: Input Card (sticky on desktop >= 1024px) */}
           <div
             data-testid="desktop-sticky-input"
-            className="lg:col-span-5 lg:sticky lg:top-6 lg:self-start"
+            className="lg:col-span-5 lg:sticky lg:top-6 lg:[align-self:start]"
           >
             <InputCard
               asset={state.asset}
