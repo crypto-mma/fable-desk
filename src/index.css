@@ -1,0 +1,122 @@
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource/jetbrains-mono/latin-500.css';
+@import '@fontsource/jetbrains-mono/latin-600.css';
+@import '@fontsource/jetbrains-mono/latin-700.css';
+
+@font-face {
+  font-family: 'Pretendard';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('pretendard/dist/web/static/woff2-subset/Pretendard-Regular.subset.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('pretendard/dist/web/static/woff2-subset/Pretendard-Medium.subset.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('pretendard/dist/web/static/woff2-subset/Pretendard-SemiBold.subset.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('pretendard/dist/web/static/woff2-subset/Pretendard-Bold.subset.woff2')
+    format('woff2');
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #f2f4f6;
+    color: #191f28;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-surface {
+  background-color: #ffffff;
+  border: 1px solid #e5e8eb;
+  border-radius: 20px;
+}
+
+.risk-low-text {
+  color: #087a52;
+}
+.risk-low-badge {
+  background-color: rgba(8, 122, 82, 0.1);
+  color: #087a52;
+}
+
+.risk-caution-text {
+  color: #9a5200;
+}
+.risk-caution-badge {
+  background-color: rgba(154, 82, 0, 0.1);
+  color: #9a5200;
+}
+
+.risk-high-text {
+  color: #c4262d;
+}
+.risk-high-badge {
+  background-color: rgba(196, 38, 45, 0.1);
+  color: #c4262d;
+}
+
+input[type='range'].fable-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  background: #e5e8eb;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type='range'].fable-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #3a4be0;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 1px #e5e8eb;
+  cursor: pointer;
+}
+
+input[type='range'].fable-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #3a4be0;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 1px #e5e8eb;
+  cursor: pointer;
+}
