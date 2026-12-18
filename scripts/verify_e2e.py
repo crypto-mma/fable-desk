@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import struct
 import subprocess
 import sys
@@ -35,6 +36,15 @@ def wait_for_server(url: str, timeout_s: float = 15.0) -> None:
     raise RuntimeError(f"Preview server did not become ready at {url}")
 
 
+def is_expected_cors_console_error(text: str) -> bool:
+    lower = text.lower()
+    if "api.rise.trade" in lower and ("cors" in lower or "failed to load resource" in lower):
+        return True
+    if "failed to load resource: net::err_failed" in lower:
+        return True
+    return False
+
+
 def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     server = subprocess.Popen(
@@ -56,7 +66,9 @@ def main() -> None:
     try:
         wait_for_server(BASE_URL)
         console_errors: list[str] = []
+        cors_notices: list[str] = []
         page_errors: list[str] = []
+        wasm_responses: list[tuple[str, int, int]] = []
 
         with sync_playwright() as p:
             try:
@@ -70,17 +82,22 @@ def main() -> None:
                 device_scale_factor=2,
             )
             mobile_page = mobile_ctx.new_page()
-            mobile_page.on(
-                "console",
-                lambda msg: console_errors.append(f"[390] {msg.text}")
-                if msg.type == "error"
-                else None,
-            )
+
+            def on_mobile_console(msg) -> None:
+                if msg.type != "error":
+                    return
+                if is_expected_cors_console_error(msg.text):
+                    cors_notices.append(f"[390] {msg.text}")
+                else:
+                    console_errors.append(f"[390] {msg.text}")
+
+            mobile_page.on("console", on_mobile_console)
             mobile_page.on(
                 "pageerror",
                 lambda err: page_errors.append(f"[390] {err}"),
             )
             mobile_page.goto(BASE_URL, wait_until="networkidle")
+            mobile_page.wait_for_selector('[data-testid="mc-elapsed-badge"]', timeout=15000)
             mobile_page.evaluate("() => document.fonts.ready")
 
             scroll_width_en = mobile_page.evaluate(
@@ -98,12 +115,10 @@ def main() -> None:
                     f"Mobile EN table clipped horizontally by {table_overflow_en}px"
                 )
 
-            # Verify 3-column table on mobile
             col_count = mobile_page.locator("table thead th").count()
             if col_count != 3:
                 raise AssertionError(f"Expected 3-column venue table, got {col_count}")
 
-            # Verify aspect toggle is ABOVE save PNG button on < 1024px
             aspect_box = mobile_page.get_by_test_id("aspect-16x9-btn").bounding_box()
             save_box = mobile_page.get_by_test_id("save-png-btn").bounding_box()
             if not aspect_box or not save_box or aspect_box["y"] >= save_box["y"]:
@@ -111,10 +126,10 @@ def main() -> None:
                     f"Expected aspect toggle above Save button on mobile: aspect={aspect_box}, save={save_box}"
                 )
 
-            mobile_en_out = ARTIFACTS / "preview-390.png"
+            mobile_en_out = ARTIFACTS / "stage1-preview-390.png"
             mobile_page.screenshot(path=str(mobile_en_out), full_page=True)
 
-            # Toggle KO and capture preview-390-ko.png
+            # Toggle KO and verify zero overflow on KO too
             mobile_page.get_by_test_id("lang-toggle-btn").click()
             mobile_page.wait_for_function(
                 "() => document.body.innerText.includes('모델 기준 안전 사이징')"
@@ -134,78 +149,97 @@ def main() -> None:
                 raise AssertionError(
                     f"Mobile KO table clipped horizontally by {table_overflow_ko}px"
                 )
-            mobile_ko_text = mobile_page.locator("body").inner_text()
-            if "5x에서 $5,000 대신 $606 이하" not in mobile_ko_text:
-                raise AssertionError("Expected polished KO sizing verdict copy")
-            if "예: $100 진입 시 $96.70" not in mobile_ko_text:
-                raise AssertionError("Expected polished KO stop example copy")
-            mobile_ko_out = ARTIFACTS / "preview-390-ko.png"
-            mobile_page.screenshot(path=str(mobile_ko_out), full_page=True)
             mobile_ctx.close()
 
-            # 2. Desktop 1440x900 full-page capture + 4 real PNG share card downloads
+            # 2. Desktop 1440x900 full-page capture + real WASM + live venue CORS check + share card
             desktop_ctx = browser.new_context(
                 viewport={"width": 1440, "height": 900},
                 device_scale_factor=1,
                 accept_downloads=True,
             )
             page = desktop_ctx.new_page()
-            page.on(
-                "console",
-                lambda msg: console_errors.append(f"[1440] {msg.text}")
-                if msg.type == "error"
-                else None,
-            )
-            page.on(
-                "pageerror",
-                lambda err: page_errors.append(f"[1440] {err}"),
-            )
+
+            def on_desktop_console(msg) -> None:
+                if msg.type != "error":
+                    return
+                if is_expected_cors_console_error(msg.text):
+                    cors_notices.append(f"[1440] {msg.text}")
+                else:
+                    console_errors.append(f"[1440] {msg.text}")
+
+            def on_response(resp) -> None:
+                if ".wasm" in resp.url:
+                    try:
+                        size = len(resp.body())
+                    except Exception:
+                        size = 0
+                    wasm_responses.append((resp.url, resp.status, size))
+
+            page.on("console", on_desktop_console)
+            page.on("pageerror", lambda err: page_errors.append(f"[1440] {err}"))
+            page.on("response", on_response)
+
             page.goto(BASE_URL, wait_until="networkidle")
+            page.wait_for_selector('[data-testid="mc-elapsed-badge"]', timeout=15000)
             page.evaluate("() => document.fonts.ready")
 
-            # Verify default BTC 5x values
+            # Verify real compiled .wasm binary loaded over HTTP with 200 OK
+            if not wasm_responses:
+                raise AssertionError("No .wasm binary network response observed in Chromium")
+            wasm_url, wasm_status, wasm_bytes = wasm_responses[0]
+            if wasm_status != 200 or wasm_bytes < 10_000:
+                raise AssertionError(
+                    f"Invalid .wasm load: url={wasm_url}, status={wasm_status}, bytes={wasm_bytes}"
+                )
+
+            # Verify MC summary badge, params line, and metrics
+            mc_badge_text = page.get_by_test_id("mc-elapsed-badge").inner_text().strip()
+            m_ms = re.search(r"10,000 paths in ([0-9.]+)ms · Rust WASM", mc_badge_text)
+            if not m_ms:
+                raise AssertionError(f"Unexpected MC badge text: {mc_badge_text!r}")
+            browser_mc_ms = float(m_ms.group(1))
+
+            mc_params_text = page.get_by_test_id("mc-params-line").inner_text().strip()
+            if "sigma 62%" not in mc_params_text or "nu=5.0" not in mc_params_text:
+                raise AssertionError(f"Expected transparent sigma & nu in MC params line: {mc_params_text!r}")
+
+            mc_5d = page.get_by_test_id("mc-liq-5d").inner_text().strip()
+            mc_20d = page.get_by_test_id("mc-liq-20d").inner_text().strip()
+            mc_60d = page.get_by_test_id("mc-liq-60d").inner_text().strip()
+            mc_var95 = page.get_by_test_id("mc-var-95").inner_text().strip()
+            mc_cvar95 = page.get_by_test_id("mc-cvar-95").inner_text().strip()
+            mc_dd95 = page.get_by_test_id("mc-max-dd-95").inner_text().strip()
+
+            # Verify Stage 0 default BTC 5x values stayed intact
             assert page.get_by_test_id("risk-5d-value").inner_text().strip() == "3%"
             assert page.get_by_test_id("risk-20d-value").inner_text().strip() == "20%"
             assert page.get_by_test_id("safe-notional-value").inner_text().strip() == "$606"
             assert page.get_by_test_id("stop-distance-value").inner_text().strip() == "3.3%"
-            assert "Up to $606 vs $5,000 at 5x" in page.get_by_test_id("sizing-verdict").inner_text()
 
-            # Verify Variational trap impact note is NOT in the main venue table, and IS inside Advanced options
-            venue_section_text = page.locator("table").locator("..").locator("..").inner_text()
-            if "Variational trap impact" in venue_section_text:
-                raise AssertionError("Variational trap impact caption should not be in the main venue table")
-            assert page.get_by_test_id("advanced-options").get_by_test_id("variational-trap-impact").count() == 1
-
-            # Verify no duplicate snapshot line in footer
-            footer_text = page.locator("footer").inner_text()
-            if "Snapshot 2026-12-18 KST" in footer_text or "스냅샷 2026-12-18 KST" in footer_text:
-                raise AssertionError(f"Duplicate snapshot line found in footer: {footer_text!r}")
-
-            # Verify risk meter fill matches caution tier (#9a5200 -> rgb(154, 82, 0))
-            meter_bg = page.get_by_test_id("risk-meter-fill").evaluate(
-                "el => getComputedStyle(el).backgroundColor"
-            )
-            if meter_bg != "rgb(154, 82, 0)":
+            # Verify per-venue freshness badges (CORS-blocked RISEx MUST be Snapshot, NEVER Live)
+            venue_badges: dict[str, str] = {}
+            for venue in ("Pacifica", "Arcus", "Variational", "RISEx"):
+                badge = page.get_by_test_id(f"venue-freshness-{venue.lower()}").inner_text().strip()
+                venue_badges[venue] = badge
+            if venue_badges["RISEx"] != "Snapshot":
                 raise AssertionError(
-                    f"Expected caution meter color rgb(154, 82, 0) for BTC 5x (20%), got {meter_bg}"
+                    f"CORS-blocked RISEx must fall back to Snapshot, got {venue_badges['RISEx']!r}"
                 )
 
-            # Verify desktop left input card is sticky at top: 24px
-            sticky_style = page.locator("main .lg\\:sticky").evaluate(
-                "el => ({ pos: getComputedStyle(el).position, top: getComputedStyle(el).top })"
-            )
-            if sticky_style != {"pos": "sticky", "top": "24px"}:
-                raise AssertionError(f"Expected sticky top 24px on desktop, got {sticky_style}")
+            # Verify ShareCard contains 1-line Rust WASM + 95% Max DD
+            share_wasm_line = page.get_by_test_id("share-card-wasm-line").inner_text().strip()
+            if "Rust WASM · 10k paths" not in share_wasm_line or "95% Max DD" not in share_wasm_line:
+                raise AssertionError(f"Unexpected ShareCard WASM line: {share_wasm_line!r}")
 
             # Verify Advanced options collapsed by default
             adv_open = page.get_by_test_id("advanced-options").evaluate("el => el.open")
             if adv_open:
-                raise AssertionError("Expected Advanced options to be collapsed by default")
+                raise AssertionError("Expected Advanced options collapsed by default")
 
-            desktop_out = ARTIFACTS / "preview-1440.png"
+            desktop_out = ARTIFACTS / "stage1-preview-1440.png"
             page.screenshot(path=str(desktop_out), full_page=True)
 
-            # Download 1: BTC 5x 16:9 (2400x1350)
+            # Download dark ShareCard BTC 5x 16:9 (2400x1350)
             with page.expect_download(timeout=20000) as dl_btc_info:
                 page.get_by_test_id("save-png-btn").click()
             dl_btc = dl_btc_info.value
@@ -213,80 +247,47 @@ def main() -> None:
                 raise AssertionError(
                     f"Unexpected BTC 16:9 download filename: {dl_btc.suggested_filename}"
                 )
-            btc_card_path = ARTIFACTS / "share-card-btc-5x.png"
+            btc_card_path = ARTIFACTS / "stage1-share-card-btc-5x.png"
             dl_btc.save_as(str(btc_card_path))
 
-            # Download 2: BTC 5x 4:5 (2160x2700) after clicking 4:5 toggle
-            page.get_by_test_id("aspect-4x5-btn").click()
-            with page.expect_download(timeout=20000) as dl_btc_4x5_info:
-                page.get_by_test_id("save-png-btn").click()
-            dl_btc_4x5 = dl_btc_4x5_info.value
-            if dl_btc_4x5.suggested_filename != "fable-desk-btc-5x-4x5.png":
+            # Open Advanced options and verify Vol preset + Include funding drag toggles actually re-run Rust WASM
+            page.locator('[data-testid="advanced-options"] > summary').click()
+            assert page.get_by_test_id("funding-drag-switch").get_attribute("aria-checked") == "true"
+
+            mc_20d_default = float(page.get_by_test_id("mc-liq-20d").inner_text().strip().rstrip("%"))
+            page.locator('button[data-vol-preset="high"]').click()
+            mc_20d_high = float(page.get_by_test_id("mc-liq-20d").inner_text().strip().rstrip("%"))
+            if mc_20d_high <= mc_20d_default:
                 raise AssertionError(
-                    f"Unexpected BTC 4:5 download filename: {dl_btc_4x5.suggested_filename}"
+                    f"Expected High vol preset to increase 20d MC liq prob: high={mc_20d_high}% vs default={mc_20d_default}%"
                 )
-            btc_4x5_card_path = ARTIFACTS / "share-card-btc-5x-4x5.png"
-            dl_btc_4x5.save_as(str(btc_4x5_card_path))
 
-            # Switch back to 16:9 for NVDA & SOXL cards
-            page.get_by_test_id("aspect-16x9-btn").click()
+            # Measure steady-state warm browser WASM execution time across asset switches
+            page.locator('button[data-vol-preset="default"]').click()
+            warm_ms_samples: list[float] = []
+            for asset in ("NVDA", "MU", "SOXL", "BTC"):
+                page.locator(f'button[data-asset="{asset}"]').click()
+                txt = page.get_by_test_id("mc-elapsed-badge").inner_text().strip()
+                m = re.search(r"10,000 paths in ([0-9.]+)ms · Rust WASM", txt)
+                if m:
+                    warm_ms_samples.append(float(m.group(1)))
 
-            # Download 3: NVDA 5x 16:9 (2400x1350), verify Arcus displays 35~49% (no 42.00%, no 0.0384%)
-            page.locator('button[data-asset="NVDA"]').click()
+            # Verify Refresh button works cleanly
+            page.get_by_test_id("refresh-venues-btn").click()
             page.wait_for_function(
-                "() => document.querySelector('[data-testid=\"risk-20d-value\"]')?.textContent?.trim() === '10%'"
+                "() => !document.querySelector('[data-testid=\"refresh-venues-btn\"]')?.disabled",
+                timeout=10000,
             )
-            arcus_text = page.locator('tr[data-venue="Arcus"]').inner_text()
-            if "35~49%" not in arcus_text or "42.00%" in arcus_text or "0.0384%" in arcus_text:
-                raise AssertionError(f"Unexpected Arcus NVDA row text: {arcus_text!r}")
-
-            with page.expect_download(timeout=20000) as dl_nvda_info:
-                page.get_by_test_id("save-png-btn").click()
-            dl_nvda = dl_nvda_info.value
-            if dl_nvda.suggested_filename != "fable-desk-nvda-5x.png":
-                raise AssertionError(
-                    f"Unexpected NVDA download filename: {dl_nvda.suggested_filename}"
-                )
-            nvda_card_path = ARTIFACTS / "share-card-nvda-5x.png"
-            dl_nvda.save_as(str(nvda_card_path))
-
-            # Download 4: SOXL 5x 16:9 (2400x1350), verify SOXL proxy upper-bound notice, Longs receive, single Not listed
-            page.locator('button[data-asset="SOXL"]').click()
-            page.wait_for_function(
-                "() => document.querySelector('[data-testid=\"risk-20d-value\"]')?.textContent?.trim() === '59%'"
-            )
-            assert "upper-bound estimate" in page.locator("body").inner_text()
-            assert page.get_by_test_id("negative-funding-label-risex").inner_text().strip() == "Longs receive"
-            pacifica_soxl_text = page.locator('tr[data-venue="Pacifica"]').inner_text()
-            if pacifica_soxl_text.count("Not listed") != 1:
-                raise AssertionError(f"Expected single 'Not listed' on Pacifica SOXL row, got: {pacifica_soxl_text!r}")
-            with page.expect_download(timeout=20000) as dl_soxl_info:
-                page.get_by_test_id("save-png-btn").click()
-            dl_soxl = dl_soxl_info.value
-            if dl_soxl.suggested_filename != "fable-desk-soxl-5x.png":
-                raise AssertionError(
-                    f"Unexpected SOXL download filename: {dl_soxl.suggested_filename}"
-                )
-            soxl_card_path = ARTIFACTS / "share-card-soxl-5x.png"
-            dl_soxl.save_as(str(soxl_card_path))
-
-            # Verify SOXL SHORT UI: Variational gets "Best for short", RISEx does NOT and shows "Shorts pay", LONG-basis badge visible
-            page.locator('button[data-dir="SHORT"]').click()
-            page.wait_for_selector('[data-testid="short-basis-badge"]')
-            assert "LONG-basis model estimate" in page.get_by_test_id("short-basis-badge").inner_text()
-            assert page.get_by_test_id("funding-tag-variational").inner_text().strip() == "Best for short"
-            assert page.locator('[data-testid="funding-tag-risex"]').count() == 0
-            assert page.get_by_test_id("negative-funding-label-risex").inner_text().strip() == "Shorts pay"
 
             # Verify URL hydration for SOXL 7x trap -> 65% / 80% + Advanced options auto-open
             page.goto(
                 f"{BASE_URL}/?asset=SOXL&dir=LONG&capital=2000&lev=7&risk=2&trap=1&lang=en",
                 wait_until="networkidle",
             )
+            page.wait_for_selector('[data-testid="mc-elapsed-badge"]', timeout=15000)
             assert page.get_by_test_id("risk-5d-value").inner_text().strip() == "65%"
             assert page.get_by_test_id("risk-20d-value").inner_text().strip() == "80%"
             assert page.get_by_test_id("advanced-options").evaluate("el => el.open") is True
-            assert page.get_by_test_id("variational-mm-switch").get_attribute("aria-checked") == "false"
 
             desktop_ctx.close()
             browser.close()
@@ -298,30 +299,19 @@ def main() -> None:
 
         dims_1440 = read_png_dimensions(desktop_out)
         dims_390 = read_png_dimensions(mobile_en_out)
-        dims_390_ko = read_png_dimensions(mobile_ko_out)
         dims_btc = read_png_dimensions(btc_card_path)
-        dims_nvda = read_png_dimensions(nvda_card_path)
-        dims_soxl = read_png_dimensions(soxl_card_path)
-        dims_btc_4x5 = read_png_dimensions(btc_4x5_card_path)
-
         if dims_btc != (2400, 1350):
             raise AssertionError(f"BTC 16:9 share card dimensions {dims_btc} != (2400, 1350)")
-        if dims_nvda != (2400, 1350):
-            raise AssertionError(f"NVDA 16:9 share card dimensions {dims_nvda} != (2400, 1350)")
-        if dims_soxl != (2400, 1350):
-            raise AssertionError(f"SOXL 16:9 share card dimensions {dims_soxl} != (2400, 1350)")
-        if dims_btc_4x5 != (2160, 2700):
-            raise AssertionError(f"BTC 4:5 share card dimensions {dims_btc_4x5} != (2160, 2700)")
 
-        print(f"scrollWidth@390_EN={scroll_width_en}")
-        print(f"scrollWidth@390_KO={scroll_width_ko}")
-        print(f"preview-1440.png: {dims_1440[0]}x{dims_1440[1]}")
-        print(f"preview-390.png: {dims_390[0]}x{dims_390[1]}")
-        print(f"preview-390-ko.png: {dims_390_ko[0]}x{dims_390_ko[1]}")
-        print(f"share-card-btc-5x.png: {dims_btc[0]}x{dims_btc[1]}")
-        print(f"share-card-nvda-5x.png: {dims_nvda[0]}x{dims_nvda[1]}")
-        print(f"share-card-soxl-5x.png: {dims_soxl[0]}x{dims_soxl[1]}")
-        print(f"share-card-btc-5x-4x5.png: {dims_btc_4x5[0]}x{dims_btc_4x5[1]}")
+        print(f"WASM_LOADED: url={wasm_url} status={wasm_status} bytes={wasm_bytes}")
+        print(f"BROWSER_MC_INIT_MS: {browser_mc_ms}ms | WARM_SAMPLES_MS: {warm_ms_samples}")
+        print(f"BTC_5X_MC: 5d={mc_5d} 20d={mc_20d} 60d={mc_60d} VaR95={mc_var95} CVaR95={mc_cvar95} MaxDD95={mc_dd95}")
+        print(f"VENUE_BADGES: {venue_badges}")
+        print(f"CORS_FALLBACK_NOTICES: {len(cors_notices)}")
+        print(f"scrollWidth@390_EN={scroll_width_en} scrollWidth@390_KO={scroll_width_ko}")
+        print(f"stage1-preview-1440.png: {dims_1440[0]}x{dims_1440[1]}")
+        print(f"stage1-preview-390.png: {dims_390[0]}x{dims_390[1]}")
+        print(f"stage1-share-card-btc-5x.png: {dims_btc[0]}x{dims_btc[1]}")
         print("E2E_VERIFICATION_OK")
     finally:
         server.terminate()

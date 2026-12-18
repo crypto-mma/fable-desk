@@ -137,6 +137,20 @@ export async function ensureWasmReady(): Promise<void> {
   if (!wasmInitPromise) {
     wasmInitPromise = initWasm({ module_or_path: wasmUrl })
       .then(() => {
+        // Trigger browser WASM JIT tier-up once so user-facing runs reflect steady-state latency.
+        const warm = simulate_position(
+          365,
+          0.62,
+          5.0,
+          5.0,
+          0.01,
+          false,
+          false,
+          0.0,
+          false,
+          default_seed(),
+        );
+        warm.free();
         wasmReady = true;
       })
       .catch((err) => {

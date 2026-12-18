@@ -292,96 +292,226 @@ pub fn run_monte_carlo(params: SimulationParams) -> SimulationOutput {
     for _ in 0..paths {
         let mut liquidated_day: Option<usize> = None;
 
-        if !params.is_soxl && !has_funding {
-            // Fast exact log-space path (zero redundant exp() calls in inner loop)
+        if !params.is_soxl {
+            // Exact log-space path: checks liquidation with zero exp() calls in the inner loop.
             let mut log_s = 0.0_f64;
-            let mut peak_log = 0.0_f64;
-            let mut trough_since_peak = 0.0_f64;
-            let mut max_dd = 0.0_f64;
+            if !has_funding {
+                let mut peak_log = 0.0_f64;
+                let mut trough_since_peak = 0.0_f64;
+                let mut max_dd = 0.0_f64;
 
-            let flush_dd = |p_log: f64, t_log: f64, is_short: bool, lev: f64, cur_max: &mut f64| {
-                let (p_ret, t_ret) = if is_short {
-                    (1.0 - p_log.exp(), 1.0 - t_log.exp())
+                let flush_dd =
+                    |p_log: f64, t_log: f64, is_short: bool, lev: f64, cur_max: &mut f64| {
+                        let (p_ret, t_ret) = if is_short {
+                            (1.0 - p_log.exp(), 1.0 - t_log.exp())
+                        } else {
+                            (p_log.exp() - 1.0, t_log.exp() - 1.0)
+                        };
+                        let p_eq = (1.0 + lev * p_ret).max(0.0);
+                        let t_eq = (1.0 + lev * t_ret).max(0.0);
+                        if p_eq > 0.0 {
+                            let dd = (p_eq - t_eq) / p_eq;
+                            if dd > *cur_max {
+                                *cur_max = dd;
+                            }
+                        }
+                    };
+
+                for step_idx in 0..HORIZON_STEPS {
+                    let z_t = rng.next_student_t_unit(gamma_d, gamma_c, two_over_nu, unit_scale);
+                    let r_t = neg_half_var + sigma_dt * z_t;
+                    let u_bridge = rng.next_open01();
+                    let disc = (r_t * r_t - two_sigma_sq * u_bridge.ln()).max(0.0).sqrt();
+
+                    if params.is_short {
+                        let log_ext = log_s + 0.5 * (r_t + disc);
+                        if funding_exhausted_arr[step_idx]
+                            || log_ext >= log_liq_thresh_arr[step_idx]
+                        {
+                            liquidated_day = Some(step_idx + 1);
+                            max_dd = 1.0;
+                            break;
+                        }
+                        if log_ext > trough_since_peak {
+                            trough_since_peak = log_ext;
+                        }
+                        log_s += r_t;
+                        if log_s < peak_log {
+                            flush_dd(peak_log, trough_since_peak, true, leverage, &mut max_dd);
+                            peak_log = log_s;
+                            trough_since_peak = log_s;
+                        } else if log_s > trough_since_peak {
+                            trough_since_peak = log_s;
+                        }
+                    } else {
+                        let log_ext = log_s + 0.5 * (r_t - disc);
+                        if funding_exhausted_arr[step_idx]
+                            || log_ext <= log_liq_thresh_arr[step_idx]
+                        {
+                            liquidated_day = Some(step_idx + 1);
+                            max_dd = 1.0;
+                            break;
+                        }
+                        if log_ext < trough_since_peak {
+                            trough_since_peak = log_ext;
+                        }
+                        log_s += r_t;
+                        if log_s > peak_log {
+                            flush_dd(peak_log, trough_since_peak, false, leverage, &mut max_dd);
+                            peak_log = log_s;
+                            trough_since_peak = log_s;
+                        } else if log_s < trough_since_peak {
+                            trough_since_peak = log_s;
+                        }
+                    }
+                }
+
+                if let Some(day) = liquidated_day {
+                    if day <= 5 {
+                        liq_5d += 1;
+                    }
+                    if day <= 20 {
+                        liq_20d += 1;
+                    }
+                    liq_60d += 1;
+                    liq_days.push(day as f64);
+                    final_returns.push(-100.0);
+                    max_dds.push(100.0);
                 } else {
-                    (p_log.exp() - 1.0, t_log.exp() - 1.0)
-                };
-                let p_eq = (1.0 + lev * p_ret).max(0.0);
-                let t_eq = (1.0 + lev * t_ret).max(0.0);
-                if p_eq > 0.0 {
-                    let dd = (p_eq - t_eq) / p_eq;
-                    if dd > *cur_max {
-                        *cur_max = dd;
-                    }
+                    flush_dd(
+                        peak_log,
+                        trough_since_peak,
+                        params.is_short,
+                        leverage,
+                        &mut max_dd,
+                    );
+                    let s_final = log_s.exp();
+                    let close_price_ret = if params.is_short {
+                        1.0 - s_final
+                    } else {
+                        s_final - 1.0
+                    };
+                    let final_equity = (1.0 + leverage * close_price_ret).max(0.0);
+                    final_returns.push((final_equity - 1.0) * 100.0);
+                    max_dds.push((max_dd * 100.0).clamp(0.0, 100.0));
                 }
-            };
-
-            for step_idx in 0..HORIZON_STEPS {
-                let z_t = rng.next_student_t_unit(gamma_d, gamma_c, two_over_nu, unit_scale);
-                let r_t = neg_half_var + sigma_dt * z_t;
-                let u_bridge = rng.next_open01();
-                let disc = (r_t * r_t - two_sigma_sq * u_bridge.ln()).max(0.0).sqrt();
-
-                if params.is_short {
-                    let log_ext = log_s + 0.5 * (r_t + disc);
-                    if funding_exhausted_arr[step_idx] || log_ext >= log_liq_thresh_arr[step_idx] {
-                        liquidated_day = Some(step_idx + 1);
-                        max_dd = 1.0;
-                        break;
-                    }
-                    if log_ext > trough_since_peak {
-                        trough_since_peak = log_ext;
-                    }
-                    log_s += r_t;
-                    if log_s < peak_log {
-                        flush_dd(peak_log, trough_since_peak, true, leverage, &mut max_dd);
-                        peak_log = log_s;
-                        trough_since_peak = log_s;
-                    } else if log_s > trough_since_peak {
-                        trough_since_peak = log_s;
-                    }
-                } else {
-                    let log_ext = log_s + 0.5 * (r_t - disc);
-                    if funding_exhausted_arr[step_idx] || log_ext <= log_liq_thresh_arr[step_idx] {
-                        liquidated_day = Some(step_idx + 1);
-                        max_dd = 1.0;
-                        break;
-                    }
-                    if log_ext < trough_since_peak {
-                        trough_since_peak = log_ext;
-                    }
-                    log_s += r_t;
-                    if log_s > peak_log {
-                        flush_dd(peak_log, trough_since_peak, false, leverage, &mut max_dd);
-                        peak_log = log_s;
-                        trough_since_peak = log_s;
-                    } else if log_s < trough_since_peak {
-                        trough_since_peak = log_s;
-                    }
-                }
-            }
-
-            if let Some(day) = liquidated_day {
-                if day <= 5 {
-                    liq_5d += 1;
-                }
-                if day <= 20 {
-                    liq_20d += 1;
-                }
-                liq_60d += 1;
-                liq_days.push(day as f64);
-                final_returns.push(-100.0);
-                max_dds.push(100.0);
             } else {
-                flush_dd(peak_log, trough_since_peak, params.is_short, leverage, &mut max_dd);
-                let s_final = log_s.exp();
-                let close_price_ret = if params.is_short {
-                    1.0 - s_final
+                // Funding drag active: checks liquidation in log-space and uses exact
+                // inequality guards so exp() is only called when peak or max_dd can update.
+                let mut peak_equity = 1.0_f64;
+                let mut max_dd = 0.0_f64;
+                let mut peak_log_guard = 0.0_f64; // For f_dt > 0, close_equity cannot beat peak_equity unless log_s beats this
+                let inv_lev = 1.0 / leverage;
+
+                for step_idx in 0..HORIZON_STEPS {
+                    let z_t = rng.next_student_t_unit(gamma_d, gamma_c, two_over_nu, unit_scale);
+                    let r_t = neg_half_var + sigma_dt * z_t;
+                    let u_bridge = rng.next_open01();
+                    let disc = (r_t * r_t - two_sigma_sq * u_bridge.ln()).max(0.0).sqrt();
+                    let cum_funding_t = cum_funding_arr[step_idx];
+
+                    let log_ext = if params.is_short {
+                        log_s + 0.5 * (r_t + disc)
+                    } else {
+                        log_s + 0.5 * (r_t - disc)
+                    };
+
+                    let is_liq = funding_exhausted_arr[step_idx]
+                        || if params.is_short {
+                            log_ext >= log_liq_thresh_arr[step_idx]
+                        } else {
+                            log_ext <= log_liq_thresh_arr[step_idx]
+                        };
+                    if is_liq {
+                        liquidated_day = Some(step_idx + 1);
+                        max_dd = 1.0;
+                        break;
+                    }
+
+                    // Necessary condition for wick_dd > max_dd:
+                    // wick_equity < peak_equity * (1 - max_dd)
+                    let dd_eq_target = peak_equity * (1.0 - max_dd);
+                    let need_wick_check = if params.is_short {
+                        // exp(x) >= 1 + x; check upper bound only if log_ext > 0 or close to threshold
+                        let s_req = 1.0 - (dd_eq_target - 1.0 + cum_funding_t) * inv_lev;
+                        s_req <= 0.0 || log_ext > (s_req.ln())
+                    } else {
+                        // exp(log_ext) < s_req; since exp(x) >= 1 + x, if 1 + log_ext >= s_req we can skip exp()
+                        let s_req = 1.0 + (dd_eq_target - 1.0 + cum_funding_t) * inv_lev;
+                        s_req > 0.0 && (1.0 + log_ext) < s_req
+                    };
+
+                    if need_wick_check {
+                        let s_ext = log_ext.exp();
+                        let wick_price_ret = if params.is_short {
+                            1.0 - s_ext
+                        } else {
+                            s_ext - 1.0
+                        };
+                        let wick_equity =
+                            (1.0 + leverage * wick_price_ret - cum_funding_t).max(0.0);
+                        let wick_dd = (peak_equity - wick_equity) / peak_equity;
+                        if wick_dd > max_dd {
+                            max_dd = wick_dd;
+                        }
+                    }
+
+                    log_s += r_t;
+                    let can_beat_peak = if f_dt > 0.0 {
+                        if params.is_short {
+                            log_s < peak_log_guard
+                        } else {
+                            log_s > peak_log_guard
+                        }
+                    } else {
+                        true
+                    };
+
+                    if can_beat_peak {
+                        let s_close = log_s.exp();
+                        let close_price_ret = if params.is_short {
+                            1.0 - s_close
+                        } else {
+                            s_close - 1.0
+                        };
+                        let close_equity =
+                            (1.0 + leverage * close_price_ret - cum_funding_t).max(0.0);
+                        if close_equity > peak_equity {
+                            peak_equity = close_equity;
+                            peak_log_guard = log_s;
+                        } else {
+                            let close_dd = (peak_equity - close_equity) / peak_equity;
+                            if close_dd > max_dd {
+                                max_dd = close_dd;
+                            }
+                        }
+                    }
+                }
+
+                if let Some(day) = liquidated_day {
+                    if day <= 5 {
+                        liq_5d += 1;
+                    }
+                    if day <= 20 {
+                        liq_20d += 1;
+                    }
+                    liq_60d += 1;
+                    liq_days.push(day as f64);
+                    final_returns.push(-100.0);
+                    max_dds.push(100.0);
                 } else {
-                    s_final - 1.0
-                };
-                let final_equity = (1.0 + leverage * close_price_ret).max(0.0);
-                final_returns.push((final_equity - 1.0) * 100.0);
-                max_dds.push((max_dd * 100.0).clamp(0.0, 100.0));
+                    let cum_funding_60 = cum_funding_arr[HORIZON_STEPS - 1];
+                    let s_final = log_s.exp();
+                    let close_price_ret = if params.is_short {
+                        1.0 - s_final
+                    } else {
+                        s_final - 1.0
+                    };
+                    let final_equity =
+                        (1.0 + leverage * close_price_ret - cum_funding_60).max(0.0);
+                    final_returns.push((final_equity - 1.0) * 100.0);
+                    max_dds.push((max_dd * 100.0).clamp(0.0, 100.0));
+                }
             }
             continue;
         }

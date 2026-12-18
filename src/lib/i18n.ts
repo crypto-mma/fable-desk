@@ -24,6 +24,37 @@ export interface CopyDict {
   entryPriceLabel: string;
   entryPricePlaceholder: string;
   entryPriceHint: string;
+  volPresetLabel: string;
+  volPresetDefault: string;
+  volPresetNormal: string;
+  volPresetHigh: string;
+  volPresetActiveParams: (sigmaPct: string, nu: string) => string;
+  fundingDragLabel: string;
+  fundingDragDescOn: (aprPct: string, clamped: boolean) => string;
+  fundingDragDescOff: string;
+  mcTitle: string;
+  mcEngineBadge: (ms: string) => string;
+  mcLoading: string;
+  mcError: string;
+  mcParamsLine: (
+    sigmaPct: string,
+    nu: string,
+    fundingActive: boolean,
+    aprPct: string,
+  ) => string;
+  mcLiq5d: string;
+  mcLiq20d: string;
+  mcLiq60d: string;
+  mcVar95: string;
+  mcCvar95: string;
+  mcMaxDd95: string;
+  refreshBtn: string;
+  refreshingBtn: string;
+  badgeLive: string;
+  badgeStale: string;
+  badgeSnapshot: string;
+  badgeOutlier: string;
+  snapshotDateShort: string;
   verdictLine: (
     leverage: number,
     asset: AssetId,
@@ -111,6 +142,8 @@ export interface CopyDict {
     shortBasisNotice: string;
     disclaimer: string;
     backtestPrefix: string;
+    wasmLinePrefix: string;
+    maxDd95Label: string;
     footerRight: string;
   };
 }
@@ -143,6 +176,40 @@ export const COPY: Record<Lang, CopyDict> = {
     entryPriceLabel: 'Entry Price (optional, USD)',
     entryPricePlaceholder: 'e.g. 100',
     entryPriceHint: 'Optional: computes an exact stop price from your entry.',
+    volPresetLabel: 'Volatility Regime (Rust WASM MC)',
+    volPresetDefault: 'Model default',
+    volPresetNormal: 'Normal',
+    volPresetHigh: 'High vol',
+    volPresetActiveParams: (sigmaPct, nu) =>
+      `Active MC params: sigma ${sigmaPct}, Student-t nu = ${nu}`,
+    fundingDragLabel: 'Include funding drag',
+    fundingDragDescOn: (aprPct, clamped) =>
+      clamped
+        ? `ON (default): applies venue funding (${aprPct} APR, clamped to +-200%) per step.`
+        : `ON (default): applies reference venue funding (${aprPct} APR) per step.`,
+    fundingDragDescOff:
+      'OFF: price-only simulation with zero funding carry or drag.',
+    mcTitle: 'Monte Carlo Tail Risk (60d)',
+    mcEngineBadge: (ms) => `10,000 paths in ${ms}ms · Rust WASM`,
+    mcLoading: 'Loading Rust WASM engine...',
+    mcError: 'Rust WASM module failed to initialize.',
+    mcParamsLine: (sigmaPct, nu, fundingActive, aprPct) =>
+      fundingActive
+        ? `Student-t (nu=${nu}) · sigma ${sigmaPct} · Funding ${aprPct} APR`
+        : `Student-t (nu=${nu}) · sigma ${sigmaPct} · Funding OFF`,
+    mcLiq5d: '5d Liq',
+    mcLiq20d: '20d Liq',
+    mcLiq60d: '60d Liq',
+    mcVar95: '95% VaR (p05)',
+    mcCvar95: 'CVaR 95%',
+    mcMaxDd95: '95% Max DD',
+    refreshBtn: 'Refresh',
+    refreshingBtn: 'Refreshing...',
+    badgeLive: 'Live',
+    badgeStale: 'Stale',
+    badgeSnapshot: 'Snapshot',
+    badgeOutlier: 'Outlier',
+    snapshotDateShort: '2026-12-18 KST',
     verdictLine: (lev, asset, dir, risk20d, tierLabel) =>
       `${lev}x ${asset} ${dir}: 20-day liquidation risk ${risk20d}% (${tierLabel})`,
     shareVerdictLine: (lev, asset, dir, risk20d) =>
@@ -223,6 +290,8 @@ export const COPY: Record<Lang, CopyDict> = {
       shortBasisNotice: 'LONG-basis model estimate',
       disclaimer: 'Not financial advice · Model estimate',
       backtestPrefix: '150d 5x LONG liq',
+      wasmLinePrefix: 'Rust WASM · 10k paths',
+      maxDd95Label: '95% Max DD',
       footerRight:
         'Snapshot 2026-12-18 KST · Public venue data · Not financial advice · Model estimate',
     },
@@ -254,6 +323,40 @@ export const COPY: Record<Lang, CopyDict> = {
     entryPriceLabel: '진입가 (선택, USD)',
     entryPricePlaceholder: '예: 100',
     entryPriceHint: '입력 시 진입가 기준 예상 손절가를 계산합니다.',
+    volPresetLabel: '변동성 프리셋 (Rust WASM MC)',
+    volPresetDefault: '모델 기본값',
+    volPresetNormal: '보통',
+    volPresetHigh: '고변동성',
+    volPresetActiveParams: (sigmaPct, nu) =>
+      `적용 파라미터: sigma ${sigmaPct}, Student-t nu = ${nu}`,
+    fundingDragLabel: '펀딩 드래그 반영',
+    fundingDragDescOn: (aprPct, clamped) =>
+      clamped
+        ? `켜짐 (기본값): 거래소 펀딩(${aprPct} APR, +-200% 상한)을 스텝마다 반영합니다.`
+        : `켜짐 (기본값): 기준 거래소 펀딩(${aprPct} APR)을 스텝마다 반영합니다.`,
+    fundingDragDescOff:
+      '꺼짐: 펀딩 손익을 제외하고 가격 변동만 시뮬레이션합니다.',
+    mcTitle: '몬테카를로 테일 리스크 (60일)',
+    mcEngineBadge: (ms) => `10,000 paths in ${ms}ms · Rust WASM`,
+    mcLoading: 'Rust WASM 엔진 초기화 중...',
+    mcError: 'Rust WASM 모듈을 불러오지 못했습니다.',
+    mcParamsLine: (sigmaPct, nu, fundingActive, aprPct) =>
+      fundingActive
+        ? `Student-t (nu=${nu}) · sigma ${sigmaPct} · 펀딩 ${aprPct} APR`
+        : `Student-t (nu=${nu}) · sigma ${sigmaPct} · 펀딩 꺼짐`,
+    mcLiq5d: '5일 청산',
+    mcLiq20d: '20일 청산',
+    mcLiq60d: '60일 청산',
+    mcVar95: '95% VaR (p05)',
+    mcCvar95: 'CVaR 95%',
+    mcMaxDd95: '95% Max DD',
+    refreshBtn: '새로고침',
+    refreshingBtn: '갱신 중...',
+    badgeLive: 'Live',
+    badgeStale: 'Stale',
+    badgeSnapshot: 'Snapshot',
+    badgeOutlier: 'Outlier',
+    snapshotDateShort: '2026-12-18 KST',
     verdictLine: (lev, asset, dir, risk20d, tierLabel) =>
       `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 20일 청산 위험 ${risk20d}% (${tierLabel})`,
     shareVerdictLine: (lev, asset, dir, risk20d) =>
@@ -334,6 +437,8 @@ export const COPY: Record<Lang, CopyDict> = {
       shortBasisNotice: '롱 기준 모델 추정치',
       disclaimer: '투자 조언 아님 · 모델 추정치',
       backtestPrefix: '150일 5x LONG 청산',
+      wasmLinePrefix: 'Rust WASM · 10k paths',
+      maxDd95Label: '95% Max DD',
       footerRight:
         '스냅샷 2026-12-18 KST · 거래소 공개 데이터 · 투자 조언 아님 · 모델 추정치',
     },

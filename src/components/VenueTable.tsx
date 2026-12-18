@@ -8,6 +8,8 @@ interface VenueTableProps {
   variationalTrap: boolean;
   lang: Lang;
   copy: CopyDict;
+  isRefreshing: boolean;
+  onRefresh: () => void;
 }
 
 export function VenueTable({
@@ -16,6 +18,8 @@ export function VenueTable({
   variationalTrap,
   lang,
   copy,
+  isRefreshing,
+  onRefresh,
 }: VenueTableProps) {
   const extraNotes = venues
     .map((row) => ({
@@ -28,9 +32,35 @@ export function VenueTable({
 
   return (
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-4">
-      <h2 className="text-[17px] leading-6 font-semibold tracking-tight text-ink">
-        {copy.tableTitle}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[17px] leading-6 font-semibold tracking-tight text-ink">
+          {copy.tableTitle}
+        </h2>
+        <button
+          type="button"
+          data-testid="refresh-venues-btn"
+          disabled={isRefreshing}
+          onClick={onRefresh}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-canvas border border-divider text-[12px] font-semibold text-secondary hover:text-ink disabled:opacity-60 transition-colors"
+        >
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className={isRefreshing ? 'animate-spin' : undefined}
+          >
+            <polyline points="23 4 23 10 17 10" />
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+          </svg>
+          <span>{isRefreshing ? copy.refreshingBtn : copy.refreshBtn}</span>
+        </button>
+      </div>
 
       <div className="overflow-x-auto -mx-1 px-1">
         <table className="w-full text-left border-collapse">
@@ -94,21 +124,71 @@ export function VenueTable({
 
               return (
                 <tr key={row.venue} data-venue={row.venue}>
-                  {/* Column 1: Venue + muted max leverage sub-line */}
-                  <td className="py-3 pr-2 sm:pr-3 align-top whitespace-nowrap">
+                  {/* Column 1: Venue + freshness badge + muted max leverage sub-line */}
+                  <td className="py-3 pr-2 sm:pr-3 align-top">
                     <div className="flex flex-col gap-0.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-[14px] font-semibold text-ink">
                           {row.venue}
                         </span>
+                        <span
+                          data-testid={`venue-freshness-${row.venue.toLowerCase()}`}
+                          title={
+                            row.freshness === 'snapshot'
+                              ? copy.snapshotDateShort
+                              : undefined
+                          }
+                          className={
+                            row.freshness === 'live'
+                              ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full risk-low-badge text-[10px] font-semibold leading-3.5 whitespace-nowrap'
+                              : row.freshness === 'stale'
+                                ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full risk-caution-badge text-[10px] font-semibold leading-3.5 whitespace-nowrap'
+                                : 'inline-flex items-center px-1.5 py-0.5 rounded-full bg-canvas border border-divider text-[10px] font-semibold leading-3.5 text-[#4E5968] whitespace-nowrap'
+                          }
+                        >
+                          {row.freshness === 'live' && (
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-risk-low"
+                              aria-hidden="true"
+                            />
+                          )}
+                          {row.freshness === 'stale' && (
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-risk-caution"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>
+                            {row.freshness === 'live'
+                              ? copy.badgeLive
+                              : row.freshness === 'stale'
+                                ? copy.badgeStale
+                                : copy.badgeSnapshot}
+                          </span>
+                        </span>
+                        {row.isOutlier && (
+                          <span
+                            data-testid={`venue-outlier-${row.venue.toLowerCase()}`}
+                            className="inline-flex px-1.5 py-0.5 rounded-full risk-high-badge text-[10px] font-semibold leading-3.5 whitespace-nowrap"
+                          >
+                            {copy.badgeOutlier}
+                          </span>
+                        )}
                         {row.venue === 'Variational' && variationalTrap && (
-                          <span className="inline-flex px-1.5 py-0.5 rounded-full bg-canvas border border-divider text-[11px] font-semibold leading-3.5 text-ink">
+                          <span className="inline-flex px-1.5 py-0.5 rounded-full bg-canvas border border-divider text-[11px] font-semibold leading-3.5 text-ink whitespace-nowrap">
                             {copy.tagTrapActive}
                           </span>
                         )}
                       </div>
-                      <span className="text-[12px] leading-4 font-medium text-[#4E5968] tabular-nums">
-                        {copy.tagMax(row.maxLeverage!)}
+                      <span className="flex flex-wrap items-center gap-x-1 text-[12px] leading-4 font-medium text-[#4E5968] tabular-nums">
+                        <span className="whitespace-nowrap">
+                          {copy.tagMax(row.maxLeverage!)}
+                        </span>
+                        {row.freshness === 'snapshot' && (
+                          <span className="whitespace-nowrap">
+                            · {copy.snapshotDateShort}
+                          </span>
+                        )}
                       </span>
                     </div>
                   </td>

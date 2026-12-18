@@ -7,6 +7,7 @@ import {
 } from '../data/markets';
 import type { CopyDict } from '../lib/i18n';
 import { sanitizeCapital } from '../lib/urlState';
+import { resolveVolPresetParams, type VolPreset } from '../lib/wasmRisk';
 
 interface InputCardProps {
   asset: AssetId;
@@ -20,6 +21,9 @@ interface InputCardProps {
   entryPriceUsd: number | null;
   riskBudgetUsd: number;
   impliedLeverage: number;
+  volPreset: VolPreset;
+  includeFunding: boolean;
+  refFundingAprPct: number;
   lang: 'en' | 'ko';
   copy: CopyDict;
   onAssetChange: (asset: AssetId) => void;
@@ -29,6 +33,8 @@ interface InputCardProps {
   onRiskPctChange: (risk: number) => void;
   onVariationalTrapToggle: () => void;
   onEntryPriceChange: (price: number | null) => void;
+  onVolPresetChange: (preset: VolPreset) => void;
+  onIncludeFundingToggle: () => void;
 }
 
 export function InputCard({
@@ -43,6 +49,9 @@ export function InputCard({
   entryPriceUsd,
   riskBudgetUsd,
   impliedLeverage,
+  volPreset,
+  includeFunding,
+  refFundingAprPct,
   lang,
   copy,
   onAssetChange,
@@ -52,6 +61,8 @@ export function InputCard({
   onRiskPctChange,
   onVariationalTrapToggle,
   onEntryPriceChange,
+  onVolPresetChange,
+  onIncludeFundingToggle,
 }: InputCardProps) {
   const [activeTab, setActiveTab] = useState<'leverage' | 'risk'>('leverage');
   const [capitalText, setCapitalText] = useState<string>(
@@ -76,6 +87,9 @@ export function InputCard({
   }, [variationalTrap]);
 
   const spec = MARKET_DATA[asset];
+  const activeMcParams = resolveVolPresetParams(asset, volPreset);
+  const clampedFunding = Math.abs(refFundingAprPct) > 200;
+  const formattedFundingApr = `${refFundingAprPct >= 0 ? '+' : ''}${Math.min(200, Math.max(-200, refFundingAprPct)).toFixed(1)}%`;
   const proxyNote = lang === 'ko' ? spec.proxyNoteKo : spec.proxyNoteEn;
   const maxLeverageMmEnabled = !variationalTrap;
   const showTrapDelta =
@@ -389,6 +403,88 @@ export function InputCard({
               )}
             </p>
           )}
+
+          {/* Vol Preset (Model default / Normal / High vol) */}
+          <div className="flex flex-col gap-2 pt-3 border-t border-divider/70">
+            <span className="text-[12px] font-semibold text-secondary">
+              {copy.volPresetLabel}
+            </span>
+            <div
+              role="group"
+              aria-label={copy.volPresetLabel}
+              className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-canvas"
+            >
+              {(
+                [
+                  { id: 'default', label: copy.volPresetDefault },
+                  { id: 'normal', label: copy.volPresetNormal },
+                  { id: 'high', label: copy.volPresetHigh },
+                ] as const
+              ).map((item) => {
+                const active = volPreset === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-vol-preset={item.id}
+                    aria-pressed={active}
+                    onClick={() => onVolPresetChange(item.id)}
+                    className={
+                      active
+                        ? 'py-1.5 px-2 rounded-lg text-[12px] font-semibold bg-accent text-white transition-colors whitespace-nowrap'
+                        : 'py-1.5 px-2 rounded-lg text-[12px] font-semibold text-secondary hover:text-ink transition-colors whitespace-nowrap'
+                    }
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p
+              data-testid="vol-preset-params"
+              className="text-[12px] leading-4 text-[#4E5968] tabular-nums"
+            >
+              {copy.volPresetActiveParams(
+                `${Math.round(activeMcParams.annualVol * 100)}%`,
+                activeMcParams.nu.toFixed(1),
+              )}
+            </p>
+          </div>
+
+          {/* Include Funding Drag (default ON) */}
+          <div className="flex items-start justify-between gap-4 pt-3 border-t border-divider/70">
+            <div className="flex flex-col gap-1 min-w-0">
+              <span className="text-[13px] font-semibold text-ink">
+                {copy.fundingDragLabel}
+              </span>
+              <p className="text-[12px] leading-[18px] text-[#4E5968] tabular-nums">
+                {includeFunding
+                  ? copy.fundingDragDescOn(formattedFundingApr, clampedFunding)
+                  : copy.fundingDragDescOff}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              data-testid="funding-drag-switch"
+              aria-checked={includeFunding}
+              aria-label={copy.fundingDragLabel}
+              onClick={onIncludeFundingToggle}
+              className={
+                includeFunding
+                  ? 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-accent transition-colors focus:outline-none focus:ring-2 focus:ring-accent/30'
+                  : 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-canvas border border-divider transition-colors focus:outline-none focus:ring-2 focus:ring-accent/30'
+              }
+            >
+              <span
+                className={
+                  includeFunding
+                    ? 'inline-block h-5 w-5 translate-x-5 rounded-full bg-card transition-transform'
+                    : 'inline-block h-5 w-5 translate-x-0.5 rounded-full bg-card border border-divider transition-transform'
+                }
+              />
+            </button>
+          </div>
 
           {/* Optional Entry Price for exact Stop Price calculation */}
           <div className="flex flex-col gap-1.5 pt-3 border-t border-divider/70">

@@ -1,19 +1,38 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InputCard } from './components/InputCard';
+import { MonteCarloCard } from './components/MonteCarloCard';
 import { ResultCard } from './components/ResultCard';
 import { SafeSizingCard } from './components/SafeSizingCard';
 import { ShareCard } from './components/ShareCard';
 import { TopTrustBar } from './components/TopTrustBar';
 import { VenueTable } from './components/VenueTable';
-import type { AssetId, CardAspect, Direction } from './data/markets';
-import { calculateDeskResult } from './lib/calculator';
+import {
+  type AssetId,
+  type CardAspect,
+  type Direction,
+  MARKET_DATA,
+} from './data/markets';
+import { calculateDeskResult, getVariationalMm } from './lib/calculator';
 import { exportShareCardPng } from './lib/exportCard';
 import { COPY } from './lib/i18n';
+import {
+  AUTO_REFRESH_INTERVAL_MS,
+  clampRefreshIntervalMs,
+  createSnapshotVenuesState,
+  fetchAllLiveVenues,
+  type LiveVenuesState,
+} from './lib/liveVenues';
 import {
   parseUrlState,
   serializeUrlState,
   type UrlDeskState,
 } from './lib/urlState';
+import {
+  ensureWasmReady,
+  runWasmMonteCarlo,
+  type VolPreset,
+  type WasmMonteCarloResult,
+} from './lib/wasmRisk';
 
 export function App() {
   const [state, setState] = useState<UrlDeskState>(() =>
@@ -25,8 +44,73 @@ export function App() {
   const [copied, setCopied] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
+  // Stage 1: Real Rust WASM state + Vol preset + Include funding drag (ON by default)
+  const [wasmReady, setWasmReady] = useState(false);
+  const [wasmError, setWasmError] = useState<string | null>(null);
+  const [volPreset, setVolPreset] = useState<VolPreset>('default');
+  const [includeFunding, setIncludeFunding] = useState(true);
+
+  // Stage 1: Live 4-venue feeds (fetch on load + manual Refresh + 60s auto-refresh)
+  const [liveFeeds, setLiveFeeds] = useState<LiveVenuesState>(() =>
+    createSnapshotVenuesState(),
+  );
+  const [isRefreshingVenues, setIsRefreshingVenues] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
   const shareCardRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const liveFeedsRef = useRef<LiveVenuesState>(liveFeeds);
+  liveFeedsRef.current = liveFeeds;
+
+  useEffect(() => {
+    let cancelled = false;
+    ensureWasmReady()
+      .then(() => {
+        if (!cancelled) {
+          setWasmReady(true);
+          setWasmError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setWasmError(
+            err instanceof Error ? err.message : 'WASM initialization failed',
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const refreshLiveVenues = useCallback(async () => {
+    setIsRefreshingVenues(true);
+    try {
+      const next = await fetchAllLiveVenues({
+        previous: liveFeedsRef.current,
+        nowMs: Date.now(),
+      });
+      setLiveFeeds(next);
+      setNowMs(Date.now());
+    } finally {
+      setIsRefreshingVenues(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshLiveVenues();
+    const intervalMs = clampRefreshIntervalMs(AUTO_REFRESH_INTERVAL_MS);
+    const refreshId = window.setInterval(() => {
+      void refreshLiveVenues();
+    }, intervalMs);
+    const clockId = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 15_000);
+    return () => {
+      window.clearInterval(refreshId);
+      window.clearInterval(clockId);
+    };
+  }, [refreshLiveVenues]);
 
   const copy = COPY[state.lang];
 
@@ -39,6 +123,8 @@ export function App() {
         leverage: state.leverage,
         riskPct: state.riskPct,
         variationalTrap: state.variationalTrap,
+        liveFeeds,
+        nowMs,
       }),
     [
       state.asset,
@@ -47,8 +133,54 @@ export function App() {
       state.leverage,
       state.riskPct,
       state.variationalTrap,
+      liveFeeds,
+      nowMs,
     ],
   );
+
+  // Reference funding APR% for WASM MC: best funding venue for active direction, else first listed venue
+  const refFundingAprPct = useMemo(() => {
+    const best = result.venues.find(
+      (v) => v.listed && v.isBestFunding && v.fundingAprPct !== null,
+    );
+    if (best && best.fundingAprPct !== null) return best.fundingAprPct;
+    const anyListed = result.venues.find(
+      (v) => v.listed && v.fundingAprPct !== null,
+    );
+    return anyListed?.fundingAprPct ?? 0;
+  }, [result.venues]);
+
+  const mcResult: WasmMonteCarloResult | null = useMemo(() => {
+    if (!wasmReady) return null;
+    const spec = MARKET_DATA[result.asset];
+    const effMm = getVariationalMm(
+      spec.refMm,
+      result.leverage,
+      result.variationalTrap,
+    );
+    try {
+      return runWasmMonteCarlo({
+        asset: result.asset,
+        direction: result.direction,
+        leverage: result.leverage,
+        mm: effMm,
+        volPreset,
+        fundingAprPct: refFundingAprPct,
+        includeFunding,
+      });
+    } catch {
+      return null;
+    }
+  }, [
+    wasmReady,
+    result.asset,
+    result.direction,
+    result.leverage,
+    result.variationalTrap,
+    volPreset,
+    refFundingAprPct,
+    includeFunding,
+  ]);
 
   const variationalRow = result.venues.find(
     (venue) => venue.venue === 'Variational',
@@ -152,6 +284,9 @@ export function App() {
               entryPriceUsd={entryPriceUsd}
               riskBudgetUsd={result.safeSizing.riskBudgetUsd}
               impliedLeverage={result.safeSizing.impliedLeverage}
+              volPreset={volPreset}
+              includeFunding={includeFunding}
+              refFundingAprPct={refFundingAprPct}
               lang={state.lang}
               copy={copy}
               onAssetChange={handleAssetChange}
@@ -161,12 +296,18 @@ export function App() {
               onRiskPctChange={handleRiskPctChange}
               onVariationalTrapToggle={handleVariationalTrapToggle}
               onEntryPriceChange={setEntryPriceUsd}
+              onVolPresetChange={setVolPreset}
+              onIncludeFundingToggle={() =>
+                setIncludeFunding((prev) => !prev)
+              }
             />
           </div>
 
-          {/* Right Column: Result + 4-Venue Table + Model Sizing + Actions */}
+          {/* Right Column: Result + Rust WASM MC + 4-Venue Table + Model Sizing + Actions */}
           <div className="lg:col-span-7 flex flex-col gap-5">
             <ResultCard result={result} copy={copy} />
+
+            <MonteCarloCard mc={mcResult} error={wasmError} copy={copy} />
 
             <VenueTable
               venues={result.venues}
@@ -174,6 +315,10 @@ export function App() {
               variationalTrap={state.variationalTrap}
               lang={state.lang}
               copy={copy}
+              isRefreshing={isRefreshingVenues}
+              onRefresh={() => {
+                void refreshLiveVenues();
+              }}
             />
 
             <SafeSizingCard
@@ -326,6 +471,7 @@ export function App() {
         <ShareCard
           ref={shareCardRef}
           result={result}
+          mc={mcResult}
           aspect={aspect}
           lang={state.lang}
           copy={copy}

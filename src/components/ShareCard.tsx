@@ -2,9 +2,11 @@ import { forwardRef } from 'react';
 import type { CardAspect, Lang } from '../data/markets';
 import type { DeskCalculation, RiskTier } from '../lib/calculator';
 import { type CopyDict, getNegativeFundingLabel } from '../lib/i18n';
+import type { WasmMonteCarloResult } from '../lib/wasmRisk';
 
 interface ShareCardProps {
   result: DeskCalculation;
+  mc: WasmMonteCarloResult | null;
   aspect: CardAspect;
   lang: Lang;
   copy: CopyDict;
@@ -21,7 +23,7 @@ function darkTierStyle(tier: RiskTier): { color: string; bg: string } {
 }
 
 export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
-  function ShareCard({ result, aspect, lang, copy }, ref) {
+  function ShareCard({ result, mc, aspect, lang, copy }, ref) {
     const isLandscape = aspect === '16:9';
     const width = isLandscape ? 1200 : 1080;
     const height = isLandscape ? 675 : 1350;
@@ -325,17 +327,17 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
               </div>
             </div>
 
-            {/* Balanced Model Sizing Box (comparison verdict + 2 big numbers + 150d 5x LONG liq) */}
+            {/* Balanced Model Sizing Box (comparison verdict + 2 big numbers + 150d liq + 1-line Rust WASM) */}
             <div
               style={{
                 backgroundColor: '#161A22',
                 border: '1px solid #252A35',
                 borderRadius: '20px',
-                padding: isLandscape ? '20px 24px' : '30px 32px',
+                padding: isLandscape ? '18px 24px' : '28px 32px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                gap: isLandscape ? '14px' : '20px',
+                gap: isLandscape ? '10px' : '18px',
                 flex: 1,
               }}
             >
@@ -425,14 +427,35 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
               <div
                 style={{
                   borderTop: '1px solid #252A35',
-                  paddingTop: isLandscape ? '12px' : '16px',
-                  fontSize: isLandscape ? '18px' : '22px',
-                  fontWeight: 500,
-                  color: '#9CA3AF',
+                  paddingTop: isLandscape ? '10px' : '14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: isLandscape ? '4px' : '6px',
                   lineHeight: 1.25,
                 }}
               >
-                {sc.backtestPrefix}: {result.backtest5xLiqDate}
+                <div
+                  style={{
+                    fontSize: isLandscape ? '16px' : '20px',
+                    fontWeight: 500,
+                    color: '#9CA3AF',
+                  }}
+                >
+                  {sc.backtestPrefix}: {result.backtest5xLiqDate}
+                </div>
+                <div
+                  data-testid="share-card-wasm-line"
+                  style={{
+                    fontSize: isLandscape ? '16px' : '20px',
+                    fontWeight: 600,
+                    color: '#8FA2FF',
+                    fontFamily: "'JetBrains Mono', monospace",
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {sc.wasmLinePrefix} · {sc.maxDd95Label}{' '}
+                  {mc ? `${mc.p95MaxDdPct.toFixed(1)}%` : '-'}
+                </div>
               </div>
             </div>
           </div>
