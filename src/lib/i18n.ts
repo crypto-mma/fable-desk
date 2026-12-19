@@ -130,6 +130,23 @@ export interface CopyDict {
   snapshotLine: string;
   trustLineWithSource: (sourceLine: string) => string;
   footerSummary: string;
+  risexPreview: {
+    toggleLabel: string;
+    badgePreview: string;
+    badgeConfigured: string;
+    marketLabel: string;
+    safeSizingLabel: string;
+    feeManagerLabel: string;
+    builderFeeLabel: string;
+    builderFeeCapNote: string;
+    statusLabel: string;
+    statusPreviewPending: string;
+    statusConfigured: (slug: string, id: number) => string;
+    flowTitle: string;
+    flowStep1: string;
+    flowStep2: string;
+    disclaimer: string;
+  };
   shareCard: {
     risk5d: string;
     risk20d: string;
@@ -297,6 +314,25 @@ export const COPY: Record<Lang, CopyDict> = {
       `${sourceLine} · Fable 5.2 daily-bar model · Not financial advice. Backtest & model estimate only.`,
     footerSummary:
       'Fable Desk · Rust WASM engine · Educational liquidation risk & model sizing calculator',
+    risexPreview: {
+      toggleLabel: 'RISEx Builder Routing (Preview)',
+      badgePreview: 'Preview',
+      badgeConfigured: 'Configured',
+      marketLabel: 'Selected Route',
+      safeSizingLabel: 'Model Safe Notional',
+      feeManagerLabel: 'FeeManager',
+      builderFeeLabel: 'Builder fee',
+      builderFeeCapNote: 'Max protocol cap <= 10 bps (1,000 ppm)',
+      statusLabel: 'Status',
+      statusPreviewPending: 'Preview · Registration pending',
+      statusConfigured: (slug, id) => `Configured · ${slug} (#${id})`,
+      flowTitle: 'Post-registration external routing flow',
+      flowStep1:
+        '1. External user independently approves the builder max fee on RISEx FeeManager.',
+      flowStep2:
+        '2. External user routes orders directly from their own wallet with builderId + feePpm (no wallet auto-connect or key custody in Fable Desk).',
+      disclaimer: 'Not financial advice · External user routing only',
+    },
     shareCard: {
       risk5d: '5-Day Risk',
       risk20d: '20-Day Risk',
@@ -461,6 +497,25 @@ export const COPY: Record<Lang, CopyDict> = {
       `${sourceLine} · Fable 5.2 일봉 모델 · 투자 조언이 아닙니다. 백테스트 및 모델 추정치입니다.`,
     footerSummary:
       'Fable Desk · Rust WASM 엔진 · 교육용 청산 위험 및 모델 사이징 계산기',
+    risexPreview: {
+      toggleLabel: 'RISEx 빌더 라우팅 (프리뷰)',
+      badgePreview: '프리뷰',
+      badgeConfigured: '설정됨',
+      marketLabel: '선택 라우팅',
+      safeSizingLabel: '모델 안전 포지션',
+      feeManagerLabel: 'FeeManager',
+      builderFeeLabel: '빌더 수수료',
+      builderFeeCapNote: '최대 상한 <= 10 bps (1,000 ppm)',
+      statusLabel: '상태',
+      statusPreviewPending: '프리뷰 · 등록 대기 중',
+      statusConfigured: (slug, id) => `설정됨 · ${slug} (#${id})`,
+      flowTitle: '등록 후 외부 라우팅 절차',
+      flowStep1:
+        '1. 외부 사용자가 RISEx FeeManager에서 빌더 최대 수수료를 직접 승인합니다.',
+      flowStep2:
+        '2. 외부 사용자가 본인 지갑에서 builderId + feePpm을 붙여 주문합니다 (Fable Desk는 지갑 자동 연결 및 키 보관을 하지 않습니다).',
+      disclaimer: '투자 조언 아님 · 외부 사용자 라우팅 전용',
+    },
     shareCard: {
       risk5d: '5일 청산 위험',
       risk20d: '20일 청산 위험',

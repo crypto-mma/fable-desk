@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InputCard } from './components/InputCard';
 import { ResultCard } from './components/ResultCard';
+import { RisexBuilderPreview } from './components/RisexBuilderPreview';
 import { SafeSizingCard } from './components/SafeSizingCard';
 import { ShareCard } from './components/ShareCard';
 import { TopTrustBar } from './components/TopTrustBar';
@@ -27,6 +28,7 @@ import {
   type LiveVenuesState,
   summarizeVenueSources,
 } from './lib/liveVenues';
+import { resolveRisexBuilderConfig } from './lib/risexBuilder';
 import {
   parseUrlState,
   serializeUrlState,
@@ -118,6 +120,7 @@ export function App() {
   }, [refreshLiveVenues]);
 
   const copy = COPY[state.lang];
+  const risexBuilderConfig = useMemo(() => resolveRisexBuilderConfig(), []);
 
   const result = useMemo(
     () =>
@@ -453,6 +456,13 @@ export function App() {
                 )}
                 <span>{copied ? copy.copiedLinkBtn : copy.copyLinkBtn}</span>
               </button>
+
+              {/* Calm opt-in RISEx Builder Routing (Preview) below download actions */}
+              <RisexBuilderPreview
+                result={result}
+                config={risexBuilderConfig}
+                copy={copy}
+              />
 
               {/* Single dynamic disclaimer location in result footer area */}
               <p
