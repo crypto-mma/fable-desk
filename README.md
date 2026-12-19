@@ -1,33 +1,32 @@
 # Fable Desk
 
-No-wallet liquidation risk, Rust->WASM 10,000-path Monte Carlo stress test, and Fable 5.2 model sizing calculator for perpetual markets across Pacifica, Arcus, Variational, and RISEx, with instant dark PNG share card export.
+10,000-path Rust WASM liquidation simulator & 4-DEX live funding comparator across Pacifica, RISEx, Arcus, and Variational. Zero wallet connection, zero backend server, instant dark PNG share cards, and opt-in RISEx Builder Code external routing preview.
 
 - **Live App:** https://crypto-mma.github.io/fable-desk/
 - **Repository:** https://github.com/crypto-mma/fable-desk
 
+![Fable Desk OG Card](./public/og-card.png)
+
 ## Features
 
-- Instant 5-day and 20-day liquidation risk estimates (Fable 5.2 historical barrier model) for BTC, NVDA, MU, and SOXL (1x to 20x)
-- Integrated 60-day Monte Carlo stress test powered by a compiled Rust->WASM engine (`crates/fable-risk-core`, 10,000 paths x 60 steps, Student-t fat tails + Brownian Bridge intraday wick barrier) with full parameters and 5d/20d/60d breakdown inside the collapsible "How it's calculated" accordion
-- Live 4-venue funding and liquidation distance comparison (`d = (1/L - MM) / (1 - MM)`) with automatic per-venue `2026-12-18 KST` snapshot fallback
-  - LONG highlights lowest funding APR (`Lowest funding`, or `Lowest (snapshot)` when a snapshot quote wins)
-  - SHORT highlights highest funding APR (`Best for short`, or `Best for short (snapshot)` when a snapshot quote wins)
-  - Outlier quotes (`|funding| > 200% APR`, `spread > 100 bps`, or `mark <= 0`) are flagged and excluded from best-funding ranking and MC reference funding whenever a non-outlier venue exists
-- Collapsible Advanced options with Variational max-leverage MM toggle (`0.5 / maxL` safe default vs `0.5 / L` entry-leverage trap), volatility regime presets (`Model default`, `Normal`, `High vol`), funding drag toggle, and optional entry price stop calculator
-- Fable 5.2 model sizing estimate (`Safe Notional = R / s`, `s = min(2.0 x 1h ATR, 0.4 x Liq Distance)`)
-- Dark shareable PNG card export (`16:9` at `2400x1350` and `4:5` at `2160x2700`) via `html-to-image`
-- Shareable URL query state (`?asset=...&dir=...&capital=...&lev=...&risk=...&trap=...&lang=...`) and EN / KO language toggle
+- **3-Second No-Wallet Risk Calculator:** Instant 5-day and 20-day liquidation risk estimates (Fable 5.2 historical barrier model) for BTC, NVDA, MU, and SOXL across 1x to 20x leverage.
+- **Compiled Rust->WASM 60-Day Stress Test:** `crates/fable-risk-core` runs 10,000 Student-t paths x 60 daily steps with Brownian Bridge intraday wick barriers directly in the browser, integrated into the Result Card with collapsible parameters and 5d / 20d / 60d / tail-loss details.
+- **Live 4-DEX Funding & Liq-Distance Comparator:** Concurrent fetches across Pacifica, Arcus, Variational, and RISEx (`d = (1/L - MM) / (1 - MM)`) with honest per-venue freshness badges (`Live`, `Stale`, `Snapshot`) and outlier filtering (`|funding| > 200% APR`, `spread > 100 bps`, `mark <= 0`).
+- **Model Sizing & Variational MM Trap Toggle:** Fable 5.2 safe notional (`R / s`, `s = min(2.0 x 1h ATR, 0.4 x Liq Distance)`), optional entry-price stop calculator, volatility presets (`Model default`, `Normal`, `High vol`), and Variational `0.5 / maxL` safe MM vs `0.5 / L` entry-leverage trap comparison.
+- **Dark Shareable PNG Cards:** Client-side `16:9` (`2400x1350`) and `4:5` (`2160x2700`) PNG export via `html-to-image`, URL query state sharing, and EN / KO language toggle.
+- **Opt-In RISEx Builder Routing (Preview):** Subtle collapsible preview panel below download actions showing FeeManager contract details, 1 bps default fee (10 bps hard cap), unregistered preview status, and external-user-only routing flow without any auto-connect or wallet popup.
 
-## Rust->WASM Monte Carlo Engine (`crates/fable-risk-core`)
+## Rust->WASM Benchmark & Test Summary
 
-`crates/fable-risk-core` compiles to `src/wasm/fable_risk_core_bg.wasm` (`~48 KB` raw / `~19 KB` gzipped) via `wasm-pack --target web --release` and executes 10,000 Student-t paths across 60 daily steps directly in the browser with zero server dependency and zero JS mock fallback:
+`crates/fable-risk-core` compiles to `src/wasm/fable_risk_core_bg.wasm` via `wasm-pack --target web --release` with deterministic `Xoshiro256PlusPlus` seeding (`0xFAB1E520_20261218`), zero server calls, and zero JS mock fallback.
 
-- **PRNG & Reproducibility:** Deterministic `Xoshiro256PlusPlus` seeded with `0xFAB1E520_20261218` for bit-exact outputs across runs.
-- **Intraday Wick Barrier:** Each daily log-return step samples a standardized Student-t(`nu`) shock and applies a Brownian Bridge minimum/maximum draw to capture intraday liquidation wicks.
-- **Isolated-Margin Funding Drag:** From `1 + L*(S - 1) - cf <= MM * L * S`, price-drop-basis funding deduction is `funding_d = (cf / L) / (1 - MM) = ((step + 1) * signed_funding / steps_per_year) / (1 - MM)`, while equity metrics (`p05`, `CVaR 95%`, `Max DD`) track margin-unit cumulative funding `cf`. Raw funding APR is clamped to `[-200%, +200%]` (`NaN`/`Inf` -> `0`).
-- **Measured Performance (<30ms target):**
-  - Native release (`cargo test --release`): `15.32ms` best of 3 (10,000 paths x 60 steps)
-  - Chromium WASM (`vite preview` warm steady-state): `19ms - 27ms` across BTC / NVDA / MU / SOXL
+| Metric | Measured Result | Notes |
+| --- | --- | --- |
+| **WASM Binary Size** | `48 KB` raw (`19 KB` gzipped) | `src/wasm/fable_risk_core_bg.wasm` (`48.21 KB` bundled) |
+| **Native Release (10,000 paths x 60d)** | `14.98ms` - `16.35ms` | `cargo test --release` best of 3 (`<30ms` target) |
+| **Browser WASM (10,000 paths x 60d)** | `19ms` - `27ms` | Chromium `vite preview` warm steady-state across BTC / NVDA / MU / SOXL |
+| **Rust Unit & Reverse Tests** | `11 / 11 PASS` | Anchors, funding drag unit math, clamping, bit-exact seed, `<30ms` perf |
+| **Frontend Vitest Suite** | `41 / 41 PASS` | `calculator` (17), `risexBuilder` (14), `liveVenues` (7), `urlState` (3); 0 skipped |
 
 ### Per-Asset Calibration
 
@@ -35,61 +34,84 @@ No-wallet liquidation risk, Rust->WASM 10,000-path Monte Carlo stress test, and 
 | --- | --- | --- | --- | --- |
 | **BTC** | `0.62` (62%) | `5.0` | `365` | 24/7 crypto regime; aligns with 5x 20d liquidation band (`~15%` MC vs `20%` 150d empirical) |
 | **NVDA** | `0.43` (43%) | `5.0` | `252` | Equity trading-day grid; aligns closely with 5x 20d anchor (`~10.6%` MC vs `10%` 150d empirical) |
-| **MU** | `0.85` (85%) | `4.5` | `252` | Heavier tails (`nu = 4.5`); stationary i.i.d. Student-t yields `~9.4%` 5d vs `17%` empirical 150-day backtest because stationary paths do not model multi-day volatility clustering, while 20d (`~42.9%` vs `38%`) stays closely aligned |
+| **MU** | `0.85` (85%) | `4.5` | `252` | Heavier tails (`nu = 4.5`); stationary i.i.d. Student-t yields `~9.4%` 5d vs `17%` empirical 150d backtest, while 20d (`~42.9%` vs `38%`) stays closely aligned |
 | **SOXL** | `0.45` (45%, 1x base) | `5.0` | `252` | Simulates a 1x semiconductor basket base with daily `3x` leveraged reset (`r_soxl = max(3 * r_base, -0.99)`) inside Rust WASM |
 
-## Live 4-Venue APIs & Snapshot Fallback
+## Live 4-DEX API vs Honest RISEx CORS Snapshot Fallback
 
-On load, on manual `Refresh`, and on a 60-second auto-refresh interval, the client fetches all 4 public venue endpoints concurrently via `Promise.allSettled` with a 5-second timeout per venue:
+On load, manual `Refresh`, and a 60-second auto-refresh interval, the client fetches all 4 public venue endpoints concurrently via `Promise.allSettled` with a 5-second timeout per venue:
 
-- **Pacifica:** `https://api.pacifica.fi/api/v1/info/prices` (1h funding rate -> `rate * 8760 * 100`)
-- **Arcus:** `https://api.arcus.xyz/v1/markets` (1h funding rate -> `rate * 8760 * 100`)
-- **Variational:** `https://omni-client-api.prod.ap-northeast-1.variational.io/metadata/v2/stats` (interval-aware 8h/1h/annualized funding + base spread bps)
-- **RISEx:** `https://api.rise.trade/v1/markets` (8h funding rate -> `rate * 1095 * 100`)
+| Venue | Public Endpoint | Rate Normalization | Browser Behavior |
+| --- | --- | --- | --- |
+| **Pacifica** | `https://api.pacifica.fi/api/v1/info/prices` | 1h rate -> `rate * 8760 * 100` | Live in browser (`<2m` -> `Live`, `2-10m` -> `Stale`) |
+| **Arcus** | `https://api.arcus.xyz/v1/markets` | 1h rate -> `rate * 8760 * 100` | Live in browser (`<2m` -> `Live`, `2-10m` -> `Stale`) |
+| **Variational** | `https://omni-client-api.prod.ap-northeast-1.variational.io/metadata/v2/stats` | Interval-aware 8h/1h/annualized + spread bps | Live in browser (`<2m` -> `Live`, `2-10m` -> `Stale`) |
+| **RISEx** | `https://api.rise.trade/v1/markets` | 8h rate -> `rate * 1095 * 100` | No third-party browser CORS headers; falls back cleanly to verified `2026-12-18 KST` `Snapshot` (never labeled `Live`) |
 
-### Freshness, CORS Fallback & Transparency
+### Dynamic Attribution & Fallback Snapshot Baseline (`2026-12-18 KST`)
 
-- **Freshness Tiers:** `< 2 min` -> `Live` (subtle neutral pill), `2-10 min` -> `Stale`, `> 10 min` or fetch failure -> `Snapshot` (`2026-12-18 KST`).
-- **RISEx Browser CORS Fallback:** Because `api.rise.trade` does not expose browser CORS headers for third-party origins, browser fetches to RISEx fail cleanly and fall back to the verified `2026-12-18 KST` public snapshot. Blocked venues are never labeled `Live`.
-- **Dynamic Source Attribution:** Both the web disclaimer line and dark ShareCard footer reflect the live vs snapshot mix in real time (for example: `Funding: 3 live (HH:MM KST), RISEx snapshot 2026-12-18`, or `Snapshot 2026-12-18 KST · Public venue data` when all external feeds fall back).
-- **Fallback Snapshot Baseline (`2026-12-18 KST`):**
+Both the web footer disclaimer and the dark ShareCard footer dynamically reflect the live vs snapshot mix (for example: `Funding: 3 live (HH:MM KST), RISEx snapshot 2026-12-18`, or `Snapshot 2026-12-18 KST · Public venue data` when offline). Winning funding tags from snapshot data are explicitly labeled `Lowest (snapshot)` / `Best for short (snapshot)`.
 
 | Venue | Listed Assets | Snapshot Funding APR | Max Leverage / MM | Notes |
 | --- | --- | --- | --- | --- |
 | **Pacifica** | BTC, NVDA, MU | BTC `10.95%`, NVDA `27.26%`, MU `0.00%` | BTC 50x (1.00%), NVDA 10x (5.00%), MU 10x (5.00%) | SOXL not listed |
-| **Arcus** | BTC, NVDA, MU | BTC `10.95%`, NVDA `35~49%`, MU `~30%` | BTC 40x (1.67%), NVDA 20x (3.33%), MU 10x (6.67%) | Snapshot NVDA range excluded from rank; live API overrides when reachable (SOXL not listed) |
+| **Arcus** | BTC, NVDA, MU | BTC `10.95%`, NVDA `35~49%`, MU `~30%` | BTC 40x (1.67%), NVDA 20x (3.33%), MU 10x (6.67%) | Snapshot NVDA range excluded from rank; live API overrides when reachable |
 | **Variational** | BTC, NVDA, MU, SOXL | BTC `10.95%`, NVDA `20.20%`, MU `0.00%`, SOXL `10.29%` | BTC 50x (1.00%), NVDA/MU/SOXL 20x (2.50%) | `0.5 / maxL` safe MM vs `0.5 / L` entry-leverage trap |
-| **RISEx** | BTC, NVDA, MU, SOXL | BTC `1.30%`, NVDA `0.00%`, MU `0.00%`, SOXL `-135.43%` | BTC 50x (1.20%), NVDA/MU 20x (3.00%), SOXL 10x (6.00%) | Verified `2026-12-18 KST` snapshot (`funding_rate_8h: "0"` for NVDA/MU); SOXL negative funding means longs receive and shorts pay |
+| **RISEx** | BTC, NVDA, MU, SOXL | BTC `1.30%`, NVDA `0.00%`, MU `0.00%`, SOXL `-135.43%` | BTC 50x (1.20%), NVDA/MU 20x (3.00%), SOXL 10x (6.00%) | Verified `2026-12-18 KST` snapshot; SOXL negative funding means longs receive and shorts pay |
 
-## Development & Build
+## RISEx Builder Code External Routing Architecture
+
+Fable Desk pre-implements RISEx Builder Code attribution in `src/lib/risexBuilder.ts` (pure TypeScript, zero private keys, zero wallet auto-connect) with a local read-and-encode dry-run helper at `scripts/prepare-risex-builder.mjs`.
+
+- **Contract & Calldata Encoding:** Targets RISEx `FeeManager` (`0x11541dc387b9C307043ea732127DF92b80bab52b`) using real ABI encoding for `registerBuilderCode(address)` (4-byte Keccak-256 selector `0x95c94111` + 32-byte left-padded recipient address). Zero addresses (`0x0000...0000`) and malformed hex inputs are hard-rejected.
+- **Fee Cap & Denominator:** Uses `feeDenominator = 1,000,000` with a default of `100 ppm` (`1 bps (0.01%)`). Any value `< 0`, `> 1,000 ppm` (`> 10 bps`), or non-integer throws a `RangeError`.
+- **Safe Unregistered Preview Mode:** Reads `VITE_RISEX_BUILDER_ID`, `VITE_RISEX_BUILDER_SLUG`, and `VITE_RISEX_BUILDER_FEE_PPM`. When ID or slug is unset, `isConfigured` is `false` (`Preview · Registration pending`), live order submission is blocked, and the UI never presents the integration as active.
+- **Status Lookup with Honest CORS Fallback:** `fetchRisexBuilderStatus(slug, account?)` queries `GET https://api.rise.trade/v1/builders/{slug}` and returns an explicit `cors_fallback` state when blocked in the browser.
+- **Anti-Wash-Trading & External-User-Only Policy:**
+  - External user routing only: Fable Desk never stores private keys, never signs or broadcasts transactions, and never routes self-owned or linked internal accounts.
+  - No self-referral and no wash-trading: after builder registration, external users independently approve the builder max fee on RISEx FeeManager and submit orders from their own wallets with `builderId` + `feePpm`.
+
+### Local Dry-Run CLI (Read + Encode Only)
 
 ```bash
-# Install frontend dependencies
-npm install
-
-# Run Rust Monte Carlo release unit tests & <30ms benchmark
-cargo test --release --manifest-path crates/fable-risk-core/Cargo.toml
-
-# Rebuild Rust -> WASM package into src/wasm/
-npm run build:wasm
-
-# Start local dev server
-npm run dev
+# Validates recipient, encodes FeeManager.registerBuilderCode(address) calldata,
+# and queries live GET https://api.rise.trade/v1/builders for slug availability.
+# Never accepts private keys and never broadcasts transactions.
+node scripts/prepare-risex-builder.mjs \
+  --fee-recipient 0x1111111111111111111111111111111111111111 \
+  --slug fabledesk
 ```
 
-## Verification
+## Scope & Limitations
+
+- **Educational Model Only:** Historical 150-day barrier figures and Student-t Monte Carlo paths are educational estimates, not financial advice and not a guarantee of future execution outcomes.
+- **Stationary Volatility Assumption:** The Rust WASM engine uses stationary i.i.d. Student-t shocks with Brownian Bridge intraday wicks; it does not model regime-switching GARCH volatility clustering, order-book slippage, exchange ADL, or cross-margin portfolio offsets.
+- **LONG-Basis Historical Model:** The 150-day backtest and liquidation barrier anchors use a LONG basis; switching to SHORT flips funding comparison highlights and notes the LONG-basis model assumption transparently.
+- **Browser CORS Boundary:** Direct client-side fetches to `api.rise.trade` are blocked by browser CORS policy; Fable Desk does not run a proxy server and falls back honestly to verified public snapshots.
+- **No Custody or Execution:** Fable Desk never requests wallet connection on load, never holds keys, and does not execute trades on behalf of users.
+
+## Development & Verification
 
 ```bash
+# Install dependencies
+npm install
+
+# Run Rust Monte Carlo release tests & <30ms benchmark (11/11)
 cargo test --release --manifest-path crates/fable-risk-core/Cargo.toml
+
+# Rebuild Rust -> WASM artifact into src/wasm/
+npm run build:wasm
+
+# Run Vitest unit & reverse tests (41/41)
 npm test
+
+# Type-check & production build
 npm run build
+
+# Run Playwright E2E verification (desktop 1440, mobile 390 EN/KO/fallback, ShareCard PNG)
 python3 scripts/verify_e2e.py
 ```
 
 ## License
 
 MIT License. See [LICENSE](./LICENSE).
-
-## Disclaimer
-
-Live venue funding quotes with `2026-12-18 KST` snapshot fallback · Fable 5.2 daily-bar model & Rust WASM Monte Carlo simulation. Educational estimate only; not financial advice.
