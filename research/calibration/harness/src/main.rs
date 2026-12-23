@@ -5,6 +5,7 @@
 //!
 //! stdin:  steps_per_year,vol,nu,leverage,mm,is_short,is_soxl,funding_apr,step_a,step_b  (one per line)
 //! stdout: p_by_step_a,p_by_step_b  (same order)
+//! `calibration-harness batch` answers the same lines from one normal 10,000-path run each, one seed per row.
 //! `calibration-harness check` compares this reading with the engine's normal batch answer, 400,000 paths each.
 //! `calibration-harness time`  times normal 10,000-path answers.
 
@@ -51,6 +52,12 @@ fn predict(line: &str, row: usize) -> [f64; 2] {
     hits.map(|h| h as f64 / DEFAULT_PATHS as f64)
 }
 
+fn predict_batch(line: &str, row: usize) -> [f64; 2] {
+    let (params, by) = parse(line);
+    let out = run_monte_carlo(SimulationParams { seed: DEFAULT_SEED.wrapping_add(row as u64), ..params });
+    by.map(|step| out.liq_prob_at(step as usize) / 100.0)
+}
+
 const SAMPLES: [&str; 6] = [
     "365,0.62,5,5,0.012,0,0,0.1,5,20",
     "365,0.62,5,20,0.012,1,0,0.1,5,20",
@@ -91,7 +98,8 @@ fn main() {
             ms.sort_by(f64::total_cmp);
             println!("native 10,000 paths x 60 steps: median {:.2} ms, 95th {:.2} ms, n=200", ms[100], ms[190]);
         }
-        _ => {
+        mode => {
+            let answer = if mode == Some("batch") { predict_batch } else { predict };
             let mut text = String::new();
             std::io::stdin().read_to_string(&mut text).expect("stdin");
             let lines: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
@@ -108,7 +116,7 @@ fn main() {
                             loop {
                                 let i = next.fetch_add(1, Ordering::Relaxed);
                                 let Some(line) = lines.get(i) else { return mine };
-                                mine.push((i, predict(line, first + i)));
+                                mine.push((i, answer(line, first + i)));
                             }
                         })
                     })

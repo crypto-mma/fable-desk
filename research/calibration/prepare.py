@@ -40,7 +40,21 @@ def liquidated(grid, i, hours, side, lev, mm, paid):
     return bool(np.nanmax(rel_hi - (1 + 1 / lev + paid) / (1 + mm)) >= 0)
 
 
-def windows(name, source, m):
+def stamp(ms_utc):
+    """The date, plus the hour when it is not midnight."""
+    t = dt.datetime.fromtimestamp(ms_utc / 1000, dt.UTC)
+    return t.strftime("%Y-%m-%dT%H:%M" if t.hour else "%Y-%m-%d")
+
+
+def usual(earliest):
+    """PROTOCOL.md: a 1-day hold every day and a 7-day hold every Monday."""
+    for start in range(earliest, END, DAY):
+        yield start, 1
+        if dt.datetime.fromtimestamp(start / 1000, dt.UTC).weekday() == 0:
+            yield start, 7
+
+
+def windows(name, source, m, plan=usual):
     first, grid, fund = load(source, name)
     size = len(grid)
     fund_hour = np.zeros(size)
@@ -60,31 +74,29 @@ def windows(name, source, m):
     full = np.where(live, np.minimum(grid[:, 4], 60) / 60, 0) if source == "binance" else live.astype(float)
     listed = ms(m["listed"]) + DAY if "listed" in m else 0
     out, dropped = [], 0
-    for start in range(max((first * HOUR // DAY + 1) * DAY, listed), END, DAY):
+    for start, days in plan(max((first * HOUR // DAY + 1) * DAY, listed)):
         i = start // HOUR - first
         if i < 720 or close[i - 720:i].notna().sum() < 100 or np.isnan(close[i - 720:i - 648]).all():
             continue
         vols = {d: np.sqrt((cum[i] - cum[i - 24 * d]) * 365 / d) if i >= 24 * d else np.nan for d in (1, 7, 30, 90)}
         apr = fund_hour[i - 24:i].sum() * 365
-        week_day = dt.datetime.fromtimestamp(start / 1000, dt.UTC).weekday()
-        for days in (1, 7) if week_day == 0 else (1,):
-            hours = 24 * days
-            if start + hours * HOUR > END:
-                continue
-            if full[i:i + hours].mean() < NEEDS or not full[i]:
-                dropped += 1
-                continue
-            price = grid[i:i + hours, 0] / grid[i, 0]
-            paid = np.nancumsum(fund_hour[i:i + hours] * price)
-            paid[0] = 0.0  # funding settled at the opening instant is not the new position's
-            row = dict(market=name, cls=m["class"], start=str(dt.datetime.fromtimestamp(start / 1000, dt.UTC).date()),
-                       days=days, funding_apr=round(apr, 5), **{f"vol_{d}d": round(v, 5) for d, v in vols.items()},
-                       low=round(np.nanmin(grid[i:i + hours, 2]) / grid[i, 0], 6), high=round(np.nanmax(grid[i:i + hours, 1]) / grid[i, 0], 6))
-            for side, sign in SIDES:
-                for lev in LEVERAGES:
-                    allowed = 1 / lev >= m["imf"] - 1e-9
-                    row[f"{side}_{lev}"] = int(liquidated(grid, i, hours, sign, lev, m["mmf"], paid)) if allowed else ""
-            out.append(row)
+        hours = 24 * days
+        if start + hours * HOUR > END:
+            continue
+        if full[i:i + hours].mean() < NEEDS or not full[i]:
+            dropped += 1
+            continue
+        price = grid[i:i + hours, 0] / grid[i, 0]
+        paid = np.nancumsum(fund_hour[i:i + hours] * price)
+        paid[0] = 0.0  # funding settled at the opening instant is not the new position's
+        row = dict(market=name, cls=m["class"], start=stamp(start),
+                   days=days, funding_apr=round(apr, 5), **{f"vol_{d}d": round(v, 5) for d, v in vols.items()},
+                   low=round(np.nanmin(grid[i:i + hours, 2]) / grid[i, 0], 6), high=round(np.nanmax(grid[i:i + hours, 1]) / grid[i, 0], 6))
+        for side, sign in SIDES:
+            for lev in LEVERAGES:
+                allowed = 1 / lev >= m["imf"] - 1e-9
+                row[f"{side}_{lev}"] = int(liquidated(grid, i, hours, sign, lev, m["mmf"], paid)) if allowed else ""
+        out.append(row)
     return out, dropped
 
 

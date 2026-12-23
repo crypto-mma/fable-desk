@@ -5,6 +5,10 @@ export class SimulationOutput {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Percent of paths liquidated by the end of `step`. NaN outside 1..=HORIZON_STEPS.
+     */
+    liq_prob_at(step: number): number;
     cvar_95_pct: number;
     elapsed_ms: number;
     liq_prob_20d: number;
@@ -55,6 +59,7 @@ export interface InitOutput {
     readonly __wbg_simulationoutput_free: (a: number, b: number) => void;
     readonly default_seed: () => bigint;
     readonly simulate_position: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: bigint) => number;
+    readonly simulationoutput_liq_prob_at: (a: number, b: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;

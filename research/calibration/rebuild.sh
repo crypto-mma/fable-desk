@@ -9,6 +9,7 @@ if [ "$1" = "--engine" ]; then
   python3 predict.py
   python3 predict.py --fix stocks
   python3 predict.py --fix crypto
+  python3 long_holds.py predict
 fi
 ./harness/target/release/calibration-harness check | tail -1
 python3 predict.py --verify

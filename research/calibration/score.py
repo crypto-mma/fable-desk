@@ -51,23 +51,23 @@ def table(price="main"):
     return t
 
 
-def draws(weeks, seed=1):
+def draws(weeks, seed=1, block=BLOCK):
     """Circular block bootstrap: how many times each week is used in each draw."""
     n = len(weeks)
     rng = np.random.default_rng(seed)
-    starts = rng.integers(0, n, (DRAWS, int(np.ceil(n / BLOCK))))
-    idx = ((starts[:, :, None] + np.arange(BLOCK)) % n).reshape(DRAWS, -1)[:, :n]
+    starts = rng.integers(0, n, (DRAWS, int(np.ceil(n / block))))
+    idx = ((starts[:, :, None] + np.arange(block)) % n).reshape(DRAWS, -1)[:, :n]
     use = np.zeros((DRAWS, n))
     np.add.at(use, (np.arange(DRAWS)[:, None], idx), 1)
     return use
 
 
-def evaluate(t, model, rivals=("textbook",)):
+def evaluate(t, model, rivals=("textbook",), block=BLOCK):
     """Scores one class for one model. All ranges are 95%, weeks kept whole. rivals[0] is the textbook of mark 1."""
     t = t[t[model].notna()]
     weeks = np.arange(t.week.min(), t.week.max() + 1)
     wk = (t.week - weeks[0]).to_numpy()
-    use = draws(weeks)
+    use = draws(weeks, block=block)
     y, p = t.hit.to_numpy(float), t[model].to_numpy(float)
     by_week = lambda v: np.bincount(wk, v, len(weeks))
     n = by_week(np.ones(len(t)))

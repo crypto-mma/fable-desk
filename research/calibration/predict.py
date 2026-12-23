@@ -12,7 +12,7 @@ import pandas as pd
 HERE = pathlib.Path(__file__).resolve().parent
 MARKETS = json.loads((HERE / "markets.json").read_text())["markets"]
 LEVERAGES = (3, 5, 10, 20)
-# src/lib/wasmRisk.ts, preset "default": the values the live page ships.
+# The values the page shipped, typed in by hand, until this test replaced them.
 PAGE = {"BTC": (0.62, 5.0, 0), "NVDA": (0.43, 5.0, 0), "MU": (0.85, 4.5, 0), "SOXL": (0.45, 5.0, 1)}
 
 

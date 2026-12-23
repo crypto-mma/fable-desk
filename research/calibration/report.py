@@ -1,8 +1,8 @@
-"""Writes REPORT.md, DETAILS.md, chart.png and data/results.json from saved windows and predictions."""
+"""Writes REPORT.md, DETAILS.md, chart.png, data/results.json and the page's src/data/calibration.json from saved windows and predictions."""
 import json, pathlib
 import numpy as np
 import pandas as pd
-import chart, score
+import chart, long_holds, score
 
 HERE = pathlib.Path(__file__).resolve().parent
 MARK = {True: "Pass", False: "Fail", None: "Not judged"}
@@ -21,33 +21,33 @@ def misses(r):
     return sum(not b["ok"] for b in j), len(j)
 
 
-def bucket_table(r):
-    out = ["| Bucket | Positions | Separate weeks | Effective samples | We said | Really happened (95% range) | Within 10 points |", "|---|---|---|---|---|---|---|"]
+def bucket_table(r, unit):
+    out = [f"| Bucket | Positions | Separate {unit} | Effective samples | We said | Really happened (95% range) | Within 10 points |", "|---|---|---|---|---|---|---|"]
     for b in r["buckets"]:
         eff = f"{min(b['effective'], b['rows']):,.0f}" if b["effective"] else "n/a"
-        ok = ("yes" if b["ok"] else "**no**") + ("" if b["judged"] else " (not judged, under 30 weeks)")
+        ok = ("yes" if b["ok"] else "**no**") + ("" if b["judged"] else f" (not judged, under 30 {unit.split()[-1]})")
         out.append(f"| {b['bucket']} | {b['rows']:,} | {b['weeks']} | {eff} | {pct(b['predicted'])} | {pct(b['real'])} ({pct(b['range'][0])} to {pct(b['range'][1])}) | {ok} |")
     return "\n".join(out)
 
 
-def block(title, r, book):
+def block(title, r, book, unit="weeks"):
     m, rival = r["marks"], r["brier"][book]
     g, a = r["gap"][book], r["gap"]["average"]
     lines = [
         f"## {title}: {'PASS' if r['passed'] else 'FAIL'}", "",
-        f"{r['first']} to {r['last']}. {r['rows']:,} positions, **{r['weeks']} independent weeks**, effective sample size about {r['effective']:,.0f}. "
+        f"{r['first']} to {r['last']}. {r['rows']:,} positions, **{r['weeks']} independent {unit}**, effective sample size about {r['effective']:,.0f}. "
         f"Really liquidated: {pct(r['rate'])} (95% range {pct(r['rate_range'][0])} to {pct(r['rate_range'][1])}).", "",
         f"1. {MARK[m[1]]}. Error score {r['brier'][[k for k in r['brier'] if k.startswith('engine') or k.startswith('textbook')][0]]:.4f}, average rate {r['brier']['average']:.4f}, textbook {rival:.4f}. "
         f"Gap to average {a['diff']:+.4f} ({a['range'][0]:+.4f} to {a['range'][1]:+.4f}). Gap to textbook {g['diff']:+.4f} ({g['range'][0]:+.4f} to {g['range'][1]:+.4f}); minus means the tested model is better.",
         f"2. {MARK[m[2]]}. {misses(r)[0]} of {misses(r)[1]} judged buckets miss; largest miss {worst(r):.1f} points.",
         f"3. {MARK[m[3]]}. Predicted {r['predicted']:,.0f}, real {r['real']:,}: ratio {r['ratio']:.2f} ({r['ratio_range'][0]:.2f} to {r['ratio_range'][1]:.2f}).", "",
-        "Other error scores: " + ", ".join(f"{NAMES.get(k, k)} {v:.4f}" for k, v in r["brier"].items() if k not in ("average", book)) + ".", "", bucket_table(r), ""]
+        "Other error scores: " + ", ".join(f"{NAMES.get(k, k)} {v:.4f}" for k, v in r["brier"].items() if k not in ("average", book)) + ".", "", bucket_table(r, unit), ""]
     return "\n".join(lines)
 
 
 NAMES = {"cell average": "average rate per side, leverage and holding time", "textbook": "textbook", "textbook252": "textbook on a 252-day clock",
          "textbookF": "textbook with the same weekday shares", "textbookB": "textbook with the old page's volatility",
-         "engineA": "engine as shipped", "engineB": "engine with the old page volatility", "engineF": "engine with the fix"}
+         "engineA": "engine as shipped", "engineB": "engine with the old page volatility", "engineF": "engine with the fix", "engineL": "engine"}
 
 t = score.table()
 cls = {c: t[t.cls == c] for c in ("crypto", "stocks")}
@@ -64,6 +64,10 @@ f = score.fixed_table("stocks")
 R["stocks_fix_no_sndk"] = score.evaluate(f[f.market != "SNDK"], "engineF", ("textbook", "textbookF"))
 R["stocks_no_sndk"] = score.evaluate(cls["stocks"][cls["stocks"].market != "SNDK"], "engineA")
 
+L = long_holds.results(long_holds.scored())
+R.update(L)
+D20, D60, HOURS = L["crypto_20d"], L["crypto_60d"], L["stocks_other_hours"]
+
 one = cls["stocks"][cls["stocks"].days == 1]
 day = one.groupby(pd.to_datetime(one.start).dt.day_name())[["engineA", "textbook", "hit"]].mean()
 held = {c: cls[c].groupby("days")[["engineA", "textbook", "hit"]].mean() for c in cls}
@@ -78,6 +82,9 @@ bad_c, bad_s = bad["crypto"].nlargest(5), bad["stocks"].nlargest(3)
 C, S, F = R["crypto"], R["stocks"], R["stocks_fix"]
 assert C["passed"] and R["crypto_book"]["passed"] and not any(S["marks"].values()) and F["passed"] and R["stocks_fix_no_sndk"]["passed"]
 assert not R["crypto_page"]["passed"] and not R["stocks_page"]["passed"]
+
+assert not D20["passed"] and D20["marks"][2] and D20["marks"][3] and not D60["passed"] and not D60["marks"][1] and not D60["marks"][2]
+assert L["crypto_20d_book"]["passed"] and not L["crypto_60d_book"]["passed"] and HOURS["passed"]
 
 chart.draw([
     ("Crypto: pass", f"10 markets, {C['weeks']} weeks", C["buckets"], R["crypto_book"]["buckets"]),
@@ -116,11 +123,16 @@ The first scoring of the fix **failed** mark 2 by 0.6 points, because an 8-for-1
 
 **Low odds were too low.** Crypto positions rated under 1% were given {pct(low.engineA.mean(), 2)} on average; {pct(low.hit.mean(), 2)} were liquidated.
 
+**20 and 60 days fail on crypto, so the page no longer shows them.** At 20 days ({D20['weeks']} separate periods) the engine scored {D20['brier']['engineL']:.4f}, just worse than the free formula's {D20['brier']['textbook']:.4f}; that gap is within the noise, but the rule was fixed first. The other two marks passed. When it said {pct(D20['buckets'][0]['predicted'], 0)}, {pct(D20['buckets'][0]['real'], 0)} happened.
+At 60 days ({D60['weeks']} periods) it failed two marks: when it said {pct(D60['buckets'][1]['predicted'], 0)}, {pct(D60['buckets'][1]['real'], 0)} happened. Nothing was tuned. Stocks have too little history to test either.
+
+**Any starting hour.** Stock holds that start at 06:00, 12:00 or 18:00 UTC also pass, worst {worst(HOURS):.1f} points.
+
 **Period.** Crypto: 2020 to 2026, including the crashes of March 2020, May 2021 and October 2025. Stocks: 13 months, including a chip slump in November 2026 (SOXL down {pct(fell.fall, 0)} in a week).
 
 **Not verified.** Older margin rules, and US market holidays. Crypto uses Binance's mark price; Lighter's gave the same outcome {pct(venue['agree'])} of the time.
 
-Every table, the method and the corrections: [DETAILS.md](DETAILS.md). Rules: [PROTOCOL.md](PROTOCOL.md), [FIX.md](FIX.md). Rebuild: `sh research/calibration/rebuild.sh`.
+Every table, the method and the corrections: [DETAILS.md](DETAILS.md). Rules: [PROTOCOL.md](PROTOCOL.md), [FIX.md](FIX.md), [PROTOCOL-LONG.md](PROTOCOL-LONG.md). Rebuild: `sh research/calibration/rebuild.sh`.
 """
 (HERE / "REPORT.md").write_text(report)
 
@@ -136,6 +148,7 @@ details = f"""# Details: liquidation odds against real prices
 
 Generated by `report.py`. Rules were fixed in [PROTOCOL.md](PROTOCOL.md) and the fix in [FIX.md](FIX.md). Both were committed before their results were seen, in a working branch
 that is not public. This folder is a clean copy of it, so this repository's history cannot prove that order for the 1- and 7-day tests.
+The 20- and 60-day rules are in [PROTOCOL-LONG.md](PROTOCOL-LONG.md), committed here one commit before their results.
 All numbers are measured unless labelled sourced or guess.
 
 {block("Crypto, engine as shipped", C, "textbook")}
@@ -148,6 +161,15 @@ The old page's volatilities were typed in around 2026-12-18, so this test lets t
 {block("Crypto with the fix, held-back part", R["crypto_fix"], "textbook")}
 {block("Stocks, engine as shipped, same held-back part", R["stocks_held_as_is"], "textbook")}
 {block("The free formula with the same weekday shares, stocks, held-back part", R["stocks_fix_book"], "textbook")}
+{block("Crypto, 20 days", D20, "textbook", "20-day periods")}
+{block("Crypto, 60 days", D60, "textbook", "60-day periods")}
+The textbook alone: passes at 20 days (error {L['crypto_20d_book']['brier']['textbook']:.4f}, worst bucket {worst(L['crypto_20d_book']):.1f} points) and fails mark 2 at 60 days (worst bucket {worst(L['crypto_60d_book']):.1f} points).
+
+Both totals are right within 2%, but the odds are too low when they look low. At 60 days they are no better than an average rate per side and leverage.
+At 20 days the gap to the textbook is within the noise, but the rule was fixed first, so it counts as a failure.
+Nothing was tuned. The page dropped both numbers, for every asset, together with the 60-day loss figures that came from the same run.
+
+{block("Stocks with the fix, holds that start at 06:00, 12:00 and 18:00 UTC, held-back part", HOURS, "textbook")}
 ## Where the error sits
 
 Stocks, one-day holds by starting day (UTC). Saturday and Sunday starts make {pct(weekend, 0)} of all excess predicted liquidations:
@@ -197,7 +219,8 @@ The textbook alone, stocks: fails mark 2 only (ratio {R['stocks_book']['ratio']:
 - Margin rules are today's. Older ones were not found.
 - One week counts as one sample. Volatility errors can last longer than a week, so ranges use blocks of 4 weeks.
 - {F['weeks']} held-back weeks is a short test for the stock fix. It contains a chip slump but no single-day market crash.
-- Only 1-day and 7-day holds were tested. The 20- and 60-day odds the page also shows were not.
+- US market holidays are not in the calendar. A 1-day hold over one gets a normal weekday's share, which is too much.
+- Stocks were not tested at 20 and 60 days: 13 months hold too few separate periods.
 - DRAM ETF was excluded as Korea-linked: 45 to 49% Samsung and SK Hynix (sourced: [StockAnalysis](https://stockanalysis.com/etf/dram/holdings/), [Nasdaq](https://nasdaq.com/articles/meet-roundhill-etf-26-its-assets-parked-micron-technology-stock)).
 - The engine's short-side distance divides by `1 - m`; the venue's rule divides by `1 + m`. The effect is small and was left in, since the engine had to stay unmodified.
 
@@ -205,8 +228,20 @@ The textbook alone, stocks: fails mark 2 only (ratio {R['stocks_book']['ratio']:
 
 - `sh research/calibration/rebuild.sh` rebuilds everything here offline from `data/`, after re-asking the engine for 400 saved rows.
 - `sh research/calibration/rebuild.sh --engine` asks for all of them again.
-- From nothing: `fetch.py` per market, `prepare.py`, `weekday_share.py`, then `rebuild.sh --engine`.
+- From nothing: `fetch.py` per market, `prepare.py`, `weekday_share.py`, `long_holds.py prepare`, then `rebuild.sh --engine`.
 """
 (HERE / "DETAILS.md").write_text(details)
+
+# What the page shows in "How accurate is this?", and the shares its stock calendar uses.
+p1 = lambda x: round(100 * x, 1)
+series = lambda r: dict(positions=r["rows"], samples=r["weeks"], first=r["first"], last=r["last"], said=round(r["predicted"]), happened=r["real"],
+                        groups=[dict(said=p1(b["predicted"]), happened=p1(b["real"]), miss=not b["ok"], judged=b["judged"]) for b in r["buckets"]])
+page = dict(
+    note="Written by research/calibration/report.py. Do not edit by hand.",
+    stockWeekdayShare=long_holds.SHARE,
+    crypto=series(C), stocksBefore=series(S), stocksNow=series(F), crypto20d=series(D20), crypto60d=series(D60),
+    oldPage={c: dict(zip(("missed", "judged"), misses(R[f"{c}_page"]))) for c in cls},
+    under1=dict(said=round(100 * low.engineA.mean(), 2), happened=round(100 * low.hit.mean(), 2)))
+(HERE.parents[1] / "src" / "data" / "calibration.json").write_text(json.dumps(page, indent=1) + "\n")
 (HERE / "data" / "results.json").write_text(json.dumps(R, indent=1, default=float) + "\n")
 print("REPORT.md words:", len(report.split()), "| crypto", "PASS" if C["passed"] else "FAIL", "| stocks", "PASS" if S["passed"] else "FAIL", "| stocks fixed, held back", "PASS" if F["passed"] else "FAIL")

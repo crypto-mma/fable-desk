@@ -136,6 +136,20 @@ pub struct SimulationOutput {
     pub median_days_to_liq: Option<f64>,
     pub elapsed_ms: f64,
     pub seed: u64,
+    /// Percent of paths liquidated by the end of step 1, 2, ... HORIZON_STEPS.
+    #[wasm_bindgen(skip)]
+    pub liq_prob_by_step: [f64; HORIZON_STEPS],
+}
+
+#[wasm_bindgen]
+impl SimulationOutput {
+    /// Percent of paths liquidated by the end of `step`. NaN outside 1..=HORIZON_STEPS.
+    pub fn liq_prob_at(&self, step: usize) -> f64 {
+        match step {
+            1..=HORIZON_STEPS => self.liq_prob_by_step[step - 1],
+            _ => f64::NAN,
+        }
+    }
 }
 
 #[inline]
@@ -615,6 +629,11 @@ pub fn run_monte_carlo(params: SimulationParams) -> SimulationOutput {
     final_returns.sort_unstable_by(f64::total_cmp);
     max_dds.sort_unstable_by(f64::total_cmp);
     liq_days.sort_unstable_by(f64::total_cmp);
+    let mut liq_prob_by_step = [0.0_f64; HORIZON_STEPS];
+    for (step, prob) in liq_prob_by_step.iter_mut().enumerate() {
+        let hit = liq_days.partition_point(|day| *day <= (step + 1) as f64);
+        *prob = (hit as f64) * 100.0 / (paths as f64);
+    }
 
     let inv_paths_pct = 100.0 / (paths as f64);
     let liq_prob_5d = (liq_5d as f64) * inv_paths_pct;
@@ -652,6 +671,7 @@ pub fn run_monte_carlo(params: SimulationParams) -> SimulationOutput {
         median_days_to_liq,
         elapsed_ms,
         seed: params.seed,
+        liq_prob_by_step,
     }
 }
 
@@ -794,6 +814,21 @@ mod tests {
             "SOXL 20d {:.2}% out of 59%+-7%p",
             out.liq_prob_20d
         );
+    }
+
+    #[test]
+    fn liq_prob_by_step_matches_the_fixed_horizons() {
+        for (is_short, is_soxl) in [(false, false), (true, false), (false, true)] {
+            let mut params = calibrated_params(252.0, 0.85, 5.0, 0.03, is_soxl);
+            params.is_short = is_short;
+            let out = run_monte_carlo(params);
+            assert!((out.liq_prob_at(5) - out.liq_prob_5d).abs() < 1e-9);
+            assert!((out.liq_prob_at(20) - out.liq_prob_20d).abs() < 1e-9);
+            assert!((out.liq_prob_at(60) - out.liq_prob_60d).abs() < 1e-9);
+            assert!(out.liq_prob_by_step.windows(2).all(|w| w[0] <= w[1]));
+            assert!(out.liq_prob_at(1) < out.liq_prob_at(5));
+            assert!(out.liq_prob_at(0).is_nan() && out.liq_prob_at(61).is_nan());
+        }
     }
 
     #[test]

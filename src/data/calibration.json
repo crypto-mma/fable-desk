@@ -1,0 +1,376 @@
+{
+ "note": "Written by research/calibration/report.py. Do not edit by hand.",
+ "stockWeekdayShare": [
+  0.1562,
+  0.1802,
+  0.2372,
+  0.2115,
+  0.1908,
+  0.0081,
+  0.016
+ ],
+ "crypto": {
+  "positions": 156742,
+  "samples": 360,
+  "first": "2020-01-31",
+  "last": "2026-12-20",
+  "said": 24975,
+  "happened": 24219,
+  "groups": [
+   {
+    "said": 1.2,
+    "happened": 2.2,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 14.6,
+    "happened": 15.6,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 24.7,
+    "happened": 23.1,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 35.0,
+    "happened": 32.8,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 44.8,
+    "happened": 38.9,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 55.1,
+    "happened": 50.3,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 65.0,
+    "happened": 58.6,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 74.7,
+    "happened": 68.1,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 84.6,
+    "happened": 79.3,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 92.4,
+    "happened": 86.6,
+    "miss": false,
+    "judged": true
+   }
+  ]
+ },
+ "stocksBefore": {
+  "positions": 26490,
+  "samples": 56,
+  "first": "2025-11-27",
+  "last": "2026-12-20",
+  "said": 4171,
+  "happened": 3240,
+  "groups": [
+   {
+    "said": 0.8,
+    "happened": 1.0,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 15.0,
+    "happened": 14.9,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 24.8,
+    "happened": 19.0,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 35.0,
+    "happened": 22.8,
+    "miss": true,
+    "judged": true
+   },
+   {
+    "said": 45.0,
+    "happened": 30.5,
+    "miss": true,
+    "judged": true
+   },
+   {
+    "said": 55.2,
+    "happened": 39.7,
+    "miss": true,
+    "judged": true
+   },
+   {
+    "said": 64.6,
+    "happened": 50.4,
+    "miss": true,
+    "judged": true
+   },
+   {
+    "said": 75.3,
+    "happened": 59.5,
+    "miss": true,
+    "judged": true
+   },
+   {
+    "said": 85.0,
+    "happened": 69.5,
+    "miss": true,
+    "judged": true
+   },
+   {
+    "said": 92.6,
+    "happened": 82.5,
+    "miss": true,
+    "judged": true
+   }
+  ]
+ },
+ "stocksNow": {
+  "positions": 18906,
+  "samples": 32,
+  "first": "2026-05-11",
+  "last": "2026-12-20",
+  "said": 2685,
+  "happened": 2692,
+  "groups": [
+   {
+    "said": 0.8,
+    "happened": 1.5,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 15.0,
+    "happened": 19.7,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 24.7,
+    "happened": 25.7,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 34.9,
+    "happened": 32.3,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 44.8,
+    "happened": 43.4,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 55.0,
+    "happened": 52.5,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 64.8,
+    "happened": 59.9,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 75.0,
+    "happened": 69.2,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 85.1,
+    "happened": 79.5,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 92.5,
+    "happened": 86.7,
+    "miss": false,
+    "judged": false
+   }
+  ]
+ },
+ "crypto20d": {
+  "positions": 6814,
+  "samples": 125,
+  "first": "2020-02-16",
+  "last": "2026-12-01",
+  "said": 3280,
+  "happened": 3316,
+  "groups": [
+   {
+    "said": 3.7,
+    "happened": 10.8,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 15.0,
+    "happened": 20.3,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 24.8,
+    "happened": 26.9,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 35.0,
+    "happened": 34.1,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 44.8,
+    "happened": 44.2,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 54.9,
+    "happened": 51.6,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 65.2,
+    "happened": 63.4,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 75.1,
+    "happened": 71.9,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 85.3,
+    "happened": 82.8,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 93.9,
+    "happened": 92.4,
+    "miss": false,
+    "judged": true
+   }
+  ]
+ },
+ "crypto60d": {
+  "positions": 2212,
+  "samples": 41,
+  "first": "2020-03-27",
+  "last": "2026-10-22",
+  "said": 1437,
+  "happened": 1453,
+  "groups": [
+   {
+    "said": 5.2,
+    "happened": 15.5,
+    "miss": true,
+    "judged": false
+   },
+   {
+    "said": 15.0,
+    "happened": 35.2,
+    "miss": true,
+    "judged": true
+   },
+   {
+    "said": 25.3,
+    "happened": 37.3,
+    "miss": true,
+    "judged": true
+   },
+   {
+    "said": 35.1,
+    "happened": 39.6,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 45.3,
+    "happened": 57.3,
+    "miss": true,
+    "judged": true
+   },
+   {
+    "said": 55.3,
+    "happened": 52.0,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 64.8,
+    "happened": 66.2,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 75.1,
+    "happened": 71.2,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 85.3,
+    "happened": 81.2,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 95.2,
+    "happened": 90.0,
+    "miss": false,
+    "judged": true
+   }
+  ]
+ },
+ "oldPage": {
+  "crypto": {
+   "missed": 2,
+   "judged": 5
+  },
+  "stocks": {
+   "missed": 4,
+   "judged": 9
+  }
+ },
+ "under1": {
+  "said": 0.16,
+  "happened": 0.7
+ }
+}

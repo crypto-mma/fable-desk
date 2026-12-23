@@ -173,6 +173,15 @@ export class SimulationOutput {
     set seed(arg0) {
         wasm.__wbg_set_simulationoutput_seed(this.__wbg_ptr, arg0);
     }
+    /**
+     * Percent of paths liquidated by the end of `step`. NaN outside 1..=HORIZON_STEPS.
+     * @param {number} step
+     * @returns {number}
+     */
+    liq_prob_at(step) {
+        const ret = wasm.simulationoutput_liq_prob_at(this.__wbg_ptr, step);
+        return ret;
+    }
 }
 if (Symbol.dispose) SimulationOutput.prototype[Symbol.dispose] = SimulationOutput.prototype.free;
 

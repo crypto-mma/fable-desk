@@ -22,8 +22,13 @@ The first scoring of the fix **failed** mark 2 by 0.6 points, because an 8-for-1
 
 **Low odds were too low.** Crypto positions rated under 1% were given 0.16% on average; 0.70% were liquidated.
 
+**20 and 60 days fail on crypto, so the page no longer shows them.** At 20 days (125 separate periods) the engine scored 0.1735, just worse than the free formula's 0.1727; that gap is within the noise, but the rule was fixed first. The other two marks passed. When it said 4%, 11% happened.
+At 60 days (41 periods) it failed two marks: when it said 15%, 35% happened. Nothing was tuned. Stocks have too little history to test either.
+
+**Any starting hour.** Stock holds that start at 06:00, 12:00 or 18:00 UTC also pass, worst 4.2 points.
+
 **Period.** Crypto: 2020 to 2026, including the crashes of March 2020, May 2021 and October 2025. Stocks: 13 months, including a chip slump in November 2026 (SOXL down 51% in a week).
 
 **Not verified.** Older margin rules, and US market holidays. Crypto uses Binance's mark price; Lighter's gave the same outcome 99.9% of the time.
 
-Every table, the method and the corrections: [DETAILS.md](DETAILS.md). Rules: [PROTOCOL.md](PROTOCOL.md), [FIX.md](FIX.md). Rebuild: `sh research/calibration/rebuild.sh`.
+Every table, the method and the corrections: [DETAILS.md](DETAILS.md). Rules: [PROTOCOL.md](PROTOCOL.md), [FIX.md](FIX.md), [PROTOCOL-LONG.md](PROTOCOL-LONG.md). Rebuild: `sh research/calibration/rebuild.sh`.
