@@ -3,9 +3,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import calibration from '../data/calibration.json';
 import savedVolatility from '../data/savedVolatility.json';
 import { ASSETS, MARKET_DATA } from '../data/markets';
+import { US_MARKET_HOLIDAYS } from '../data/usMarketHolidays';
 import { COPY } from '../lib/i18n';
 import { formatKst } from '../lib/kst';
-import { resolveOddsBasis } from '../lib/odds';
+import { calendarGap, type ChanceNote, resolveOddsBasis } from '../lib/odds';
 import {
   fetchVolatility,
   type HourlyClose,
@@ -78,6 +79,19 @@ describe('measured volatility', () => {
     }
   });
 
+  it('refuses a volatility that no market has', async () => {
+    const steps = (size: number) =>
+      zigzag(NOW).map((b, i) => ({ ...b, close: i % 2 === 0 ? 100 : 100 * Math.exp(size) }));
+    const yearly = Math.sqrt(8760);
+    for (const wrong of [0, 0.04 / yearly, 5.2 / yearly]) {
+      await expect(fetchVolatility('NVDA', NOW, answer(steps(wrong)))).rejects.toThrow(/believable/);
+    }
+    for (const right of [0.16, 3.05]) {
+      const reading = await fetchVolatility('NVDA', NOW, answer(steps(right / yearly)));
+      expect(reading.annualVol).toBeCloseTo(right, 9);
+    }
+  });
+
   it('never shows a saved or outdated value as fresh', () => {
     const saved = { annualVol: 0.5, asOfMs: NOW };
     const live = { annualVol: 0.6, asOfMs: NOW };
@@ -115,6 +129,52 @@ describe('stock calendar', () => {
   });
 });
 
+describe('what the stock calendar misses', () => {
+  const at = (iso: string) => Date.parse(`${iso}:00Z`);
+  const kind = (iso: string, days: 1 | 7, asset: 'NVDA' | 'BTC' = 'NVDA') =>
+    calendarGap(asset, at(iso), days)?.kind ?? null;
+
+  it('marks 24 hours that touch a US market holiday, and 7 days that hold one', () => {
+    expect(kind('2026-12-24T00:00', 1)).toBeNull();
+    expect(calendarGap('NVDA', at('2026-12-24T01:00'), 1)).toEqual({ kind: 'holiday', date: '2026-12-25' });
+    expect(kind('2026-12-25T23:00', 1)).toBe('holiday');
+    expect(kind('2026-12-26T00:00', 1)).toBeNull();
+    expect(kind('2026-12-24T00:00', 7)).toBe('holiday');
+    expect(calendarGap('MU', at('2026-12-26T00:00'), 7)).toEqual({ kind: 'holiday', date: '2027-01-01' });
+    expect(kind('2027-01-02T00:00', 7)).toBeNull();
+    expect(kind('2026-12-25T12:00', 1, 'BTC')).toBeNull();
+  });
+
+  it('marks 24 hours from Friday 16:00 and Sunday 15:00 UTC until the end of that day', () => {
+    expect(['15:00', '16:00', '23:00'].map((h) => kind(`2026-12-11T${h}`, 1))).toEqual([null, 'fridayHours', 'fridayHours']);
+    expect(['14:00', '15:00', '23:00'].map((h) => kind(`2026-12-13T${h}`, 1))).toEqual([null, 'sundayHours', 'sundayHours']);
+    expect(['2026-12-12T00:00', '2026-12-14T00:00', '2026-12-09T18:00'].map((iso) => kind(iso, 1))).toEqual([null, null, null]);
+    expect(kind('2026-12-13T18:00', 7)).toBeNull();
+    expect(kind('2026-12-13T18:00', 1, 'BTC')).toBeNull();
+  });
+
+  it('lists the full closures of 2026 and 2027, all on weekdays, and treats later years as unknown', () => {
+    expect(US_MARKET_HOLIDAYS).toHaveLength(20);
+    for (const day of US_MARKET_HOLIDAYS) {
+      expect([1, 2, 3, 4, 5]).toContain(new Date(`${day}T00:00:00Z`).getUTCDay());
+    }
+    expect(kind('2027-12-20T00:00', 1)).toBeNull();
+    expect(kind('2027-12-28T00:00', 7)).toBe('unlistedYear');
+    expect(kind('2028-03-01T00:00', 1)).toBe('unlistedYear');
+  });
+
+  it('says which way the number is off, in both languages', () => {
+    const notes = (lang: 'en' | 'ko') => [
+      COPY[lang].chanceNote({ kind: 'holiday', date: '2026-12-25' }, 1),
+      COPY[lang].chanceNote({ kind: 'fridayHours' }, 1),
+      COPY[lang].chanceNote({ kind: 'sundayHours' }, 1),
+      COPY[lang].chanceNote({ kind: 'holiday', date: '2026-12-25' }, 7),
+    ];
+    ['too high', 'too high', 'too low', 'slightly high'].forEach((way, i) => expect(notes('en')[i]).toContain(way));
+    ['보다 높게', '보다 높게', '보다 낮게', '조금 높게'].forEach((way, i) => expect(notes('ko')[i]).toContain(way));
+  });
+});
+
 describe('chances', () => {
   beforeAll(() => {
     initWasmFromBytes(
@@ -143,6 +203,19 @@ describe('chances', () => {
         expect(previous).toBeGreaterThan(30);
       }
     }
+  }, 60_000);
+
+  it('liquidate a short at the price of the short rule', () => {
+    // One 24-hour step on a stock, no funding: compare with a long whose margin gives the same distance.
+    const chance = (direction: 'LONG' | 'SHORT', mm: number) =>
+      runLiquidationOdds({
+        asset: 'NVDA', direction, leverage: 5, mm, annualVol: 1.2, fundingAprPct: 0, startMs: NOW,
+      }).within24hPct;
+    const mm = 0.1;
+    const distance = (1 / 5 - mm) / (1 + mm);
+    const longMm = (1 / 5 - distance) / (1 - distance);
+    expect(Math.abs(chance('SHORT', mm) - chance('LONG', longMm))).toBeLessThan(1.5);
+    expect(chance('SHORT', mm) - chance('LONG', mm)).toBeGreaterThan(3);
   });
 
   it('refuses to run without a volatility', () => {
@@ -159,28 +232,24 @@ describe('chances', () => {
     ).toThrow(/Volatility/);
   });
 
-  it('never prints an exact number under 1%', () => {
-    for (const pct of [0, 0.16, 0.99]) {
-      expect(COPY.en.chance(pct)).toBe('under 1%');
-      expect(COPY.ko.chance(pct)).toBe('1% 미만');
-    }
-    expect(COPY.en.chance(1)).toBe('1%');
-    expect(COPY.en.chance(33.4)).toBe('33%');
-    expect(COPY.en.chance(99.6)).toBe('over 99%');
-  });
-
   it('says "tested" only when nothing differs from the test', () => {
     const tested = {
       choice: 'measured',
       volatilityIsOld: false,
       entryMargin: false,
       fundingIncluded: true,
+      gaps: { 1: null, 7: null },
     } as const;
+    const holiday = { kind: 'holiday', date: '2026-12-25' } as const;
     expect(resolveOddsBasis(tested)).toBe('tested');
     expect(resolveOddsBasis({ ...tested, choice: 'calmer' })).toBe('whatIf');
     expect(resolveOddsBasis({ ...tested, volatilityIsOld: true })).toBe('oldVolatility');
     expect(resolveOddsBasis({ ...tested, entryMargin: true })).toBe('entryMargin');
     expect(resolveOddsBasis({ ...tested, fundingIncluded: false })).toBe('noFunding');
+    expect(resolveOddsBasis({ ...tested, gaps: { 1: holiday, 7: holiday } })).toBe('holiday');
+    expect(resolveOddsBasis({ ...tested, gaps: { 1: null, 7: holiday } })).toBe('holiday');
+    expect(resolveOddsBasis({ ...tested, gaps: { 1: { kind: 'sundayHours' }, 7: null } })).toBe('weekendHours');
+    expect(resolveOddsBasis({ ...tested, gaps: { 1: null, 7: { kind: 'unlistedYear' } } })).toBe('unlistedYear');
   });
 });
 
@@ -195,11 +264,22 @@ describe('what the page says', () => {
     return Object.values(value as object).flatMap(allCopy);
   }
 
+  /** Everything in one language, with the note under a chance written out for each case. */
+  const everything = (lang: 'en' | 'ko') => {
+    const notes: ChanceNote[] = [
+      { kind: 'rate', happenedPct: 5 },
+      ...(['few', 'untested', 'unlistedYear', 'fridayHours', 'sundayHours'] as const).map((kind) => ({ kind })),
+      { kind: 'holiday', date: '2026-12-25' },
+    ];
+    const chanceNote = notes.flatMap((note) => ([1, 7] as const).map((days) => COPY[lang].chanceNote(note, days)));
+    return allCopy({ ...COPY[lang], chance: '', chanceNote });
+  };
+
   it('does not recommend a size, a side or a venue', () => {
-    for (const text of allCopy({ ...COPY.en, chance: '' })) {
-      expect(text).not.toMatch(/\bsafe|\bbest\b|recommend|builder|you should/i);
+    for (const text of everything('en')) {
+      expect(text).not.toMatch(/\bsafe|\bbest\b|recommend|builder|you should|\blow risk|every miss/i);
     }
-    for (const text of allCopy({ ...COPY.ko, chance: '' })) {
+    for (const text of everything('ko')) {
       expect(text).not.toMatch(/안전|유리|추천|빌더/);
     }
   });

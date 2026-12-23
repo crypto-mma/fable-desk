@@ -14,66 +14,66 @@
   "samples": 360,
   "first": "2020-01-31",
   "last": "2026-12-20",
-  "said": 24975,
+  "said": 25846,
   "happened": 24219,
   "groups": [
    {
     "said": 1.2,
-    "happened": 2.2,
+    "happened": 2.1,
     "miss": false,
     "judged": true
    },
    {
-    "said": 14.6,
-    "happened": 15.6,
+    "said": 14.7,
+    "happened": 14.6,
     "miss": false,
     "judged": true
    },
    {
     "said": 24.7,
-    "happened": 23.1,
+    "happened": 22.0,
     "miss": false,
     "judged": true
    },
    {
-    "said": 35.0,
-    "happened": 32.8,
+    "said": 34.9,
+    "happened": 31.3,
     "miss": false,
     "judged": true
    },
    {
-    "said": 44.8,
-    "happened": 38.9,
+    "said": 44.9,
+    "happened": 38.0,
     "miss": false,
     "judged": true
    },
    {
-    "said": 55.1,
-    "happened": 50.3,
+    "said": 55.2,
+    "happened": 48.3,
     "miss": false,
     "judged": true
    },
    {
     "said": 65.0,
-    "happened": 58.6,
+    "happened": 57.7,
     "miss": false,
     "judged": true
    },
    {
-    "said": 74.7,
-    "happened": 68.1,
+    "said": 74.8,
+    "happened": 67.5,
     "miss": false,
     "judged": true
    },
    {
-    "said": 84.6,
-    "happened": 79.3,
+    "said": 84.7,
+    "happened": 79.1,
     "miss": false,
     "judged": true
    },
    {
     "said": 92.4,
-    "happened": 86.6,
+    "happened": 86.5,
     "miss": false,
     "judged": true
    }
@@ -84,66 +84,66 @@
   "samples": 56,
   "first": "2025-11-27",
   "last": "2026-12-20",
-  "said": 4171,
+  "said": 4307,
   "happened": 3240,
   "groups": [
    {
     "said": 0.8,
-    "happened": 1.0,
+    "happened": 0.9,
     "miss": false,
     "judged": true
    },
    {
     "said": 15.0,
-    "happened": 14.9,
+    "happened": 13.9,
     "miss": false,
     "judged": true
    },
    {
-    "said": 24.8,
-    "happened": 19.0,
+    "said": 24.9,
+    "happened": 18.3,
     "miss": false,
     "judged": true
    },
    {
     "said": 35.0,
-    "happened": 22.8,
+    "happened": 22.2,
     "miss": true,
     "judged": true
    },
    {
-    "said": 45.0,
-    "happened": 30.5,
+    "said": 45.3,
+    "happened": 29.8,
     "miss": true,
     "judged": true
    },
    {
-    "said": 55.2,
-    "happened": 39.7,
+    "said": 54.8,
+    "happened": 35.9,
     "miss": true,
     "judged": true
    },
    {
-    "said": 64.6,
-    "happened": 50.4,
+    "said": 64.7,
+    "happened": 49.6,
     "miss": true,
     "judged": true
    },
    {
-    "said": 75.3,
-    "happened": 59.5,
+    "said": 75.6,
+    "happened": 59.1,
     "miss": true,
     "judged": true
    },
    {
     "said": 85.0,
-    "happened": 69.5,
+    "happened": 69.6,
     "miss": true,
     "judged": true
    },
    {
     "said": 92.6,
-    "happened": 82.5,
+    "happened": 81.8,
     "miss": true,
     "judged": true
    }
@@ -154,66 +154,66 @@
   "samples": 32,
   "first": "2026-05-11",
   "last": "2026-12-20",
-  "said": 2685,
+  "said": 2771,
   "happened": 2692,
   "groups": [
    {
     "said": 0.8,
-    "happened": 1.5,
+    "happened": 1.3,
     "miss": false,
     "judged": true
    },
    {
     "said": 15.0,
-    "happened": 19.7,
+    "happened": 19.2,
     "miss": false,
     "judged": true
    },
    {
-    "said": 24.7,
-    "happened": 25.7,
+    "said": 24.8,
+    "happened": 24.2,
     "miss": false,
     "judged": true
    },
    {
     "said": 34.9,
-    "happened": 32.3,
+    "happened": 31.4,
     "miss": false,
     "judged": true
    },
    {
-    "said": 44.8,
-    "happened": 43.4,
+    "said": 44.9,
+    "happened": 42.2,
     "miss": false,
     "judged": true
    },
    {
-    "said": 55.0,
-    "happened": 52.5,
+    "said": 55.1,
+    "happened": 50.6,
     "miss": false,
     "judged": true
    },
    {
-    "said": 64.8,
-    "happened": 59.9,
+    "said": 64.9,
+    "happened": 58.6,
     "miss": false,
     "judged": true
    },
    {
-    "said": 75.0,
+    "said": 75.2,
     "happened": 69.2,
     "miss": false,
     "judged": true
    },
    {
-    "said": 85.1,
-    "happened": 79.5,
+    "said": 85.0,
+    "happened": 78.4,
     "miss": false,
     "judged": true
    },
    {
-    "said": 92.5,
-    "happened": 86.7,
+    "said": 92.4,
+    "happened": 86.4,
     "miss": false,
     "judged": false
    }
@@ -224,66 +224,66 @@
   "samples": 125,
   "first": "2020-02-16",
   "last": "2026-12-01",
-  "said": 3280,
+  "said": 3339,
   "happened": 3316,
   "groups": [
    {
-    "said": 3.7,
-    "happened": 10.8,
+    "said": 3.6,
+    "happened": 10.4,
     "miss": false,
     "judged": true
    },
    {
-    "said": 15.0,
-    "happened": 20.3,
+    "said": 14.9,
+    "happened": 19.5,
     "miss": false,
     "judged": true
    },
    {
-    "said": 24.8,
-    "happened": 26.9,
+    "said": 25.0,
+    "happened": 25.3,
     "miss": false,
     "judged": true
    },
    {
     "said": 35.0,
-    "happened": 34.1,
+    "happened": 33.3,
     "miss": false,
     "judged": true
    },
    {
     "said": 44.8,
-    "happened": 44.2,
+    "happened": 42.9,
     "miss": false,
     "judged": true
    },
    {
     "said": 54.9,
-    "happened": 51.6,
+    "happened": 51.1,
     "miss": false,
     "judged": true
    },
    {
-    "said": 65.2,
-    "happened": 63.4,
+    "said": 65.3,
+    "happened": 61.6,
     "miss": false,
     "judged": true
    },
    {
-    "said": 75.1,
-    "happened": 71.9,
+    "said": 75.2,
+    "happened": 71.5,
     "miss": false,
     "judged": true
    },
    {
-    "said": 85.3,
-    "happened": 82.8,
+    "said": 85.2,
+    "happened": 82.5,
     "miss": false,
     "judged": true
    },
    {
     "said": 93.9,
-    "happened": 92.4,
+    "happened": 92.1,
     "miss": false,
     "judged": true
    }
@@ -294,60 +294,60 @@
   "samples": 41,
   "first": "2020-03-27",
   "last": "2026-10-22",
-  "said": 1437,
+  "said": 1454,
   "happened": 1453,
   "groups": [
    {
-    "said": 5.2,
-    "happened": 15.5,
+    "said": 5.3,
+    "happened": 15.9,
     "miss": true,
     "judged": false
    },
    {
-    "said": 15.0,
-    "happened": 35.2,
+    "said": 15.4,
+    "happened": 32.1,
     "miss": true,
     "judged": true
    },
    {
-    "said": 25.3,
-    "happened": 37.3,
+    "said": 25.4,
+    "happened": 39.8,
     "miss": true,
     "judged": true
    },
    {
-    "said": 35.1,
-    "happened": 39.6,
+    "said": 35.0,
+    "happened": 39.0,
     "miss": false,
     "judged": true
    },
    {
     "said": 45.3,
-    "happened": 57.3,
-    "miss": true,
-    "judged": true
-   },
-   {
-    "said": 55.3,
     "happened": 52.0,
     "miss": false,
     "judged": true
    },
    {
-    "said": 64.8,
-    "happened": 66.2,
+    "said": 55.0,
+    "happened": 52.9,
     "miss": false,
     "judged": true
    },
    {
-    "said": 75.1,
-    "happened": 71.2,
+    "said": 64.7,
+    "happened": 65.1,
     "miss": false,
     "judged": true
    },
    {
-    "said": 85.3,
-    "happened": 81.2,
+    "said": 75.2,
+    "happened": 71.0,
+    "miss": false,
+    "judged": true
+   },
+   {
+    "said": 85.4,
+    "happened": 80.8,
     "miss": false,
     "judged": true
    },
@@ -361,16 +361,536 @@
  },
  "oldPage": {
   "crypto": {
-   "missed": 2,
+   "missed": 1,
    "judged": 5
   },
   "stocks": {
-   "missed": 4,
-   "judged": 9
+   "missed": 3,
+   "judged": 8
   }
  },
- "under1": {
-  "said": 0.16,
-  "happened": 0.7
+ "byHold": {
+  "crypto": {
+   "1": [
+    {
+     "from": 0,
+     "said": 0.2,
+     "happened": 0.6,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 1,
+     "said": 2.5,
+     "happened": 4.3,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 5,
+     "said": 7.2,
+     "happened": 8.1,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 10,
+     "said": 14.7,
+     "happened": 14.5,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 20,
+     "said": 24.7,
+     "happened": 21.4,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 30,
+     "said": 34.9,
+     "happened": 30.4,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 40,
+     "said": 44.9,
+     "happened": 37.7,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 50,
+     "said": 55.2,
+     "happened": 47.1,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 60,
+     "said": 65.0,
+     "happened": 56.6,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 70,
+     "said": 74.6,
+     "happened": 66.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 80,
+     "said": 84.2,
+     "happened": 75.8,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 90,
+     "said": 90.9,
+     "happened": 81.7,
+     "enough": false,
+     "low": false
+    }
+   ],
+   "7": [
+    {
+     "from": 0,
+     "said": 0.2,
+     "happened": 2.4,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 1,
+     "said": 2.7,
+     "happened": 5.8,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 5,
+     "said": 7.3,
+     "happened": 10.2,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 10,
+     "said": 14.7,
+     "happened": 15.0,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 20,
+     "said": 24.8,
+     "happened": 24.8,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 30,
+     "said": 34.8,
+     "happened": 35.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 40,
+     "said": 44.9,
+     "happened": 39.1,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 50,
+     "said": 55.2,
+     "happened": 53.3,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 60,
+     "said": 65.0,
+     "happened": 61.9,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 70,
+     "said": 75.2,
+     "happened": 71.4,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 80,
+     "said": 85.2,
+     "happened": 82.1,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 90,
+     "said": 92.6,
+     "happened": 87.3,
+     "enough": true,
+     "low": false
+    }
+   ]
+  },
+  "stocksBefore": {
+   "1": [
+    {
+     "from": 0,
+     "said": 0.1,
+     "happened": 0.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 1,
+     "said": 2.2,
+     "happened": 2.0,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 5,
+     "said": 7.4,
+     "happened": 6.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 10,
+     "said": 14.9,
+     "happened": 12.7,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 20,
+     "said": 25.0,
+     "happened": 17.5,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 30,
+     "said": 35.0,
+     "happened": 21.3,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 40,
+     "said": 45.3,
+     "happened": 28.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 50,
+     "said": 54.6,
+     "happened": 30.7,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 60,
+     "said": 64.6,
+     "happened": 44.5,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 70,
+     "said": 75.9,
+     "happened": 54.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 80,
+     "said": 84.9,
+     "happened": 65.2,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 90,
+     "said": 90.9,
+     "happened": 76.7,
+     "enough": false,
+     "low": false
+    }
+   ],
+   "7": [
+    {
+     "from": 0,
+     "said": 0.1,
+     "happened": 0.6,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 1,
+     "said": 2.6,
+     "happened": 5.4,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 5,
+     "said": 7.3,
+     "happened": 10.5,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 10,
+     "said": 15.1,
+     "happened": 18.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 20,
+     "said": 24.4,
+     "happened": 22.3,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 30,
+     "said": 35.0,
+     "happened": 32.7,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 40,
+     "said": 45.5,
+     "happened": 47.5,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 50,
+     "said": 55.6,
+     "happened": 62.4,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 60,
+     "said": 65.0,
+     "happened": 65.3,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 70,
+     "said": 74.7,
+     "happened": 71.7,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 80,
+     "said": 85.0,
+     "happened": 78.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 90,
+     "said": 93.3,
+     "happened": 84.0,
+     "enough": true,
+     "low": false
+    }
+   ]
+  },
+  "stocksNow": {
+   "1": [
+    {
+     "from": 0,
+     "said": 0.1,
+     "happened": 0.3,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 1,
+     "said": 2.2,
+     "happened": 3.6,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 5,
+     "said": 7.3,
+     "happened": 12.0,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 10,
+     "said": 14.8,
+     "happened": 19.3,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 20,
+     "said": 25.0,
+     "happened": 24.3,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 30,
+     "said": 34.9,
+     "happened": 30.1,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 40,
+     "said": 44.9,
+     "happened": 41.8,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 50,
+     "said": 54.9,
+     "happened": 46.8,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 60,
+     "said": 64.6,
+     "happened": 57.8,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 70,
+     "said": 75.4,
+     "happened": 68.0,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 80,
+     "said": 84.9,
+     "happened": 77.8,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 90,
+     "said": 91.0,
+     "happened": 84.0,
+     "enough": false,
+     "low": false
+    }
+   ],
+   "7": [
+    {
+     "from": 0,
+     "said": 0.2,
+     "happened": 0.8,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 1,
+     "said": 2.6,
+     "happened": 5.8,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 5,
+     "said": 7.2,
+     "happened": 6.2,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 10,
+     "said": 15.3,
+     "happened": 18.9,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 20,
+     "said": 24.2,
+     "happened": 24.0,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 30,
+     "said": 34.7,
+     "happened": 41.6,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 40,
+     "said": 45.0,
+     "happened": 44.3,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 50,
+     "said": 55.8,
+     "happened": 66.1,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 60,
+     "said": 65.6,
+     "happened": 60.8,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 70,
+     "said": 74.6,
+     "happened": 72.3,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 80,
+     "said": 85.1,
+     "happened": 79.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 90,
+     "said": 92.8,
+     "happened": 87.1,
+     "enough": false,
+     "low": false
+    }
+   ]
+  }
  }
 }

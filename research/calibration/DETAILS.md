@@ -9,91 +9,91 @@ All numbers are measured unless labelled sourced or guess.
 
 2020-01-31 to 2026-12-20. 156,742 positions, **360 independent weeks**, effective sample size about 4,608. Really liquidated: 15.5% (95% range 14.4% to 16.5%).
 
-1. Pass. Error score 0.0832, average rate 0.1306, textbook 0.0837. Gap to average -0.0474 (-0.0508 to -0.0439). Gap to textbook -0.0004 (-0.0007 to -0.0001); minus means the tested model is better.
-2. Pass. 0 of 10 judged buckets miss; largest miss 6.6 points.
-3. Pass. Predicted 24,975, real 24,219: ratio 1.03 (0.99 to 1.07).
+1. Pass. Error score 0.0834, average rate 0.1306, textbook 0.0837. Gap to average -0.0472 (-0.0508 to -0.0437). Gap to textbook -0.0003 (-0.0004 to -0.0001); minus means the tested model is better.
+2. Pass. 0 of 10 judged buckets miss; largest miss 7.3 points.
+3. Pass. Predicted 25,846, real 24,219: ratio 1.07 (1.03 to 1.11).
 
-Other error scores: engine as shipped 0.0832, average rate per side, leverage and holding time 0.0963, textbook on a 252-day clock 0.0837.
+Other error scores: engine as shipped 0.0834, average rate per side, leverage and holding time 0.0963, textbook on a 252-day clock 0.0837.
 
 | Bucket | Positions | Separate weeks | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
-| 0-10% | 102,006 | 360 | 9,813 | 1.2% | 2.2% (1.9% to 2.5%) | yes |
-| 10-20% | 12,040 | 355 | 3,187 | 14.6% | 15.6% (14.3% to 16.8%) | yes |
-| 20-30% | 8,113 | 350 | 2,086 | 24.7% | 23.1% (21.3% to 24.9%) | yes |
-| 30-40% | 6,383 | 344 | 2,351 | 35.0% | 32.8% (30.9% to 34.7%) | yes |
-| 40-50% | 6,320 | 350 | 2,387 | 44.8% | 38.9% (37.0% to 40.9%) | yes |
-| 50-60% | 6,314 | 351 | 2,669 | 55.1% | 50.3% (48.3% to 52.2%) | yes |
-| 60-70% | 6,463 | 349 | 2,530 | 65.0% | 58.6% (56.7% to 60.5%) | yes |
-| 70-80% | 5,265 | 350 | 2,365 | 74.7% | 68.1% (66.2% to 69.9%) | yes |
-| 80-90% | 3,190 | 347 | 1,431 | 84.6% | 79.3% (77.2% to 81.4%) | yes |
-| 90-100% | 648 | 217 | 393 | 92.4% | 86.6% (82.9% to 89.9%) | yes |
+| 0-10% | 100,747 | 360 | 9,852 | 1.2% | 2.1% (1.8% to 2.4%) | yes |
+| 10-20% | 11,818 | 356 | 3,219 | 14.7% | 14.6% (13.4% to 15.7%) | yes |
+| 20-30% | 8,355 | 350 | 2,376 | 24.7% | 22.0% (20.3% to 23.6%) | yes |
+| 30-40% | 6,518 | 346 | 2,251 | 34.9% | 31.3% (29.4% to 33.2%) | yes |
+| 40-50% | 6,501 | 350 | 2,372 | 44.9% | 38.0% (36.0% to 40.0%) | yes |
+| 50-60% | 6,337 | 349 | 2,720 | 55.2% | 48.3% (46.5% to 50.2%) | yes |
+| 60-70% | 6,787 | 348 | 2,830 | 65.0% | 57.7% (55.9% to 59.5%) | yes |
+| 70-80% | 5,645 | 348 | 2,288 | 74.8% | 67.5% (65.6% to 69.3%) | yes |
+| 80-90% | 3,328 | 347 | 1,575 | 84.7% | 79.1% (77.2% to 81.2%) | yes |
+| 90-100% | 706 | 218 | 416 | 92.4% | 86.5% (83.1% to 89.7%) | yes |
 
 ## Stocks, engine as shipped: FAIL
 
 2025-11-27 to 2026-12-20. 26,490 positions, **56 independent weeks**, effective sample size about 890. Really liquidated: 12.2% (95% range 9.9% to 14.1%).
 
-1. Fail. Error score 0.0760, average rate 0.1074, textbook 0.0726. Gap to average -0.0314 (-0.0372 to -0.0238). Gap to textbook +0.0034 (+0.0023 to +0.0045); minus means the tested model is better.
-2. Fail. 7 of 10 judged buckets miss; largest miss 15.9 points.
-3. Fail. Predicted 4,171, real 3,240: ratio 1.29 (1.18 to 1.41).
+1. Fail. Error score 0.0769, average rate 0.1074, textbook 0.0726. Gap to average -0.0304 (-0.0362 to -0.0228). Gap to textbook +0.0043 (+0.0031 to +0.0055); minus means the tested model is better.
+2. Fail. 7 of 10 judged buckets miss; largest miss 18.9 points.
+3. Fail. Predicted 4,307, real 3,240: ratio 1.33 (1.22 to 1.45).
 
-Other error scores: engine as shipped 0.0760, average rate per side, leverage and holding time 0.0812, textbook on a 252-day clock 0.0773.
+Other error scores: engine as shipped 0.0769, average rate per side, leverage and holding time 0.0812, textbook on a 252-day clock 0.0773.
 
 | Bucket | Positions | Separate weeks | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
-| 0-10% | 17,586 | 56 | 1,534 | 0.8% | 1.0% (0.5% to 1.5%) | yes |
-| 10-20% | 1,325 | 56 | 468 | 15.0% | 14.9% (11.8% to 18.2%) | yes |
-| 20-30% | 1,484 | 56 | 643 | 24.8% | 19.0% (16.1% to 22.0%) | yes |
-| 30-40% | 1,258 | 55 | 704 | 35.0% | 22.8% (20.0% to 26.1%) | **no** |
-| 40-50% | 1,399 | 56 | 717 | 45.0% | 30.5% (27.4% to 34.0%) | **no** |
-| 50-60% | 892 | 55 | 298 | 55.2% | 39.7% (34.4% to 45.5%) | **no** |
-| 60-70% | 867 | 55 | 545 | 64.6% | 50.4% (46.9% to 55.2%) | **no** |
-| 70-80% | 989 | 50 | 576 | 75.3% | 59.5% (55.8% to 63.8%) | **no** |
-| 80-90% | 564 | 37 | 564 | 85.0% | 69.5% (66.9% to 72.2%) | **no** |
-| 90-100% | 126 | 32 | 83 | 92.6% | 82.5% (74.0% to 90.1%) | **no** |
+| 0-10% | 17,420 | 56 | 1,495 | 0.8% | 0.9% (0.5% to 1.4%) | yes |
+| 10-20% | 1,307 | 56 | 496 | 15.0% | 13.9% (11.1% to 17.1%) | yes |
+| 20-30% | 1,464 | 56 | 479 | 24.9% | 18.3% (15.0% to 21.8%) | yes |
+| 30-40% | 1,272 | 55 | 909 | 35.0% | 22.2% (19.6% to 25.1%) | **no** |
+| 40-50% | 1,411 | 55 | 668 | 45.3% | 29.8% (26.6% to 33.4%) | **no** |
+| 50-60% | 910 | 56 | 266 | 54.8% | 35.9% (30.2% to 41.7%) | **no** |
+| 60-70% | 965 | 55 | 572 | 64.7% | 49.6% (46.4% to 54.6%) | **no** |
+| 70-80% | 1,002 | 50 | 501 | 75.6% | 59.1% (55.2% to 63.8%) | **no** |
+| 80-90% | 602 | 37 | 602 | 85.0% | 69.6% (67.3% to 71.8%) | **no** |
+| 90-100% | 137 | 32 | 90 | 92.6% | 81.8% (73.5% to 89.7%) | **no** |
 
 ## Old page volatility, typed in by hand, crypto (BTC only): FAIL
 
 2020-01-31 to 2026-12-20. 22,848 positions, **360 independent weeks**, effective sample size about 2,802. Really liquidated: 6.5% (95% range 5.7% to 7.5%).
 
-1. Pass. Error score 0.0503, average rate 0.0612, textbook 0.0516. Gap to average -0.0108 (-0.0136 to -0.0081). Gap to textbook -0.0013 (-0.0017 to -0.0009); minus means the tested model is better.
-2. Fail. 2 of 5 judged buckets miss; largest miss 15.8 points.
-3. Pass. Predicted 1,768, real 1,496: ratio 1.18 (1.03 to 1.36).
+1. Pass. Error score 0.0505, average rate 0.0612, textbook 0.0516. Gap to average -0.0107 (-0.0135 to -0.0079). Gap to textbook -0.0011 (-0.0014 to -0.0008); minus means the tested model is better.
+2. Fail. 1 of 5 judged buckets miss; largest miss 11.7 points.
+3. Pass. Predicted 1,808, real 1,496: ratio 1.21 (1.06 to 1.39).
 
-Other error scores: engine with the old page volatility 0.0503, average rate per side, leverage and holding time 0.0494, textbook 0.0478.
+Other error scores: engine with the old page volatility 0.0505, average rate per side, leverage and holding time 0.0494, textbook 0.0478.
 
 | Bucket | Positions | Separate weeks | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
 | 0-10% | 16,434 | 360 | 3,028 | 0.5% | 1.0% (0.7% to 1.4%) | yes |
-| 10-20% | 475 | 241 | 211 | 19.4% | 18.3% (13.0% to 23.5%) | yes |
-| 20-30% | 5,205 | 360 | 948 | 21.8% | 16.3% (14.1% to 18.8%) | yes |
-| 30-40% | 31 | 31 | 22 | 32.6% | 48.4% (27.8% to 68.8%) | **no** |
+| 10-20% | 357 | 212 | 177 | 19.5% | 14.3% (9.3% to 19.6%) | yes |
+| 20-30% | 5,308 | 360 | 917 | 22.3% | 16.6% (14.3% to 19.1%) | yes |
+| 30-40% | 46 | 46 | 35 | 31.9% | 41.3% (24.4% to 57.1%) | yes |
 | 40-50% | 1 | 1 | n/a | 40.3% | 0.0% (0.0% to 0.0%) | **no** (not judged, under 30 weeks) |
-| 50-60% | 23 | 23 | 18 | 57.3% | 65.2% (43.7% to 88.5%) | yes (not judged, under 30 weeks) |
-| 60-70% | 668 | 340 | 668 | 64.5% | 53.0% (49.4% to 56.7%) | **no** |
+| 50-60% | 14 | 14 | 10 | 56.9% | 64.3% (33.3% to 91.7%) | yes (not judged, under 30 weeks) |
+| 60-70% | 677 | 341 | 677 | 64.9% | 53.2% (49.6% to 56.8%) | **no** |
 | 70-80% | 11 | 11 | 8 | 73.8% | 72.7% (41.7% to 100.0%) | yes (not judged, under 30 weeks) |
 
 ## Old page volatility, typed in by hand, stocks (NVDA, MU, SOXL): FAIL
 
 2025-11-27 to 2026-12-20. 7,440 positions, **56 independent weeks**, effective sample size about 548. Really liquidated: 17.1% (95% range 13.7% to 19.9%).
 
-1. Fail. Error score 0.0957, average rate 0.1418, textbook 0.0924. Gap to average -0.0462 (-0.0552 to -0.0331). Gap to textbook +0.0033 (+0.0014 to +0.0052); minus means the tested model is better.
-2. Fail. 4 of 9 judged buckets miss; largest miss 14.9 points.
-3. Pass. Predicted 1,543, real 1,273: ratio 1.21 (1.07 to 1.42).
+1. Fail. Error score 0.0966, average rate 0.1418, textbook 0.0924. Gap to average -0.0452 (-0.0546 to -0.0318). Gap to textbook +0.0042 (+0.0020 to +0.0065); minus means the tested model is better.
+2. Fail. 3 of 8 judged buckets miss; largest miss 16.4 points.
+3. Pass. Predicted 1,583, real 1,273: ratio 1.24 (1.10 to 1.46).
 
-Other error scores: engine with the old page volatility 0.0957, average rate per side, leverage and holding time 0.1006, textbook 0.0918.
+Other error scores: engine with the old page volatility 0.0966, average rate per side, leverage and holding time 0.1006, textbook 0.0918.
 
 | Bucket | Positions | Separate weeks | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
-| 0-10% | 4,354 | 56 | 485 | 0.7% | 1.5% (0.5% to 2.6%) | yes |
-| 10-20% | 571 | 39 | 147 | 14.4% | 13.1% (7.7% to 18.4%) | yes |
-| 20-30% | 102 | 55 | 102 | 21.9% | 23.5% (16.2% to 31.9%) | yes |
-| 30-40% | 451 | 40 | 177 | 37.1% | 31.7% (24.1% to 37.9%) | yes |
-| 40-50% | 754 | 56 | 248 | 43.5% | 28.5% (23.3% to 34.6%) | **no** |
-| 50-60% | 69 | 37 | 69 | 53.2% | 44.9% (33.3% to 54.9%) | yes |
-| 60-70% | 167 | 40 | 97 | 68.6% | 55.7% (44.9% to 64.1%) | **no** |
-| 70-80% | 489 | 54 | 328 | 72.6% | 57.7% (52.7% to 63.3%) | **no** |
-| 80-90% | 430 | 33 | 258 | 82.9% | 69.1% (63.3% to 74.6%) | **no** |
-| 90-100% | 53 | 29 | 47 | 92.5% | 88.7% (79.3% to 97.0%) | yes (not judged, under 30 weeks) |
+| 0-10% | 4,351 | 56 | 485 | 0.8% | 1.5% (0.5% to 2.6%) | yes |
+| 10-20% | 569 | 39 | 152 | 15.5% | 13.0% (7.7% to 18.1%) | yes |
+| 20-30% | 102 | 54 | 101 | 22.7% | 22.5% (14.8% to 31.1%) | yes |
+| 30-40% | 307 | 39 | 157 | 37.4% | 34.9% (26.8% to 41.7%) | yes |
+| 40-50% | 894 | 56 | 225 | 44.2% | 27.7% (22.4% to 34.2%) | **no** |
+| 50-60% | 76 | 40 | 76 | 53.8% | 46.1% (34.2% to 55.7%) | yes |
+| 60-70% | 46 | 24 | 46 | 67.8% | 56.5% (41.9% to 65.9%) | **no** (not judged, under 30 weeks) |
+| 70-80% | 596 | 53 | 477 | 72.5% | 56.9% (52.8% to 61.7%) | **no** |
+| 80-90% | 442 | 34 | 270 | 83.3% | 69.0% (63.4% to 74.5%) | **no** |
+| 90-100% | 57 | 29 | 57 | 92.6% | 87.7% (79.0% to 95.7%) | yes (not judged, under 30 weeks) |
 
 The old page's volatilities were typed in around 2026-12-18, so this test lets them see the past. They still fail.
 
@@ -101,70 +101,70 @@ The old page's volatilities were typed in around 2026-12-18, so this test lets t
 
 2026-05-11 to 2026-12-20. 18,906 positions, **32 independent weeks**, effective sample size about 1,285. Really liquidated: 14.2% (95% range 12.4% to 16.1%).
 
-1. Pass. Error score 0.0708, average rate 0.1221, textbook 0.0812. Gap to average -0.0513 (-0.0569 to -0.0447). Gap to textbook -0.0105 (-0.0127 to -0.0081); minus means the tested model is better.
-2. Pass. 0 of 9 judged buckets miss; largest miss 5.8 points.
-3. Pass. Predicted 2,685, real 2,692: ratio 1.00 (0.90 to 1.10).
+1. Pass. Error score 0.0708, average rate 0.1221, textbook 0.0812. Gap to average -0.0513 (-0.0568 to -0.0447). Gap to textbook -0.0104 (-0.0125 to -0.0082); minus means the tested model is better.
+2. Pass. 0 of 9 judged buckets miss; largest miss 6.6 points.
+3. Pass. Predicted 2,771, real 2,692: ratio 1.03 (0.93 to 1.13).
 
-Other error scores: engine with the fix 0.0708, average rate per side, leverage and holding time 0.0909, textbook with the same weekday shares 0.0709, engine as shipped 0.0848.
+Other error scores: engine with the fix 0.0708, average rate per side, leverage and holding time 0.0909, textbook with the same weekday shares 0.0709, engine as shipped 0.0858.
 
 | Bucket | Positions | Separate weeks | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
-| 0-10% | 13,336 | 32 | 970 | 0.8% | 1.5% (0.8% to 2.3%) | yes |
-| 10-20% | 963 | 32 | 289 | 15.0% | 19.7% (15.6% to 24.8%) | yes |
-| 20-30% | 818 | 32 | 343 | 24.7% | 25.7% (21.4% to 30.3%) | yes |
-| 30-40% | 700 | 32 | 371 | 34.9% | 32.3% (28.2% to 37.5%) | yes |
-| 40-50% | 677 | 32 | 424 | 44.8% | 43.4% (38.6% to 47.9%) | yes |
-| 50-60% | 617 | 32 | 365 | 55.0% | 52.5% (46.7% to 57.3%) | yes |
-| 60-70% | 568 | 32 | 565 | 64.8% | 59.9% (56.3% to 64.4%) | yes |
-| 70-80% | 685 | 32 | 685 | 75.0% | 69.2% (66.1% to 72.8%) | yes |
-| 80-90% | 444 | 32 | 444 | 85.1% | 79.5% (77.1% to 81.9%) | yes |
-| 90-100% | 98 | 26 | 98 | 92.5% | 86.7% (81.4% to 93.9%) | yes (not judged, under 30 weeks) |
+| 0-10% | 13,221 | 32 | 1,032 | 0.8% | 1.3% (0.7% to 2.1%) | yes |
+| 10-20% | 944 | 32 | 298 | 15.0% | 19.2% (15.0% to 24.0%) | yes |
+| 20-30% | 842 | 32 | 234 | 24.8% | 24.2% (19.2% to 30.0%) | yes |
+| 30-40% | 688 | 32 | 481 | 34.9% | 31.4% (27.7% to 35.9%) | yes |
+| 40-50% | 709 | 32 | 399 | 44.9% | 42.2% (37.6% to 47.2%) | yes |
+| 50-60% | 620 | 32 | 329 | 55.1% | 50.6% (44.5% to 55.2%) | yes |
+| 60-70% | 594 | 32 | 594 | 64.9% | 58.6% (55.5% to 62.3%) | yes |
+| 70-80% | 711 | 32 | 626 | 75.2% | 69.2% (65.9% to 73.1%) | yes |
+| 80-90% | 467 | 32 | 467 | 85.0% | 78.4% (75.5% to 81.2%) | yes |
+| 90-100% | 110 | 26 | 110 | 92.4% | 86.4% (81.6% to 93.5%) | yes (not judged, under 30 weeks) |
 
 ## Crypto with the fix, held-back part: PASS
 
 2024-12-23 to 2026-12-20. 54,524 positions, **104 independent weeks**, effective sample size about 3,486. Really liquidated: 14.9% (95% range 13.8% to 16.1%).
 
-1. Pass. Error score 0.0790, average rate 0.1267, textbook 0.0799. Gap to average -0.0478 (-0.0522 to -0.0437). Gap to textbook -0.0010 (-0.0016 to -0.0004); minus means the tested model is better.
-2. Pass. 0 of 10 judged buckets miss; largest miss 6.4 points.
-3. Pass. Predicted 8,172, real 8,119: ratio 1.01 (0.94 to 1.08).
+1. Pass. Error score 0.0790, average rate 0.1267, textbook 0.0799. Gap to average -0.0477 (-0.0520 to -0.0436). Gap to textbook -0.0009 (-0.0012 to -0.0005); minus means the tested model is better.
+2. Pass. 0 of 10 judged buckets miss; largest miss 6.9 points.
+3. Pass. Predicted 8,515, real 8,119: ratio 1.05 (0.98 to 1.12).
 
-Other error scores: engine with the fix 0.0790, average rate per side, leverage and holding time 0.0943, textbook with the same weekday shares 0.0793, engine as shipped 0.0795.
+Other error scores: engine with the fix 0.0790, average rate per side, leverage and holding time 0.0943, textbook with the same weekday shares 0.0793, engine as shipped 0.0797.
 
 | Bucket | Positions | Separate weeks | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
-| 0-10% | 36,341 | 104 | 2,639 | 1.2% | 2.1% (1.6% to 2.6%) | yes |
-| 10-20% | 3,951 | 104 | 1,416 | 14.8% | 16.1% (14.2% to 18.0%) | yes |
-| 20-30% | 2,963 | 104 | 1,009 | 24.9% | 24.0% (21.5% to 26.6%) | yes |
-| 30-40% | 2,221 | 104 | 1,066 | 34.9% | 32.2% (29.4% to 35.0%) | yes |
-| 40-50% | 2,027 | 104 | 785 | 45.0% | 39.9% (36.4% to 43.1%) | yes |
-| 50-60% | 2,185 | 104 | 1,723 | 55.0% | 51.9% (49.7% to 54.5%) | yes |
-| 60-70% | 2,027 | 104 | 1,154 | 65.0% | 62.9% (60.1% to 65.6%) | yes |
-| 70-80% | 1,750 | 104 | 863 | 74.7% | 68.2% (65.1% to 71.3%) | yes |
-| 80-90% | 879 | 104 | 796 | 84.7% | 82.9% (80.4% to 85.7%) | yes |
-| 90-100% | 180 | 78 | 180 | 91.9% | 91.1% (87.7% to 94.4%) | yes |
+| 0-10% | 35,837 | 104 | 2,678 | 1.2% | 1.9% (1.4% to 2.5%) | yes |
+| 10-20% | 3,819 | 104 | 1,046 | 14.8% | 15.0% (12.8% to 17.2%) | yes |
+| 20-30% | 3,015 | 104 | 1,088 | 24.9% | 22.3% (19.9% to 24.7%) | yes |
+| 30-40% | 2,391 | 104 | 833 | 34.8% | 30.7% (27.5% to 33.7%) | yes |
+| 40-50% | 2,057 | 104 | 952 | 45.0% | 38.8% (35.6% to 41.7%) | yes |
+| 50-60% | 2,224 | 104 | 1,754 | 55.0% | 49.1% (46.9% to 51.6%) | yes |
+| 60-70% | 2,177 | 104 | 1,506 | 65.0% | 62.2% (59.8% to 64.7%) | yes |
+| 70-80% | 1,868 | 104 | 760 | 74.8% | 67.8% (64.5% to 71.1%) | yes |
+| 80-90% | 934 | 104 | 747 | 84.7% | 81.7% (79.0% to 84.6%) | yes |
+| 90-100% | 202 | 80 | 202 | 91.9% | 91.6% (88.0% to 94.7%) | yes |
 
 ## Stocks, engine as shipped, same held-back part: FAIL
 
 2026-05-11 to 2026-12-20. 18,906 positions, **32 independent weeks**, effective sample size about 1,285. Really liquidated: 14.2% (95% range 12.4% to 16.1%).
 
-1. Fail. Error score 0.0848, average rate 0.1221, textbook 0.0812. Gap to average -0.0373 (-0.0423 to -0.0316). Gap to textbook +0.0035 (+0.0022 to +0.0048); minus means the tested model is better.
-2. Fail. 6 of 9 judged buckets miss; largest miss 16.7 points.
-3. Fail. Predicted 3,445, real 2,692: ratio 1.28 (1.17 to 1.40).
+1. Fail. Error score 0.0858, average rate 0.1221, textbook 0.0812. Gap to average -0.0363 (-0.0412 to -0.0304). Gap to textbook +0.0046 (+0.0031 to +0.0059); minus means the tested model is better.
+2. Fail. 6 of 9 judged buckets miss; largest miss 17.4 points.
+3. Fail. Predicted 3,552, real 2,692: ratio 1.32 (1.21 to 1.44).
 
-Other error scores: engine as shipped 0.0848, average rate per side, leverage and holding time 0.0909, textbook with the same weekday shares 0.0709.
+Other error scores: engine as shipped 0.0858, average rate per side, leverage and holding time 0.0909, textbook with the same weekday shares 0.0709.
 
 | Bucket | Positions | Separate weeks | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
-| 0-10% | 11,905 | 32 | 900 | 0.9% | 1.1% (0.5% to 1.8%) | yes |
-| 10-20% | 1,026 | 32 | 336 | 15.1% | 14.6% (11.2% to 18.7%) | yes |
-| 20-30% | 1,008 | 32 | 393 | 24.7% | 19.1% (15.4% to 23.1%) | yes |
-| 30-40% | 901 | 32 | 467 | 35.0% | 22.0% (18.6% to 26.0%) | **no** |
-| 40-50% | 972 | 32 | 514 | 45.1% | 32.4% (28.8% to 36.7%) | **no** |
-| 50-60% | 737 | 32 | 330 | 55.4% | 41.1% (36.0% to 47.0%) | **no** |
-| 60-70% | 765 | 32 | 765 | 64.6% | 49.3% (46.4% to 52.9%) | **no** |
-| 70-80% | 915 | 32 | 557 | 75.4% | 58.7% (54.9% to 62.9%) | **no** |
-| 80-90% | 557 | 32 | 557 | 85.1% | 69.7% (67.1% to 72.2%) | **no** |
-| 90-100% | 120 | 27 | 110 | 92.3% | 85.0% (79.7% to 92.3%) | yes (not judged, under 30 weeks) |
+| 0-10% | 11,780 | 32 | 895 | 1.0% | 1.0% (0.4% to 1.7%) | yes |
+| 10-20% | 1,001 | 32 | 458 | 15.1% | 13.3% (10.3% to 16.6%) | yes |
+| 20-30% | 1,014 | 32 | 273 | 24.7% | 18.3% (14.1% to 23.2%) | yes |
+| 30-40% | 902 | 32 | 619 | 35.1% | 21.7% (18.7% to 25.1%) | **no** |
+| 40-50% | 980 | 32 | 441 | 45.3% | 31.6% (27.8% to 36.4%) | **no** |
+| 50-60% | 728 | 32 | 316 | 55.1% | 37.6% (32.5% to 43.1%) | **no** |
+| 60-70% | 855 | 32 | 855 | 64.7% | 48.2% (45.6% to 51.5%) | **no** |
+| 70-80% | 921 | 32 | 511 | 75.7% | 58.3% (54.3% to 62.8%) | **no** |
+| 80-90% | 594 | 32 | 594 | 85.0% | 69.7% (67.4% to 71.8%) | **no** |
+| 90-100% | 131 | 27 | 111 | 92.2% | 84.0% (78.8% to 91.9%) | yes (not judged, under 30 weeks) |
 
 ## The free formula with the same weekday shares, stocks, held-back part: PASS
 
@@ -193,47 +193,47 @@ Other error scores: textbook with the same weekday shares 0.0709, average rate p
 
 2020-02-16 to 2026-12-01. 6,814 positions, **125 independent 20-day periods**, effective sample size about 2,195. Really liquidated: 48.7% (95% range 46.6% to 50.7%).
 
-1. Fail. Error score 0.1735, average rate 0.2498, textbook 0.1727. Gap to average -0.0763 (-0.0859 to -0.0661). Gap to textbook +0.0009 (-0.0014 to +0.0032); minus means the tested model is better.
-2. Pass. 0 of 10 judged buckets miss; largest miss 7.1 points.
-3. Pass. Predicted 3,280, real 3,316: ratio 0.99 (0.95 to 1.03).
+1. Fail. Error score 0.1731, average rate 0.2498, textbook 0.1727. Gap to average -0.0767 (-0.0862 to -0.0670). Gap to textbook +0.0004 (-0.0010 to +0.0021); minus means the tested model is better.
+2. Pass. 0 of 10 judged buckets miss; largest miss 6.8 points.
+3. Pass. Predicted 3,339, real 3,316: ratio 1.01 (0.97 to 1.05).
 
-Other error scores: engine 0.1735, average rate per side, leverage and holding time 0.1863.
+Other error scores: engine 0.1731, average rate per side, leverage and holding time 0.1863.
 
 | Bucket | Positions | Separate 20-day periods | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
-| 0-10% | 1,132 | 117 | 387 | 3.7% | 10.8% (7.8% to 13.9%) | yes |
-| 10-20% | 635 | 120 | 354 | 15.0% | 20.3% (16.2% to 24.5%) | yes |
-| 20-30% | 587 | 122 | 453 | 24.8% | 26.9% (23.0% to 31.1%) | yes |
-| 30-40% | 546 | 122 | 546 | 35.0% | 34.1% (30.1% to 37.6%) | yes |
-| 40-50% | 550 | 122 | 550 | 44.8% | 44.2% (40.1% to 48.2%) | yes |
-| 50-60% | 556 | 119 | 556 | 54.9% | 51.6% (48.3% to 54.9%) | yes |
-| 60-70% | 593 | 123 | 567 | 65.2% | 63.4% (59.5% to 67.3%) | yes |
-| 70-80% | 745 | 122 | 645 | 75.1% | 71.9% (68.4% to 75.3%) | yes |
-| 80-90% | 824 | 125 | 632 | 85.3% | 82.8% (79.8% to 85.7%) | yes |
-| 90-100% | 646 | 120 | 621 | 93.9% | 92.4% (90.2% to 94.4%) | yes |
+| 0-10% | 1,075 | 117 | 402 | 3.6% | 10.4% (7.5% to 13.4%) | yes |
+| 10-20% | 619 | 121 | 327 | 14.9% | 19.5% (15.4% to 23.9%) | yes |
+| 20-30% | 581 | 123 | 455 | 25.0% | 25.3% (21.3% to 29.2%) | yes |
+| 30-40% | 541 | 122 | 541 | 35.0% | 33.3% (29.2% to 37.0%) | yes |
+| 40-50% | 557 | 120 | 512 | 44.8% | 42.9% (38.5% to 47.1%) | yes |
+| 50-60% | 581 | 118 | 581 | 54.9% | 51.1% (48.1% to 54.4%) | yes |
+| 60-70% | 594 | 123 | 593 | 65.3% | 61.6% (57.7% to 65.6%) | yes |
+| 70-80% | 737 | 122 | 647 | 75.2% | 71.5% (68.0% to 75.0%) | yes |
+| 80-90% | 847 | 125 | 625 | 85.2% | 82.5% (79.5% to 85.5%) | yes |
+| 90-100% | 682 | 121 | 606 | 93.9% | 92.1% (89.9% to 94.2%) | yes |
 
 ## Crypto, 60 days: FAIL
 
 2020-03-27 to 2026-10-22. 2,212 positions, **41 independent 60-day periods**, effective sample size about 623. Really liquidated: 65.7% (95% range 62.0% to 69.4%).
 
-1. Fail. Error score 0.1903, average rate 0.2254, textbook 0.1840. Gap to average -0.0351 (-0.0468 to -0.0222). Gap to textbook +0.0062 (+0.0020 to +0.0116); minus means the tested model is better.
-2. Fail. 3 of 9 judged buckets miss; largest miss 20.2 points.
-3. Pass. Predicted 1,437, real 1,453: ratio 0.99 (0.95 to 1.04).
+1. Fail. Error score 0.1885, average rate 0.2254, textbook 0.1840. Gap to average -0.0369 (-0.0483 to -0.0239). Gap to textbook +0.0045 (+0.0010 to +0.0091); minus means the tested model is better.
+2. Fail. 2 of 9 judged buckets miss; largest miss 16.8 points.
+3. Pass. Predicted 1,454, real 1,453: ratio 1.00 (0.96 to 1.05).
 
-Other error scores: engine 0.1903, average rate per side, leverage and holding time 0.1880.
+Other error scores: engine 0.1885, average rate per side, leverage and holding time 0.1880.
 
 | Bucket | Positions | Separate 60-day periods | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
-| 0-10% | 71 | 23 | 71 | 5.2% | 15.5% (9.1% to 22.0%) | **no** (not judged, under 30 periods) |
-| 10-20% | 88 | 32 | 72 | 15.0% | 35.2% (24.4% to 46.2%) | **no** |
-| 20-30% | 126 | 34 | 126 | 25.3% | 37.3% (30.9% to 43.5%) | **no** |
-| 30-40% | 164 | 35 | 164 | 35.1% | 39.6% (32.7% to 47.2%) | yes |
-| 40-50% | 185 | 39 | 185 | 45.3% | 57.3% (51.5% to 63.0%) | **no** |
-| 50-60% | 221 | 40 | 190 | 55.3% | 52.0% (45.2% to 59.0%) | yes |
-| 60-70% | 237 | 41 | 212 | 64.8% | 66.2% (59.7% to 72.4%) | yes |
-| 70-80% | 285 | 41 | 186 | 75.1% | 71.2% (64.7% to 77.7%) | yes |
-| 80-90% | 383 | 41 | 202 | 85.3% | 81.2% (75.5% to 86.3%) | yes |
-| 90-100% | 452 | 41 | 215 | 95.2% | 90.0% (85.7% to 93.9%) | yes |
+| 0-10% | 69 | 23 | 69 | 5.3% | 15.9% (9.5% to 22.4%) | **no** (not judged, under 30 periods) |
+| 10-20% | 84 | 32 | 64 | 15.4% | 32.1% (20.9% to 43.3%) | **no** |
+| 20-30% | 113 | 34 | 113 | 25.4% | 39.8% (32.4% to 47.5%) | **no** |
+| 30-40% | 159 | 37 | 159 | 35.0% | 39.0% (32.6% to 45.6%) | yes |
+| 40-50% | 179 | 39 | 179 | 45.3% | 52.0% (45.4% to 58.3%) | yes |
+| 50-60% | 210 | 40 | 210 | 55.0% | 52.9% (46.9% to 58.4%) | yes |
+| 60-70% | 258 | 41 | 258 | 64.7% | 65.1% (60.0% to 70.4%) | yes |
+| 70-80% | 290 | 41 | 215 | 75.2% | 71.0% (65.0% to 76.9%) | yes |
+| 80-90% | 381 | 41 | 207 | 85.4% | 80.8% (75.1% to 85.9%) | yes |
+| 90-100% | 469 | 41 | 228 | 95.2% | 90.0% (85.8% to 93.7%) | yes |
 
 The textbook alone: passes at 20 days (error 0.1727, worst bucket 6.6 points) and fails mark 2 at 60 days (worst bucket 17.3 points).
 
@@ -245,65 +245,273 @@ Nothing was tuned. The page dropped both numbers, for every asset, together with
 
 2026-05-11T06:00 to 2026-12-19T18:00. 56,226 positions, **32 independent weeks**, effective sample size about 1,190. Really liquidated: 14.6% (95% range 12.6% to 16.6%).
 
-1. Pass. Error score 0.0707, average rate 0.1243, textbook 0.0790. Gap to average -0.0536 (-0.0615 to -0.0451). Gap to textbook -0.0083 (-0.0101 to -0.0064); minus means the tested model is better.
-2. Pass. 0 of 10 judged buckets miss; largest miss 4.2 points.
-3. Pass. Predicted 8,202, real 8,181: ratio 1.00 (0.91 to 1.11).
+1. Pass. Error score 0.0709, average rate 0.1243, textbook 0.0790. Gap to average -0.0535 (-0.0615 to -0.0449). Gap to textbook -0.0082 (-0.0098 to -0.0064); minus means the tested model is better.
+2. Pass. 0 of 10 judged buckets miss; largest miss 5.2 points.
+3. Pass. Predicted 8,472, real 8,181: ratio 1.04 (0.94 to 1.14).
 
-Other error scores: engine 0.0707, average rate per side, leverage and holding time 0.0908, textbook with the same weekday shares 0.0711.
+Other error scores: engine 0.0709, average rate per side, leverage and holding time 0.0908, textbook with the same weekday shares 0.0711.
 
 | Bucket | Positions | Separate weeks | Effective samples | We said | Really happened (95% range) | Within 10 points |
 |---|---|---|---|---|---|---|
-| 0-10% | 38,875 | 32 | 1,594 | 0.8% | 1.3% (0.8% to 2.0%) | yes |
-| 10-20% | 3,191 | 32 | 516 | 14.9% | 17.2% (13.9% to 20.5%) | yes |
-| 20-30% | 2,657 | 32 | 479 | 24.7% | 25.7% (22.0% to 29.8%) | yes |
-| 30-40% | 2,153 | 32 | 359 | 34.9% | 33.3% (28.5% to 38.3%) | yes |
-| 40-50% | 2,110 | 32 | 289 | 45.0% | 43.3% (37.7% to 49.0%) | yes |
-| 50-60% | 1,836 | 32 | 487 | 55.0% | 50.9% (46.1% to 55.0%) | yes |
-| 60-70% | 1,819 | 32 | 615 | 64.9% | 62.0% (58.4% to 66.1%) | yes |
-| 70-80% | 2,036 | 32 | 918 | 75.1% | 70.9% (68.1% to 74.0%) | yes |
-| 80-90% | 1,255 | 32 | 595 | 85.0% | 82.0% (79.0% to 85.3%) | yes |
-| 90-100% | 294 | 30 | 262 | 92.4% | 90.1% (85.8% to 93.1%) | yes |
+| 0-10% | 38,508 | 32 | 1,500 | 0.8% | 1.2% (0.7% to 1.9%) | yes |
+| 10-20% | 3,134 | 32 | 587 | 14.9% | 16.0% (12.9% to 19.0%) | yes |
+| 20-30% | 2,720 | 32 | 406 | 24.8% | 24.5% (20.6% to 29.0%) | yes |
+| 30-40% | 2,169 | 32 | 401 | 35.0% | 31.6% (27.0% to 36.2%) | yes |
+| 40-50% | 2,142 | 32 | 312 | 45.1% | 42.3% (36.8% to 47.7%) | yes |
+| 50-60% | 1,869 | 32 | 420 | 54.9% | 49.7% (44.6% to 54.0%) | yes |
+| 60-70% | 1,929 | 32 | 875 | 64.9% | 60.4% (57.4% to 63.8%) | yes |
+| 70-80% | 2,101 | 32 | 768 | 75.3% | 70.4% (67.4% to 73.9%) | yes |
+| 80-90% | 1,332 | 32 | 660 | 84.9% | 81.4% (78.4% to 84.3%) | yes |
+| 90-100% | 322 | 30 | 271 | 92.4% | 89.1% (84.7% to 92.2%) | yes |
 
 ## Where the error sits
 
-Stocks, one-day holds by starting day (UTC). Saturday and Sunday starts make 86% of all excess predicted liquidations:
+Stocks, one-day holds by starting day (UTC). Saturday and Sunday starts make 78% of all excess predicted liquidations:
 
 | Start | We said | Textbook | Really happened |
 |---|---|---|---|
-| Monday | 13.5% | 11.7% | 13.2% |
-| Tuesday | 13.9% | 12.0% | 12.6% |
-| Wednesday | 14.2% | 12.3% | 13.6% |
-| Thursday | 14.3% | 12.4% | 13.6% |
-| Friday | 14.5% | 12.6% | 12.6% |
-| Saturday | 14.3% | 12.5% | 1.5% |
-| Sunday | 13.9% | 12.1% | 3.0% |
+| Monday | 14.0% | 11.7% | 13.2% |
+| Tuesday | 14.4% | 12.0% | 12.6% |
+| Wednesday | 14.7% | 12.3% | 13.6% |
+| Thursday | 14.8% | 12.4% | 13.6% |
+| Friday | 15.0% | 12.6% | 12.6% |
+| Saturday | 14.8% | 12.5% | 1.5% |
+| Sunday | 14.4% | 12.1% | 3.0% |
 
 By days held:
 
 | | We said | Textbook | Really happened |
 |---|---|---|---|
-| Crypto, 1 day(s) | 13.5% | 14.4% | 12.9% |
-| Crypto, 7 day(s) | 33.3% | 34.7% | 33.6% |
-| Stocks, 1 day(s) | 14.1% | 12.2% | 10.0% |
-| Stocks, 7 day(s) | 27.5% | 28.2% | 28.2% |
+| Crypto, 1 day(s) | 14.0% | 14.4% | 12.9% |
+| Crypto, 7 day(s) | 34.1% | 34.7% | 33.6% |
+| Stocks, 1 day(s) | 14.6% | 12.2% | 10.0% |
+| Stocks, 7 day(s) | 28.1% | 28.2% | 28.2% |
+
+Coins, one-day holds by starting day (UTC), said → happened. The page counts every day the same; Saturdays were quieter than that, and BTC Mondays busier:
+
+| Start | BTC | 10 coins |
+|---|---|---|
+| Monday | 4.5% → 6.2% | 13.8% → 14.5% |
+| Tuesday | 4.6% → 4.6% | 14.0% → 13.2% |
+| Wednesday | 4.7% → 5.5% | 14.1% → 14.0% |
+| Thursday | 4.6% → 5.2% | 14.1% → 13.8% |
+| Friday | 4.7% → 5.8% | 14.1% → 14.0% |
+| Saturday | 4.7% → 2.0% | 14.1% → 9.7% |
+| Sunday | 4.6% → 2.9% | 14.0% → 11.2% |
 
 Engine error score minus textbook error score. Minus means the engine is better:
 
 | Class | Days | Side | 3x | 5x | 10x | 20x |
 |---|---|---|---|---|---|---|
 | crypto | 1 | long | -0.0000 | -0.0002 | -0.0007 | +0.0004 |
-| crypto | 1 | short | -0.0000 | -0.0001 | -0.0015 | -0.0018 |
+| crypto | 1 | short | -0.0000 | -0.0002 | -0.0008 | -0.0003 |
 | crypto | 7 | long | -0.0003 | -0.0012 | -0.0002 | -0.0000 |
-| crypto | 7 | short | -0.0000 | +0.0006 | +0.0005 | +0.0002 |
+| crypto | 7 | short | -0.0002 | -0.0002 | +0.0002 | +0.0003 |
 | stocks | 1 | long | -0.0000 | -0.0002 | +0.0032 | +0.0190 |
-| stocks | 1 | short | -0.0000 | +0.0000 | +0.0015 | +0.0073 |
+| stocks | 1 | short | -0.0000 | +0.0003 | +0.0039 | +0.0136 |
 | stocks | 7 | long | -0.0001 | +0.0002 | +0.0004 | +0.0044 |
-| stocks | 7 | short | -0.0004 | +0.0004 | +0.0012 | +0.0075 |
+| stocks | 7 | short | -0.0003 | +0.0001 | +0.0003 | +0.0057 |
 
 The textbook alone, crypto: passes all marks (ratio 1.09, worst bucket 7.9 points).
 The textbook alone, stocks: fails mark 2 only (ratio 1.16, worst bucket 13.1 points), so it does better than the engine there.
 
-**Low odds are understated.** Crypto positions we rated under 1%: 74,194. We said 0.16% on average; 0.70% were liquidated. The 10-point mark cannot see this, but a reader who takes "under 1%" as "safe" would be misled.
+## The page's own four assets
+
+The marks were fixed for whole classes, not for one asset. These lines apply the same rule to each asset alone. The stock lines are the held-back part, with the fix.
+Two judged groups miss: BTC at 70 to 80% was too high, on the cautious side. NVDA at 10 to 20% was too low, and the page prints a range there.
+
+| Asset | From | Positions | Weeks | Said | Happened | Error | Textbook error | Judged groups that miss |
+|---|---|---|---|---|---|---|---|---|
+| BTC | 2020-01-31 | 22,848 | 360 | 1,494 | 1,496 | 0.0474 | 0.0478 | **70-80%: said 73.4%, 56.6% happened** (83 positions, 51 weeks) |
+| NVDA | 2026-05-11 | 2,048 | 32 | 207 | 221 | 0.0605 | 0.0669 | **10-20%: said 15.9%, 25.9% happened** (81 positions, 30 weeks) |
+| MU | 2026-05-11 | 2,048 | 32 | 392 | 380 | 0.0843 | 0.0978 | none |
+| SOXL | 2026-06-12 | 1,752 | 28 | 550 | 535 | 0.1218 | 0.1436 | none |
+| NVDA, MU and SOXL | 2026-05-11 | 5,848 | 32 | 1,149 | 1,136 | 0.0872 | 0.1007 | none |
+
+## 24-hour stock holds, by weekday and hour of the start
+
+The engine spreads a day's share of the risk evenly over its 24 hours. The market does not: by Sunday evening UTC the next 24 hours hold almost all of Monday's session, and after Friday's close almost nothing is left.
+Said → happened, held-back part with the fix:
+
+| Start (UTC) | 00:00 | 06:00 | 12:00 | 18:00 |
+|---|---|---|---|---|
+| Monday | 14.2% → 15.2% | 14.5% → 15.4% | 14.8% → 15.1% | 15.3% → 14.8% |
+| Tuesday | 15.7% → 14.7% | 16.3% → 14.5% | 16.9% → 13.6% | 17.6% → 15.2% |
+| Wednesday | 18.2% → 16.1% | 18.0% → 16.6% | 17.7% → 16.4% | 17.5% → 17.1% |
+| Thursday | 17.4% → 16.1% | 17.2% → 17.1% | 17.0% → 17.2% | 16.8% → 15.3% |
+| Friday | 16.7% → 14.6% | 14.6% → 13.4% | 11.8% → 12.8% | 7.9% → 4.8% |
+| Saturday | 1.5% → 2.1% | 1.8% → 2.5% | 2.2% → 2.8% | 2.5% → 2.6% |
+| Sunday | 2.8% → 3.9% | 7.2% → 6.2% | 10.2% → 8.0% | 12.4% → 15.5% |
+
+Cut this finely, 128 groups were seen in at least 30 weeks and 11 of them are more than 10 points off:
+
+| Start (UTC) | We said | Said on average | Really happened | Positions | Weeks |
+|---|---|---|---|---|---|
+| Monday 00:00 | 10-20% | 14.8% | 26.1% | 142 | 31 |
+| Monday 00:00 | 70-80% | 74.1% | 63.4% | 93 | 32 |
+| Tuesday 12:00 | 30-40% | 35.5% | 23.1% | 117 | 31 |
+| Tuesday 12:00 | 70-80% | 75.9% | 65.3% | 101 | 31 |
+| Tuesday 18:00 | 50-60% | 54.3% | 40.4% | 99 | 30 |
+| Wednesday 00:00 | 50-60% | 54.3% | 42.2% | 109 | 30 |
+| Wednesday 00:00 | 70-80% | 76.3% | 64.4% | 104 | 30 |
+| Thursday 00:00 | 30-40% | 35.0% | 23.4% | 111 | 32 |
+| Friday 06:00 | 70-80% | 73.9% | 63.8% | 94 | 32 |
+| Friday 18:00 | 50-60% | 54.9% | 35.4% | 79 | 31 |
+| Sunday 18:00 | 10-20% | 14.7% | 29.2% | 137 | 31 |
+
+So many small groups give some misses by chance. The two evenings are different: the cause is known, and an independent check of every start hour on other code and the full history found the same direction (Sunday 15:00 to 22:00 too low, Friday 16:00 to 22:00 too high, other hours within 5 points).
+The page therefore does not call the 24-hour number tested on Friday from 16:00 and on Sunday from 15:00 until the end of that UTC day, and says which way it is off. The share was not changed: all prices so far have been looked at, so nothing is left to judge a new one on. The next test is written in [PROTOCOL-HOURS.md](PROTOCOL-HOURS.md).
+
+## Ranges printed on the page
+
+For low and very high odds the page prints a range, not the engine's number. **The ranges were chosen after the results were seen, so they are a safeguard, not a passed test.** Rule: what happened must lie inside, for every group seen in at least 30 weeks with 10 liquidations.
+`report.py` and `src/__tests__/printedRanges.test.ts` stop if new data or a changed range breaks it. Where the page prints a whole number, they stop if that number is clearly too low.
+
+| Positions | Hold | Engine says | Page prints | Said on average | Really happened (95% range) | Positions | Weeks | |
+|---|---|---|---|---|---|---|---|---|
+| BTC | 24 hours | under 5% | under 10% | 0.5% | 1.1% (0.9% to 1.3%) | 15,757 | 360 | |
+| BTC | 24 hours | 5 to 9% | 5 to 15% | 7.3% | 10.7% (8.5% to 13.4%) | 1,061 | 138 | |
+| BTC | 7 days | under 5% | under 10% | 0.8% | 2.3% (1.5% to 3.2%) | 1,340 | 347 | |
+| BTC | 7 days | 5 to 9% | 5 to 15% | 7.1% | 9.8% (5.0% to 15.4%) | 184 | 143 | |
+| 10 coins | 24 hours | under 5% | under 10% | 0.6% | 1.3% (1.1% to 1.5%) | 86,196 | 360 | |
+| 10 coins | 24 hours | 5 to 9% | 5 to 15% | 7.2% | 8.1% (7.2% to 9.1%) | 7,618 | 351 | |
+| 10 coins | 24 hours | 90% or more | over 80% | 90.9% | 81.7% (69.0% to 89.8%) | 93 | 17 | too small to judge |
+| 10 coins | 7 days | under 5% | under 10% | 1.2% | 3.8% (2.8% to 4.8%) | 5,526 | 352 | |
+| 10 coins | 7 days | 5 to 9% | 5 to 15% | 7.3% | 10.2% (8.3% to 12.1%) | 1,407 | 349 | |
+| 10 coins | 7 days | 90% or more | over 80% | 92.6% | 87.3% (83.9% to 90.4%) | 613 | 218 | |
+| NVDA, MU and SOXL | 24 hours | under 5% | under 10% | 0.5% | 0.8% (0.3% to 1.5%) | 3,218 | 32 | |
+| NVDA, MU and SOXL | 24 hours | 5 to 9% | 5 to 20% | 7.5% | 15.6% (6.8% to 25.2%) | 141 | 32 | |
+| NVDA, MU and SOXL | 24 hours | 10 to 19% | 10 to 25% | 15.2% | 23.1% (17.1% to 29.5%) | 286 | 32 | |
+| NVDA, MU and SOXL | 24 hours | 90% or more | over 80% | 91.0% | 84.0% (76.2% to 100.0%) | 25 | 8 | too small to judge |
+| NVDA, MU and SOXL | 7 days | under 5% | under 10% | 1.0% | 2.9% (0.0% to 6.1%) | 209 | 32 | too small to judge |
+| NVDA, MU and SOXL | 7 days | 5 to 9% | 5 to 20% | 6.5% | 3.8% (0.0% to 10.7%) | 26 | 21 | too small to judge |
+| NVDA, MU and SOXL | 7 days | 10 to 19% | 10 to 25% | 15.9% | 22.9% (14.8% to 32.4%) | 83 | 31 | |
+| NVDA, MU and SOXL | 7 days | 90% or more | over 80% | 93.4% | 89.3% (81.5% to 98.3%) | 56 | 24 | too small to judge |
+| 10 stocks and ETFs | 24 hours | under 5% | under 10% | 0.4% | 0.8% (0.4% to 1.2%) | 11,685 | 32 | |
+| 10 stocks and ETFs | 24 hours | 5 to 9% | 5 to 20% | 7.3% | 12.0% (6.9% to 17.2%) | 527 | 32 | |
+| 10 stocks and ETFs | 24 hours | 10 to 19% | 10 to 25% | 14.8% | 19.3% (15.3% to 24.0%) | 711 | 32 | |
+| 10 stocks and ETFs | 24 hours | 90% or more | over 80% | 91.0% | 84.0% (76.2% to 100.0%) | 25 | 8 | too small to judge |
+| 10 stocks and ETFs | 7 days | under 5% | under 10% | 0.8% | 2.1% (0.8% to 3.6%) | 896 | 32 | |
+| 10 stocks and ETFs | 7 days | 5 to 9% | 5 to 20% | 7.2% | 6.2% (2.6% to 10.2%) | 113 | 32 | too small to judge |
+| 10 stocks and ETFs | 7 days | 10 to 19% | 10 to 25% | 15.3% | 18.9% (13.1% to 25.2%) | 233 | 32 | |
+| 10 stocks and ETFs | 7 days | 90% or more | over 80% | 92.8% | 87.1% (81.8% to 93.5%) | 85 | 26 | too small to judge |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | under 5% | under 10% | 0.4% | 0.7% (0.4% to 1.1%) | 33,854 | 32 | |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | 5 to 9% | 5 to 20% | 7.3% | 9.8% (6.5% to 13.2%) | 1,735 | 32 | |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | 10 to 19% | 10 to 25% | 14.9% | 15.4% (12.3% to 18.3%) | 2,473 | 32 | |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | 90% or more | over 80% | 90.8% | 80.8% (65.0% to 88.3%) | 73 | 8 | too small to judge |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | under 5% | under 10% | 0.8% | 1.6% (0.6% to 2.7%) | 2,583 | 31 | |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | 5 to 9% | 5 to 20% | 7.0% | 6.0% (1.9% to 11.1%) | 336 | 31 | |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | 10 to 19% | 10 to 25% | 15.2% | 18.2% (14.2% to 22.3%) | 661 | 31 | |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | 90% or more | over 80% | 92.9% | 91.6% (87.4% to 93.9%) | 249 | 29 | too small to judge |
+
+**The ranges do not hold on Sunday evening.** For 24-hour stock holds from Sunday 18:00 UTC, 1.1% happened where the page prints "under 10%", but 21.2% where it prints "5 to 20%" and 29.2% where it prints "10 to 25%". In those hours the page says beside the number that it is too low.
+
+## Said and happened, by holding time
+
+This split was made **after** the results were seen, because the 0-10% group above hides a miss: it mixes holding times and most of its positions sit under 1%. It judges nothing and nothing was tuned with it.
+"Too low" means that the whole 95% range (blocks of 4 weeks) lies above what we said. The page quotes a rate only from at least 30 separate weeks and 10 liquidations; the other rows are marked.
+A reader who takes a low number as "safe" would be misled, so the page prints a range instead, with the rate that happened under it.
+
+Crypto:
+
+| Hold | We said | Positions | Separate weeks | Liquidated | Said on average | Really happened (95% range) | |
+|---|---|---|---|---|---|---|---|
+| 24 hours | under 1% | 69,113 | 360 | 407 | 0.2% | 0.6% (0.5% to 0.7%) | **too low** |
+| 24 hours | 1 to 4% | 17,083 | 360 | 739 | 2.5% | 4.3% (3.8% to 4.9%) | **too low** |
+| 24 hours | 5 to 9% | 7,618 | 351 | 619 | 7.2% | 8.1% (7.2% to 9.1%) |  |
+| 24 hours | 10 to 19% | 9,923 | 352 | 1,437 | 14.7% | 14.5% (13.2% to 15.7%) |  |
+| 24 hours | 20 to 29% | 6,877 | 328 | 1,469 | 24.7% | 21.4% (19.7% to 22.9%) |  |
+| 24 hours | 30 to 39% | 5,261 | 305 | 1,598 | 34.9% | 30.4% (28.5% to 32.4%) |  |
+| 24 hours | 40 to 49% | 5,240 | 306 | 1,976 | 44.9% | 37.7% (35.7% to 39.9%) |  |
+| 24 hours | 50 to 59% | 5,066 | 298 | 2,386 | 55.2% | 47.1% (45.0% to 49.2%) |  |
+| 24 hours | 60 to 69% | 5,329 | 317 | 3,014 | 65.0% | 56.6% (54.7% to 58.6%) |  |
+| 24 hours | 70 to 79% | 4,251 | 271 | 2,816 | 74.6% | 66.2% (64.0% to 68.4%) |  |
+| 24 hours | 80 to 89% | 1,570 | 93 | 1,190 | 84.2% | 75.8% (72.3% to 78.9%) |  |
+| 24 hours | 90% or more | 93 | 17 | 76 | 90.9% | 81.7% (69.0% to 89.8%) |  too small to quote |
+| 7 days | under 1% | 3,282 | 336 | 80 | 0.2% | 2.4% (1.5% to 3.4%) | **too low** |
+| 7 days | 1 to 4% | 2,244 | 352 | 130 | 2.7% | 5.8% (4.4% to 7.2%) | **too low** |
+| 7 days | 5 to 9% | 1,407 | 349 | 143 | 7.3% | 10.2% (8.3% to 12.1%) | **too low** |
+| 7 days | 10 to 19% | 1,895 | 351 | 284 | 14.7% | 15.0% (13.1% to 16.9%) |  |
+| 7 days | 20 to 29% | 1,478 | 338 | 366 | 24.8% | 24.8% (22.2% to 27.4%) |  |
+| 7 days | 30 to 39% | 1,257 | 328 | 442 | 34.8% | 35.2% (32.6% to 37.9%) |  |
+| 7 days | 40 to 49% | 1,261 | 331 | 493 | 44.9% | 39.1% (36.5% to 41.6%) |  |
+| 7 days | 50 to 59% | 1,271 | 336 | 677 | 55.2% | 53.3% (50.5% to 56.1%) |  |
+| 7 days | 60 to 69% | 1,458 | 317 | 902 | 65.0% | 61.9% (59.2% to 64.6%) |  |
+| 7 days | 70 to 79% | 1,394 | 332 | 996 | 75.2% | 71.4% (68.8% to 74.0%) |  |
+| 7 days | 80 to 89% | 1,758 | 345 | 1,444 | 85.2% | 82.1% (80.0% to 84.1%) |  |
+| 7 days | 90% or more | 613 | 218 | 535 | 92.6% | 87.3% (83.9% to 90.4%) |  |
+
+Stocks with the fix, held-back part:
+
+| Hold | We said | Positions | Separate weeks | Liquidated | Said on average | Really happened (95% range) | |
+|---|---|---|---|---|---|---|---|
+| 24 hours | under 1% | 9,997 | 32 | 28 | 0.1% | 0.3% (0.1% to 0.5%) | **too low** |
+| 24 hours | 1 to 4% | 1,688 | 32 | 60 | 2.2% | 3.6% (1.9% to 5.2%) |  |
+| 24 hours | 5 to 9% | 527 | 32 | 63 | 7.3% | 12.0% (6.9% to 17.2%) |  |
+| 24 hours | 10 to 19% | 711 | 32 | 137 | 14.8% | 19.3% (15.3% to 24.0%) | **too low** |
+| 24 hours | 20 to 29% | 667 | 32 | 162 | 25.0% | 24.3% (19.1% to 30.3%) |  |
+| 24 hours | 30 to 39% | 611 | 32 | 184 | 34.9% | 30.1% (26.5% to 34.7%) |  |
+| 24 hours | 40 to 49% | 612 | 32 | 256 | 44.9% | 41.8% (37.3% to 46.4%) |  |
+| 24 hours | 50 to 59% | 496 | 31 | 232 | 54.9% | 46.8% (40.4% to 51.0%) |  |
+| 24 hours | 60 to 69% | 441 | 32 | 255 | 64.6% | 57.8% (53.7% to 62.4%) |  |
+| 24 hours | 70 to 79% | 509 | 32 | 346 | 75.4% | 68.0% (64.1% to 72.2%) |  |
+| 24 hours | 80 to 89% | 270 | 26 | 210 | 84.9% | 77.8% (71.4% to 82.2%) |  too small to quote |
+| 24 hours | 90% or more | 25 | 8 | 21 | 91.0% | 84.0% (76.2% to 100.0%) |  too small to quote |
+| 7 days | under 1% | 656 | 32 | 5 | 0.2% | 0.8% (0.0% to 1.6%) |  too small to quote |
+| 7 days | 1 to 4% | 240 | 32 | 14 | 2.6% | 5.8% (2.6% to 9.3%) |  |
+| 7 days | 5 to 9% | 113 | 32 | 7 | 7.2% | 6.2% (2.6% to 10.2%) |  too small to quote |
+| 7 days | 10 to 19% | 233 | 32 | 44 | 15.3% | 18.9% (13.1% to 25.2%) |  |
+| 7 days | 20 to 29% | 175 | 32 | 42 | 24.2% | 24.0% (16.0% to 32.6%) |  |
+| 7 days | 30 to 39% | 77 | 27 | 32 | 34.7% | 41.6% (32.0% to 53.2%) |  too small to quote |
+| 7 days | 40 to 49% | 97 | 30 | 43 | 45.0% | 44.3% (35.5% to 54.2%) |  |
+| 7 days | 50 to 59% | 124 | 29 | 82 | 55.8% | 66.1% (55.8% to 73.1%) |  too small to quote |
+| 7 days | 60 to 69% | 153 | 31 | 93 | 65.6% | 60.8% (56.4% to 65.8%) |  |
+| 7 days | 70 to 79% | 202 | 32 | 146 | 74.6% | 72.3% (67.3% to 76.8%) |  |
+| 7 days | 80 to 89% | 197 | 32 | 156 | 85.1% | 79.2% (74.4% to 83.8%) |  |
+| 7 days | 90% or more | 85 | 26 | 74 | 92.8% | 87.1% (81.8% to 93.5%) |  too small to quote |
+
+Stocks, engine as shipped:
+
+| Hold | We said | Positions | Separate weeks | Liquidated | Said on average | Really happened (95% range) | |
+|---|---|---|---|---|---|---|---|
+| 24 hours | under 1% | 12,549 | 56 | 22 | 0.1% | 0.2% (0.1% to 0.3%) |  |
+| 24 hours | 1 to 4% | 2,664 | 56 | 54 | 2.2% | 2.0% (0.9% to 3.2%) |  |
+| 24 hours | 5 to 9% | 641 | 41 | 40 | 7.4% | 6.2% (3.0% to 9.2%) |  |
+| 24 hours | 10 to 19% | 1,021 | 51 | 130 | 14.9% | 12.7% (9.9% to 16.1%) |  |
+| 24 hours | 20 to 29% | 1,222 | 56 | 214 | 25.0% | 17.5% (14.4% to 20.8%) |  |
+| 24 hours | 30 to 39% | 1,171 | 55 | 250 | 35.0% | 21.3% (18.8% to 24.2%) |  |
+| 24 hours | 40 to 49% | 1,293 | 54 | 365 | 45.3% | 28.2% (25.3% to 31.5%) |  |
+| 24 hours | 50 to 59% | 761 | 46 | 234 | 54.6% | 30.7% (24.9% to 35.2%) |  |
+| 24 hours | 60 to 69% | 726 | 39 | 323 | 64.6% | 44.5% (40.8% to 48.1%) |  |
+| 24 hours | 70 to 79% | 723 | 35 | 392 | 75.9% | 54.2% (49.2% to 59.1%) |  |
+| 24 hours | 80 to 89% | 396 | 25 | 258 | 84.9% | 65.2% (59.3% to 69.4%) |  too small to quote |
+| 24 hours | 90% or more | 43 | 8 | 33 | 90.9% | 76.7% (65.0% to 100.0%) |  too small to quote |
+| 7 days | under 1% | 1,081 | 55 | 6 | 0.1% | 0.6% (0.1% to 1.2%) |  too small to quote |
+| 7 days | 1 to 4% | 314 | 55 | 17 | 2.6% | 5.4% (2.7% to 8.8%) | **too low** |
+| 7 days | 5 to 9% | 171 | 54 | 18 | 7.3% | 10.5% (5.4% to 16.1%) |  |
+| 7 days | 10 to 19% | 286 | 52 | 52 | 15.1% | 18.2% (12.8% to 23.8%) |  |
+| 7 days | 20 to 29% | 242 | 51 | 54 | 24.4% | 22.3% (15.0% to 29.3%) |  |
+| 7 days | 30 to 39% | 101 | 36 | 33 | 35.0% | 32.7% (22.2% to 41.2%) |  |
+| 7 days | 40 to 49% | 118 | 39 | 56 | 45.5% | 47.5% (37.3% to 56.6%) |  |
+| 7 days | 50 to 59% | 149 | 45 | 93 | 55.6% | 62.4% (54.7% to 68.6%) |  |
+| 7 days | 60 to 69% | 239 | 54 | 156 | 65.0% | 65.3% (60.9% to 70.2%) |  |
+| 7 days | 70 to 79% | 279 | 50 | 200 | 74.7% | 71.7% (67.0% to 76.5%) |  |
+| 7 days | 80 to 89% | 206 | 37 | 161 | 85.0% | 78.2% (72.7% to 83.2%) |  |
+| 7 days | 90% or more | 94 | 32 | 79 | 93.3% | 84.0% (73.7% to 91.2%) |  |
+
+## US market holidays
+
+The calendar knows weekdays only, so a holiday gets a normal weekday's share. Held-back stock positions with the fix:
+
+| Hold | We said | Really happened |
+|---|---|---|
+| 24 hours, over a holiday (5 holidays, 352 positions) | 16.7% | 4.0% |
+| 24 hours, all others | 12.2% | 12.0% |
+| 7 days, with a holiday inside | 31.7% | 31.4% |
+| 7 days, all others | 31.0% | 31.4% |
+
+The engine as shipped shows the same over all 11 holidays: 13.9% said, 2.5% happened. Five holidays are too few to measure a share for them, so none was added.
+The page shows a note beside the number and does not call it tested. Holiday dates (sourced): [NYSE](https://www.nyse.com/trade/hours-calendars).
 
 ## Prices used, and what they can miss
 
@@ -317,17 +525,31 @@ The textbook alone, stocks: fails mark 2 only (ratio 1.16, worst bucket 13.1 poi
 
 ## Does the page use the tested recipe
 
-`src/__tests__/calibrationGate.test.ts` runs with every web test and before every release. It feeds past hourly prices to the page's own price, volatility, calendar and engine code, and compares the chances with the scored predictions on 736 past positions (BTC, NVDA, MU, SOXL). They must match within sampling noise. The same check rejects the old typed-in volatility. `gate_fixture.py` writes its data.
+`src/__tests__/calibrationGate.test.ts` runs with every web test and before every release. It takes 736 past positions (BTC, NVDA, MU, SOXL), feeds the page's own price, volatility, calendar and engine code an artificial price path with each position's tested volatility, and compares the chances with the scored predictions. They must match within sampling noise. The same check rejects the old typed-in volatility. `gate_fixture.py` writes its data; it holds no market prices.
 
-The page differs from the test in one input. It uses the marked live funding rate; the test used the average rate of the 24 hours before the start.
+The page differs from the test in one input. It uses one venue's live funding rate; the test used the average rate of the 24 hours before the start.
+
+Stock funding is charged per trading day, in the test and on the page: a 24-hour hold pays 1/252 of the yearly rate, not 1/365, so 45% more than it should. It was left as tested. At a funding rate of -135% a year it moves a 20x SOXL short by about 1 point.
 
 ## Corrections made after results were first seen
 
 1. **SNDK stock split.** SNDK split 8 for 1 on 2026-11-20 (sourced: [SEC 8-K](https://www.sec.gov/Archives/edgar/data/0002023554/000162828026068243/sndk-20261029.htm)); the mark price went from 736.99 to 92.12 in one minute. The first scoring read that as a crash. It changed 3 outcome flags and 34 volatility inputs, all SNDK.
    - Stocks as shipped, before: error 0.0792 against textbook 0.0754, ratio 1.32, fail on all marks. After: fail on all marks.
-   - Fix on held-back stocks, before: error 0.0740, ratio 1.04, **failed mark 2** because the 80-90% bucket said 85.2% and 74.6% happened. After: passes. With SNDK left out completely: passes (ratio 1.01, worst bucket 6.5 points). The fix itself was not changed.
+   - Fix on held-back stocks, before: error 0.0740, ratio 1.04, **failed mark 2** because the 80-90% bucket said 85.2% and 74.6% happened. After: passes. With SNDK left out completely: passes (ratio 1.04, worst bucket 7.2 points). The fix itself was not changed.
    - `FIX.md` was written before this correction, so its weekday figures differ slightly from the tables here.
 2. **Old-page rival.** The first scoring gave the textbook trailing volatility. The protocol says the same volatility, so it now gets the page's. BTC then passes mark 1 and still fails mark 2.
+
+3. **Short distance.** The engine measured a short's distance to liquidation as `(1/L - m) / (1 - m)`. The venue's rule, used for the outcomes from the start, is `(1/L - m) / (1 + m)`. So shorts had too much room and their odds were up to 3 points too low.
+   The engine was corrected on 2026-12-24 and all short predictions were asked again with the same seeds. Long predictions did not change. No result went from pass to fail or back:
+
+   | Test | Error before → after | Said before → after | Happened | Worst judged group before → after |
+   |---|---|---|---|---|
+   | Crypto | 0.0832 → 0.0834 | 24,975 → 25,846 | 24,219 | 6.6 → 7.3 |
+   | Stocks as shipped | 0.0760 → 0.0769 | 4,171 → 4,307 | 3,240 | 15.9 → 18.9 |
+   | Stocks with the fix | 0.0708 → 0.0708 | 2,685 → 2,771 | 2,692 | 5.8 → 6.6 |
+   | Stocks, other hours | 0.0707 → 0.0709 | 8,202 → 8,472 | 8,181 | 4.2 → 5.2 |
+   | Crypto, 20 days | 0.1735 → 0.1731 | 3,280 → 3,339 | 3,316 | 7.1 → 6.8 |
+   | Crypto, 60 days | 0.1903 → 0.1885 | 1,437 → 1,454 | 1,453 | 20.2 → 16.8 |
 
 ## Limits
 
@@ -335,10 +557,10 @@ The page differs from the test in one input. It uses the marked live funding rat
 - Margin rules are today's. Older ones were not found.
 - One week counts as one sample. Volatility errors can last longer than a week, so ranges use blocks of 4 weeks.
 - 32 held-back weeks is a short test for the stock fix. It contains a chip slump but no single-day market crash.
-- US market holidays are not in the calendar. A 1-day hold over one gets a normal weekday's share, which is too much.
+- US market holidays, early closes and the hours of a trading day are not in the calendar, see above.
+- Only Lighter's maintenance margins were tested. The page's venue table uses the same engine with each venue's own margin; those chances were not compared with past prices.
 - Stocks were not tested at 20 and 60 days: 13 months hold too few separate periods.
 - DRAM ETF was excluded as Korea-linked: 45 to 49% Samsung and SK Hynix (sourced: [StockAnalysis](https://stockanalysis.com/etf/dram/holdings/), [Nasdaq](https://nasdaq.com/articles/meet-roundhill-etf-26-its-assets-parked-micron-technology-stock)).
-- The engine's short-side distance divides by `1 - m`; the venue's rule divides by `1 + m`. The effect is small and was left in, since the engine had to stay unmodified.
 
 ## Rebuild
 

@@ -321,6 +321,11 @@ describe('liveVenues funding annualization, outlier detection, and freshness', (
     expect(longByVenue.RISEx.fundingTag).toBe('lowest');
     expect(selectRefFundingAprPct(longRows)).toBeCloseTo(1.3, 4);
 
+    // Three minutes old: no longer live, so no ranking and no reference rate either.
+    const stale = evaluateVenues('BTC', 5, false, 'LONG', feeds, t0 + 3 * 60_000);
+    expect(stale.every((r) => r.fundingTag === null)).toBe(true);
+    expect(selectRefFundingAprPct(stale)).toBeNull();
+
     // Every reading expired: no ranking and no reference rate.
     const expired = evaluateVenues('BTC', 5, false, 'LONG', feeds, t0 + 11 * 60_000);
     expect(expired.every((r) => r.fundingTag === null)).toBe(true);
@@ -365,6 +370,23 @@ describe('liveVenues funding annualization, outlier detection, and freshness', (
     );
     expect(formatVenueSourceLine(mixed, 'ko')).toBe(
       '펀딩: 3곳 실시간 (14:25 KST), RISEx 스냅샷 2026-12-18',
+    );
+
+    // Readings a few minutes old are named as such and never counted as live.
+    const stale = summarizeVenueSources([
+      { venue: 'Pacifica', listed: true, freshness: 'live', fetchedAtMs: tKst },
+      { venue: 'Arcus', listed: true, freshness: 'stale', fetchedAtMs: tKst - 180_000 },
+      { venue: 'RISEx', listed: true, freshness: 'snapshot', fetchedAtMs: null },
+    ]);
+    expect(formatVenueSourceLine(stale, 'en')).toBe(
+      'Funding: 1 live (14:25 KST), Arcus a few minutes old, RISEx snapshot 2026-12-18',
+    );
+    const noneLive = summarizeVenueSources([
+      { venue: 'Arcus', listed: true, freshness: 'stale', fetchedAtMs: tKst },
+      { venue: 'RISEx', listed: true, freshness: 'snapshot', fetchedAtMs: null },
+    ]);
+    expect(formatVenueSourceLine(noneLive, 'ko')).toBe(
+      '펀딩: Arcus 몇 분 전 값, RISEx 스냅샷 2026-12-18',
     );
 
     const allLive = summarizeVenueSources([

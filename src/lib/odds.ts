@@ -1,5 +1,12 @@
+import calibration from '../data/calibration.json';
+import type { AssetId } from '../data/markets';
+import printedRanges from '../data/printedRanges.json';
+import { LAST_LISTED_YEAR, US_MARKET_HOLIDAYS } from '../data/usMarketHolidays';
 import type { VolatilityView } from './volatility';
-import type { LiquidationOdds } from './wasmRisk';
+import { ENGINE_CLOCK, type LiquidationOdds } from './wasmRisk';
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 
 /** Multipliers a reader can try. Only `measured` was tested. */
 export const VOLATILITY_CHOICES = {
@@ -9,13 +16,25 @@ export const VOLATILITY_CHOICES = {
 } as const;
 export type VolatilityChoice = keyof typeof VOLATILITY_CHOICES;
 
+export type HoldDays = 1 | 7;
+
 /** Why the chances on screen are, or are not, the ones that were tested. */
 export type OddsBasis =
   | 'tested'
   | 'whatIf'
   | 'oldVolatility'
   | 'entryMargin'
-  | 'noFunding';
+  | 'noFunding'
+  | 'holiday'
+  | 'unlistedYear'
+  | 'weekendHours';
+
+/** Something the engine's weekday calendar does not know about a holding time. Stocks only. */
+export type CalendarGap =
+  | { kind: 'holiday'; date: string }
+  | { kind: 'unlistedYear' }
+  | { kind: 'fridayHours' }
+  | { kind: 'sundayHours' };
 
 export interface OddsView extends LiquidationOdds {
   volatility: VolatilityView;
@@ -24,7 +43,39 @@ export interface OddsView extends LiquidationOdds {
   choice: VolatilityChoice;
   /** Yearly funding used, in percent. Null when funding was left out. */
   fundingAprPct: number | null;
+  gaps: Record<HoldDays, CalendarGap | null>;
   basis: OddsBasis;
+}
+
+/** Yearly volatility the chances were calculated with, as a decimal. */
+export function usedVolatility(odds: Pick<OddsView, 'volatility' | 'choice'>): number {
+  return odds.volatility.annualVol * VOLATILITY_CHOICES[odds.choice];
+}
+
+/**
+ * What the weekday calendar gets wrong between `startMs` and `days` later.
+ * A holiday is its UTC day, the unit of the measured weekday shares. The Friday and Sunday hours are the ones
+ * in which the 24-hour stock number missed in the test, because a day's share is spread evenly over its hours.
+ */
+export function calendarGap(
+  asset: AssetId,
+  startMs: number,
+  days: HoldDays,
+): CalendarGap | null {
+  if (!ENGINE_CLOCK[asset].hasMarketHours) return null;
+  const endMs = startMs + days * DAY_MS;
+  const date = US_MARKET_HOLIDAYS.find((day) => {
+    const holidayMs = Date.parse(`${day}T00:00:00Z`);
+    return startMs < holidayMs + DAY_MS && endMs > holidayMs;
+  });
+  if (date) return { kind: 'holiday', date };
+  if (endMs > Date.UTC(LAST_LISTED_YEAR + 1, 0, 1)) return { kind: 'unlistedYear' };
+  if (days === 1) {
+    const start = new Date(startMs);
+    if (start.getUTCDay() === 5 && start.getUTCHours() >= 16) return { kind: 'fridayHours' };
+    if (start.getUTCDay() === 0 && start.getUTCHours() >= 15) return { kind: 'sundayHours' };
+  }
+  return null;
 }
 
 export function resolveOddsBasis(input: {
@@ -32,10 +83,56 @@ export function resolveOddsBasis(input: {
   volatilityIsOld: boolean;
   entryMargin: boolean;
   fundingIncluded: boolean;
+  gaps: Record<HoldDays, CalendarGap | null>;
 }): OddsBasis {
   if (input.choice !== 'measured') return 'whatIf';
   if (input.volatilityIsOld) return 'oldVolatility';
   if (input.entryMargin) return 'entryMargin';
   if (!input.fundingIncluded) return 'noFunding';
+  // The 24 hours are part of the 7 days, so a holiday or an unlisted year always shows in the latter.
+  if (input.gaps[7]) return input.gaps[7].kind === 'unlistedYear' ? 'unlistedYear' : 'holiday';
+  if (input.gaps[1]) return 'weekendHours';
   return 'tested';
+}
+
+/** What the page prints for a chance: both ends are equal for a plain number. */
+export interface PrintedChance {
+  from: number;
+  to: number;
+}
+
+/** Where the test showed that an exact number would be wrong, a range is printed that holds what happened. */
+export function printedChance(asset: AssetId, pct: number): PrintedChance {
+  const kind = ENGINE_CLOCK[asset].hasMarketHours ? 'stocks' : 'crypto';
+  const range = printedRanges[kind].find((r) => pct >= r.from && pct < r.below);
+  if (range) return { from: range.print[0], to: range.print[1] };
+  const whole = Math.round(pct);
+  return { from: whole, to: whole };
+}
+
+export type ChanceLevel = 'under10' | 'from10' | 'from30';
+
+/** Colour follows the highest value printed, so a range never looks milder than its upper end. */
+export function chanceLevel({ to, from }: PrintedChance): ChanceLevel {
+  if (from === 0 && to === 10) return 'under10';
+  return to < 30 ? 'from10' : 'from30';
+}
+
+export type ChanceNote =
+  | { kind: 'rate'; happenedPct: number }
+  | { kind: 'few' }
+  | { kind: 'untested' }
+  | CalendarGap;
+
+/** The line under a chance: what the calendar misses, or what happened to similar positions in the test. */
+export function chanceNote(asset: AssetId, odds: OddsView, days: HoldDays): ChanceNote {
+  const gap = odds.gaps[days];
+  if (gap) return gap;
+  const methodTested = ['tested', 'holiday', 'unlistedYear', 'weekendHours'].includes(odds.basis);
+  if (!methodTested) return { kind: 'untested' };
+  const pct = days === 1 ? odds.within24hPct : odds.within7dPct;
+  const groups =
+    calibration.byHold[ENGINE_CLOCK[asset].hasMarketHours ? 'stocksNow' : 'crypto'][days];
+  const group = groups.filter((g) => pct >= g.from).pop()!;
+  return group.enough ? { kind: 'rate', happenedPct: group.happened } : { kind: 'few' };
 }

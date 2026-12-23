@@ -9,8 +9,22 @@ interface Group {
   judged: boolean;
 }
 
+interface HoldGroup {
+  from: number;
+  said: number;
+  happened: number;
+  enough: boolean;
+  low: boolean;
+}
+
 const count = (n: number) => n.toLocaleString('en-US');
 const whole = (pct: number) => `${Math.round(pct)}%`;
+const oneDecimal = (group: HoldGroup) => `${group.happened.toFixed(1)}%`;
+const { byHold } = calibration;
+/** The rows that replace a single 0-10% row, which hid how low these chances were. */
+const LOW_ROWS = ([1, 7] as const).flatMap((days) => [0, 1, 5].map((from) => ({ days, from })));
+const holdGroup = (kind: keyof typeof byHold, days: 1 | 7, from: number): HoldGroup =>
+  byHold[kind][days].find((group) => group.from === from)!;
 
 function GroupCell({ group }: { group: Group }) {
   const isMiss = group.miss && group.judged;
@@ -25,9 +39,25 @@ function GroupCell({ group }: { group: Group }) {
   );
 }
 
+function LowCell({ group }: { group: HoldGroup }) {
+  return (
+    <td
+      className={`py-1.5 pl-1.5 text-right whitespace-nowrap ${group.enough && group.low ? 'font-semibold risk-caution-text' : 'text-ink'}`}
+    >
+      {group.enough ? (
+        <>
+          {group.low && '▲ '}
+          {group.said.toFixed(1)} → {group.happened.toFixed(1)}
+        </>
+      ) : (
+        '-'
+      )}
+    </td>
+  );
+}
+
 export function AccuracyCard({ copy }: { copy: CopyDict }) {
-  const { crypto, stocksBefore, stocksNow, crypto20d, crypto60d, oldPage, under1 } =
-    calibration;
+  const { crypto, stocksBefore, stocksNow, crypto20d, crypto60d, oldPage } = calibration;
   const text = copy.accuracy;
 
   const findings: [string, string][] = [
@@ -53,7 +83,13 @@ export function AccuracyCard({ copy }: { copy: CopyDict }) {
     ],
     [
       text.lowHead,
-      text.low(`${under1.said.toFixed(2)}%`, `${under1.happened.toFixed(2)}%`),
+      text.low({
+        cryptoWeekUnder1: oneDecimal(holdGroup('crypto', 7, 0)),
+        cryptoWeek5to9: oneDecimal(holdGroup('crypto', 7, 5)),
+        stocksDay5to9: oneDecimal(holdGroup('stocksNow', 1, 5)),
+        stocksDay10to19: oneDecimal(holdGroup('stocksNow', 1, 10)),
+        cryptoWeek90up: whole(holdGroup('crypto', 7, 90).happened),
+      }),
     ],
     [
       text.longHead,
@@ -108,22 +144,34 @@ export function AccuracyCard({ copy }: { copy: CopyDict }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-divider">
-          {crypto.groups.map((group, i) => (
+          {LOW_ROWS.map(({ days, from }) => (
+            <tr key={`${days}-${from}`} data-low-row={`${days}-${from}`}>
+              <th className="py-1.5 text-left font-medium text-[#4E5968] whitespace-nowrap">
+                {text.splitLabel(days, from === 0 ? text.under1 : from === 1 ? '1-4%' : '5-9%')}
+              </th>
+              <LowCell group={holdGroup('crypto', days, from)} />
+              <LowCell group={holdGroup('stocksBefore', days, from)} />
+              <LowCell group={holdGroup('stocksNow', days, from)} />
+            </tr>
+          ))}
+          {crypto.groups.slice(1).map((group, i) => (
             <tr key={group.said}>
               <th className="py-1.5 text-left font-medium text-[#4E5968] whitespace-nowrap">
-                {i * 10}-{i * 10 + 10}%
+                {i * 10 + 10}-{i * 10 + (i === 8 ? 20 : 19)}%
               </th>
               <GroupCell group={group} />
-              <GroupCell group={stocksBefore.groups[i]} />
-              <GroupCell group={stocksNow.groups[i]} />
+              <GroupCell group={stocksBefore.groups[i + 1]} />
+              <GroupCell group={stocksNow.groups[i + 1]} />
             </tr>
           ))}
         </tbody>
       </table>
 
       <div className="flex flex-col gap-1 pt-2 border-t border-divider text-[12px] leading-[18px] text-[#4E5968]">
+        <p>{text.splitNote}</p>
         <p>{text.missNote}</p>
         <p>{text.limits}</p>
+        <p>{text.dataCredit}</p>
         <a
           href={`${GITHUB_REPO_URL}/blob/main/research/calibration/REPORT.md`}
           target="_blank"

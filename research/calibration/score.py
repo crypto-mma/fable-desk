@@ -11,6 +11,13 @@ MARKETS = json.loads((HERE / "markets.json").read_text())["markets"]
 LEVERAGES = (3, 5, 10, 20)
 EDGES = np.linspace(0, 1, 11)
 DRAWS, BLOCK, MIN_WEEKS = 2000, 4, 30
+TENTHS = [round(x / 10, 1) for x in range(1, 11)]
+SPLIT = [0, 0.01, 0.05] + TENTHS   # the groups the page's accuracy table uses; 0-10% is cut in three because it hid a miss
+PRINTED = [0, 0.05] + TENTHS       # the groups for which the page chooses between a range and a plain number
+MIN_HITS = 10
+# US market holidays inside the stock test (sourced: nyse.com/trade/hours-calendars).
+HOLIDAYS = ("2025-11-27", "2025-12-25", "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03",
+            "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26")
 
 
 def textbook(vol, years, lev, mm, side):
@@ -110,6 +117,36 @@ def evaluate(t, model, rivals=("textbook",), block=BLOCK):
         gap={k: dict(diff=float(brier[model] - brier[k]), range=rng95(boot[model] - boot[k])) for k in brier if k != model},
         predicted=float(p.sum()), real=int(y.sum()), ratio=float(ratio), ratio_range=rng95((use @ by_week(p)) / (use @ by_week(y))),
         buckets=buckets, marks=marks, passed=all(marks.values()) if None not in marks.values() else False)
+
+
+def by_hold(t, model, edges=SPLIT):
+    """Said and happened per holding time. This split was made after the results were seen, so it judges nothing.
+
+    enough: at least 30 separate weeks and 10 liquidations. low: the whole 95% range lies above what we said.
+    """
+    weeks = np.arange(t.week.min(), t.week.max() + 1)
+    use = draws(weeks)
+    out = {}
+    for days, x in t.groupby("days"):
+        out[int(days)] = groups = []
+        for start, end in zip(edges, edges[1:]):
+            g = x[(x[model] >= start) & ((x[model] < end) | (end == 1))]
+            if g.empty:
+                continue
+            wk = (g.week - weeks[0]).to_numpy()
+            n, y = np.bincount(wk, minlength=len(weeks)), np.bincount(wk, g.hit.to_numpy(float), len(weeks))
+            with np.errstate(invalid="ignore", divide="ignore"):
+                spread = [float(v) for v in np.nanpercentile((use @ y) / (use @ n), [2.5, 97.5])]
+            said, hits, seen = float(g[model].mean()), int(g.hit.sum()), int((n > 0).sum())
+            groups.append(dict(start=start, end=end, rows=len(g), weeks=seen, hits=hits, predicted=said, real=hits / len(g), range=spread,
+                               enough=seen >= MIN_WEEKS and hits >= MIN_HITS, low=spread[0] > said))
+    return out
+
+
+def over_holiday(t):
+    """True where a hold covers a US market holiday."""
+    start, days = pd.to_datetime(t.start), pd.to_timedelta(t.days, unit="D")
+    return np.logical_or.reduce([(start <= d) & (d < start + days) for d in pd.to_datetime(list(HOLIDAYS))])
 
 
 def fixed_table(cls):

@@ -80,3 +80,7 @@ One fix, same recipe for both classes, tuned only on the earlier part, judged on
 - Lighter's margin rules are today's; past values are not public here.
 - The page's hand-typed volatilities were set around 2026-12-18, so arm B has seen the period it is tested on.
 - The engine uses `(1/L - m) / (1 - m)` for shorts; the venue's formula divides by `1 + m`. The outcome uses the venue's.
+
+## Added later
+
+2026-12-24, after the results: the last point above no longer holds. The engine now uses the venue's formula for shorts, and all short predictions were made again. Scores before and after: `DETAILS.md`, correction 3. No rule above was changed.

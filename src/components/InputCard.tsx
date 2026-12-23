@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { ASSETS, type AssetId, type Direction } from '../data/markets';
 import type { CopyDict } from '../lib/i18n';
 import { VOLATILITY_CHOICES, type VolatilityChoice } from '../lib/odds';
-import { sanitizeCapital } from '../lib/urlState';
+import { MAX_CAPITAL_USD, readAmount, readTypedAmount, sanitizeCapital } from '../lib/urlState';
 
 interface InputCardProps {
   asset: AssetId;
@@ -16,6 +16,8 @@ interface InputCardProps {
   entryPriceUsd: number | null;
   riskBudgetUsd: number;
   impliedLeverage: number;
+  /** Maintenance margin behind the headline chance, as a decimal. */
+  refMm: number;
   volChoice: VolatilityChoice;
   /** Measured yearly volatility as a decimal, null while it loads. */
   annualVol: number | null;
@@ -33,6 +35,40 @@ interface InputCardProps {
   onIncludeFundingToggle: () => void;
 }
 
+type Tab = 'leverage' | 'risk';
+
+/** Puts each label where the slider's thumb stands at that value. The thumb is 22px wide. */
+function SliderLabels({
+  min,
+  max,
+  values,
+  unit,
+}: {
+  min: number;
+  max: number;
+  values: number[];
+  unit: string;
+}) {
+  return (
+    <div className="relative h-4 text-[12px] leading-4 font-medium text-secondary tabular-nums">
+      {values.map((value) => {
+        const at = (value - min) / (max - min);
+        return (
+          <span
+            key={value}
+            data-slider-label={value}
+            className="absolute -translate-x-1/2"
+            style={{ left: `calc(11px + (100% - 22px) * ${at.toFixed(4)})` }}
+          >
+            {value}
+            {unit}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 export function InputCard({
   asset,
   direction,
@@ -45,6 +81,7 @@ export function InputCard({
   entryPriceUsd,
   riskBudgetUsd,
   impliedLeverage,
+  refMm,
   volChoice,
   annualVol,
   includeFunding,
@@ -60,21 +97,27 @@ export function InputCard({
   onVolChoiceChange,
   onIncludeFundingToggle,
 }: InputCardProps) {
-  const [activeTab, setActiveTab] = useState<'leverage' | 'risk'>('leverage');
+  const [activeTab, setActiveTab] = useState<Tab>('leverage');
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ leverage: null, risk: null });
   const [capitalText, setCapitalText] = useState<string>(
     capitalUsd.toLocaleString('en-US'),
   );
   const [isFocused, setIsFocused] = useState(false);
+  const [capitalUnreadable, setCapitalUnreadable] = useState(false);
+  /** The commas in the field were written by this page, not typed. */
+  const ownCommas = useRef(true);
   const [entryPriceText, setEntryPriceText] = useState<string>(
     entryPriceUsd !== null ? String(entryPriceUsd) : '',
   );
   const [advancedOpen, setAdvancedOpen] = useState<boolean>(variationalTrap);
 
   useEffect(() => {
-    if (!isFocused) {
+    // An amount that cannot be read stays in the field next to the hint.
+    if (!isFocused && !capitalUnreadable) {
       setCapitalText(capitalUsd.toLocaleString('en-US'));
+      ownCommas.current = true;
     }
-  }, [capitalUsd, isFocused]);
+  }, [capitalUsd, isFocused, capitalUnreadable]);
 
   useEffect(() => {
     if (variationalTrap) {
@@ -82,9 +125,26 @@ export function InputCard({
     }
   }, [variationalTrap]);
 
+  const handleCapitalText = (raw: string) => {
+    const commas = (text: string) => text.split(',').length;
+    if (commas(raw) > commas(capitalText)) ownCommas.current = false;
+    setCapitalText(raw);
+    const amount = readTypedAmount(raw, ownCommas.current);
+    setCapitalUnreadable(amount === null);
+    if (amount !== 'unfinished') onCapitalChange(sanitizeCapital(amount ?? 0));
+  };
+
+  const handleTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next: Tab = activeTab === 'leverage' ? 'risk' : 'leverage';
+    setActiveTab(next);
+    tabRefs.current[next]?.focus();
+  };
+
   const fundingApr = refFundingAprPct ?? 0;
-  const clampedFunding = Math.abs(fundingApr) > 200;
-  const formattedFundingApr = `${fundingApr >= 0 ? '+' : ''}${Math.min(200, Math.max(-200, fundingApr)).toFixed(1)}%`;
+  const formattedFundingApr = `${fundingApr >= 0 ? '+' : ''}${fundingApr.toFixed(1)}%`;
+  const formattedMm = `${(refMm * 100).toFixed(1)}%`;
   const maxLeverageMmEnabled = !variationalTrap;
   const showTrapDelta =
     variationalSafeLiqDistancePct !== null &&
@@ -151,7 +211,7 @@ export function InputCard({
                     : 'py-2 rounded-lg text-[14px] font-semibold text-secondary hover:text-ink border border-transparent transition-colors'
                 }
               >
-                {dir}
+                {copy.directionNames[dir]}
               </button>
             );
           })}
@@ -179,23 +239,32 @@ export function InputCard({
             onFocus={() => {
               setIsFocused(true);
               // Rewriting the text here would drop the browser's select-all on Tab.
-              if (capitalUsd === 0) setCapitalText('');
+              if (capitalUsd === 0 && !capitalUnreadable) setCapitalText('');
             }}
-            onChange={(e) => {
-              const raw = e.target.value;
-              setCapitalText(raw);
-              onCapitalChange(sanitizeCapital(raw));
-            }}
+            onChange={(e) => handleCapitalText(e.target.value)}
             onBlur={() => {
               setIsFocused(false);
-              setCapitalText(capitalUsd.toLocaleString('en-US'));
+              if (readTypedAmount(capitalText, ownCommas.current) === 'unfinished') {
+                setCapitalUnreadable(true);
+                onCapitalChange(0);
+              }
             }}
+            aria-invalid={capitalUnreadable}
+            aria-describedby="capital-hint"
             className="w-full min-w-0 bg-transparent border-none p-0 text-[36px] sm:text-[40px] leading-none font-bold tracking-tight text-ink tabular-nums focus:outline-none focus:ring-0"
           />
         </div>
-        {capitalUsd === 0 && (
-          <p className="text-[12px] leading-4 text-[#4E5968]">
-            {copy.capitalZeroHint}
+        {(capitalUsd === 0 || capitalUsd === MAX_CAPITAL_USD) && (
+          <p
+            id="capital-hint"
+            data-testid="capital-hint"
+            className={`text-[12px] leading-4 ${capitalUnreadable ? 'font-semibold risk-caution-text' : 'text-[#4E5968]'}`}
+          >
+            {capitalUnreadable
+              ? copy.amountUnreadable
+              : capitalUsd === 0
+                ? copy.capitalZeroHint
+                : copy.capitalLimitHint}
           </p>
         )}
       </div>
@@ -209,8 +278,13 @@ export function InputCard({
           <button
             type="button"
             role="tab"
+            ref={(el) => {
+              tabRefs.current.leverage = el;
+            }}
             aria-selected={activeTab === 'leverage'}
+            tabIndex={activeTab === 'leverage' ? 0 : -1}
             onClick={() => setActiveTab('leverage')}
+            onKeyDown={handleTabKey}
             className={
               activeTab === 'leverage'
                 ? 'py-2 rounded-lg text-[14px] font-semibold bg-accent text-white transition-colors'
@@ -222,8 +296,13 @@ export function InputCard({
           <button
             type="button"
             role="tab"
+            ref={(el) => {
+              tabRefs.current.risk = el;
+            }}
             aria-selected={activeTab === 'risk'}
+            tabIndex={activeTab === 'risk' ? 0 : -1}
             onClick={() => setActiveTab('risk')}
+            onKeyDown={handleTabKey}
             className={
               activeTab === 'risk'
                 ? 'py-2 rounded-lg text-[14px] font-semibold bg-accent text-white transition-colors'
@@ -257,12 +336,7 @@ export function InputCard({
               onChange={(e) => onLeverageChange(Number(e.target.value))}
               className="fable-slider my-1.5"
             />
-            <div className="flex justify-between text-[12px] font-medium text-secondary tabular-nums">
-              <span>1x</span>
-              <span>5x</span>
-              <span>10x</span>
-              <span>20x</span>
-            </div>
+            <SliderLabels min={1} max={20} values={[1, 5, 10, 20]} unit="x" />
           </div>
         ) : (
           <div className="flex flex-col gap-2 pt-1">
@@ -287,12 +361,7 @@ export function InputCard({
               onChange={(e) => onRiskPctChange(Number(e.target.value))}
               className="fable-slider my-1.5"
             />
-            <div className="flex justify-between text-[12px] font-medium text-secondary tabular-nums">
-              <span>1%</span>
-              <span>2%</span>
-              <span>5%</span>
-              <span>8%</span>
-            </div>
+            <SliderLabels min={1} max={8} values={[1, 2, 5, 8]} unit="%" />
             <p className="text-[12px] leading-4 text-[#4E5968] tabular-nums pt-0.5">
               {copy.riskBudgetCaption(
                 `$${Math.round(riskBudgetUsd).toLocaleString('en-US')}`,
@@ -336,7 +405,7 @@ export function InputCard({
         </summary>
 
         <div className="pt-4 flex flex-col gap-4">
-          {/* Calculate with max-leverage MM (Default ON = safe; OFF = 0.5/L trap) */}
+          {/* ON: the tested maintenance margin. OFF: half of the starting margin, 0.5 / leverage */}
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-1 min-w-0">
               <span className="text-[13px] font-semibold text-ink">
@@ -350,8 +419,8 @@ export function InputCard({
                 }
               >
                 {variationalTrap
-                  ? copy.variationalDescTrap
-                  : copy.variationalDescSafe}
+                  ? copy.marginDescHalf(formattedMm, leverage)
+                  : copy.marginDescTested(formattedMm)}
               </p>
             </div>
             <button
@@ -443,11 +512,7 @@ export function InputCard({
                 {includeFunding
                   ? refFundingAprPct === null
                     ? copy.fundingDragDescNoLive
-                    : copy.fundingDragDescOn(
-                        formattedFundingApr,
-                        clampedFunding,
-                        direction,
-                      )
+                    : copy.fundingDragDescOn(formattedFundingApr, direction)
                   : copy.fundingDragDescOff}
               </p>
             </div>
@@ -495,19 +560,15 @@ export function InputCard({
                 onChange={(e) => {
                   const raw = e.target.value;
                   setEntryPriceText(raw);
-                  const cleaned = raw.replace(/[^0-9.]/g, '');
-                  const parsed = Number(cleaned);
-                  if (!cleaned || !Number.isFinite(parsed) || parsed <= 0) {
-                    onEntryPriceChange(null);
-                  } else {
-                    onEntryPriceChange(parsed);
-                  }
+                  onEntryPriceChange(readAmount(raw) || null);
                 }}
                 className="w-full min-w-0 bg-transparent border-none p-0 text-[14px] font-medium text-ink tabular-nums focus:outline-none focus:ring-0"
               />
             </div>
             <p className="text-[12px] leading-4 text-[#4E5968]">
-              {copy.entryPriceHint}
+              {entryPriceText.trim() !== '' && readAmount(entryPriceText) === null
+                ? copy.amountUnreadable
+                : copy.entryPriceHint}
             </p>
           </div>
         </div>

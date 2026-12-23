@@ -78,7 +78,10 @@ export function StopSizingCard({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+      {/* On a phone a long amount needs the full width */}
+      <div
+        className={`grid gap-3 sm:gap-4 sm:grid-cols-2 ${formattedNotional.length > 8 ? 'grid-cols-1' : 'grid-cols-2'}`}
+      >
         <div className="p-3.5 sm:p-4 rounded-xl bg-[#F5F7FA] flex flex-col gap-1">
           <span className="text-[13px] font-semibold text-secondary">
             {copy.stopSizeLabel}

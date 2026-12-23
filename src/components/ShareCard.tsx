@@ -1,17 +1,21 @@
 import { forwardRef } from 'react';
 import type { CardAspect, Lang } from '../data/markets';
-import {
-  type DeskCalculation,
-  getRiskTier,
-  type RiskTier,
-} from '../lib/calculator';
+import type { DeskCalculation } from '../lib/calculator';
 import { type CopyDict, getNegativeFundingLabel } from '../lib/i18n';
 import { formatKst } from '../lib/kst';
 import {
   formatVenueSourceLine,
   summarizeVenueSources,
 } from '../lib/liveVenues';
-import type { OddsView } from '../lib/odds';
+import {
+  type ChanceLevel,
+  chanceLevel,
+  chanceNote,
+  type OddsView,
+  printedChance,
+  usedVolatility,
+  VOLATILITY_CHOICES,
+} from '../lib/odds';
 
 interface ShareCardProps {
   result: DeskCalculation;
@@ -21,15 +25,15 @@ interface ShareCardProps {
   copy: CopyDict;
 }
 
-function darkTierStyle(tier: RiskTier): { color: string; bg: string } {
-  if (tier === 'low') {
-    return { color: '#2EC28D', bg: 'rgba(46, 194, 141, 0.14)' };
-  }
-  if (tier === 'medium') {
-    return { color: '#F5A623', bg: 'rgba(245, 166, 35, 0.15)' };
-  }
-  return { color: '#F25C66', bg: 'rgba(242, 92, 102, 0.16)' };
-}
+const LEVEL_COLOR: Record<ChanceLevel, string> = {
+  under10: '#D1D5DB',
+  from10: '#F5A623',
+  from30: '#F25C66',
+};
+const NEUTRAL = '#9CA3AF';
+const WARNING = '#F5A623';
+
+const wholePct = (share: number) => `${Math.round(share * 100)}%`;
 
 export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
   function ShareCard({ result, odds, aspect, lang, copy }, ref) {
@@ -38,20 +42,32 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
     const height = isLandscape ? 675 : 1350;
 
     const sc = copy.shareCard;
-    const chances = [
-      { label: copy.within24hLabel, pct: odds?.within24hPct ?? 0 },
-      { label: copy.within7dLabel, pct: odds?.within7dPct ?? 0 },
-    ].map(({ label, pct }) => {
-      const tier = getRiskTier(Math.round(pct));
-      const text = copy.chance(pct);
+    const chances = ([1, 7] as const).map((days) => {
+      const label = days === 1 ? copy.within24hLabel : copy.within7dLabel;
+      if (!odds) return { label, text: '-', isRange: false, color: NEUTRAL, note: null };
+      const printed = printedChance(
+        result.asset,
+        days === 1 ? odds.within24hPct : odds.within7dPct,
+      );
+      const note = chanceNote(result.asset, odds, days);
       return {
         label,
-        text,
-        isExact: /^\d+%$/.test(text),
-        tierLabel: copy.tierLabels[tier],
-        style: darkTierStyle(tier),
+        text: copy.chance(printed),
+        isRange: printed.from !== printed.to,
+        color: LEVEL_COLOR[chanceLevel(printed)],
+        note: {
+          text: copy.chanceNote(note, days),
+          color: note.kind === 'rate' || note.kind === 'few' ? NEUTRAL : WARNING,
+        },
       };
     });
+    const mm = `${(result.refMm * 100).toFixed(1)}%`;
+    const smallPrint = {
+      fontSize: isLandscape ? '16px' : '20px',
+      fontWeight: 500,
+      lineHeight: 1.3,
+      wordBreak: 'keep-all',
+    } as const;
 
     const formattedNotional = `$${Math.round(
       result.stopSizing.notionalUsd,
@@ -64,12 +80,21 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
     ).toLocaleString('en-US')}`;
     const formattedStop = `${result.stopSizing.stopDistancePct.toFixed(1)}%`;
 
-    const verdictHeadline = copy.shareVerdictLine(
-      result.leverage,
-      result.asset,
-      result.direction,
-      chances[1].text,
+    const hasCapital = result.capitalUsd > 0;
+    // Long amounts shrink to the 200px (landscape) or 440px that half of the box leaves them.
+    const amountFont = Math.min(
+      isLandscape ? 38 : 54,
+      (isLandscape ? 200 : 440) / (0.6 * formattedNotional.length),
     );
+
+    const verdictHeadline = odds
+      ? copy.verdictLine(
+          result.leverage,
+          result.asset,
+          result.direction,
+          chances[1].text,
+        )
+      : copy.mcLoading;
 
     const sourceLine = formatVenueSourceLine(
       summarizeVenueSources(result.venues),
@@ -89,124 +114,46 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
             "'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
           fontVariantNumeric: 'tabular-nums',
           boxSizing: 'border-box',
-          padding: isLandscape ? '32px 42px 26px 42px' : '44px 52px 38px 52px',
+          padding: isLandscape ? '32px 42px 26px 42px' : '38px 52px 30px 52px',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
           overflow: 'hidden',
         }}
       >
-        {/* Top Row: Prominent Verdict Headline (left) + Compact Metadata Chips (right) */}
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: isLandscape ? 'row' : 'column',
-            alignItems: isLandscape ? 'flex-start' : 'flex-start',
-            justifyContent: 'space-between',
-            gap: isLandscape ? '20px' : '18px',
-          }}
-        >
+        {/* Verdict, whether it was tested, and the margin behind it */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div
             style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-              minWidth: 0,
-              flex: 1,
+              fontSize: isLandscape ? '30px' : '35px',
+              fontWeight: 700,
+              letterSpacing: '-0.025em',
+              color: '#FFFFFF',
+              lineHeight: 1.2,
+              wordBreak: 'keep-all',
             }}
           >
-            <div
-              style={{
-                fontSize: isLandscape ? '28px' : '36px',
-                fontWeight: 700,
-                letterSpacing: '-0.025em',
-                color: '#FFFFFF',
-                lineHeight: 1.2,
-              }}
-            >
-              {verdictHeadline}
-            </div>
-
-            {odds && (
-              <div
-                data-testid="share-card-basis"
-                style={{
-                  fontSize: isLandscape ? '16px' : '20px',
-                  fontWeight: 500,
-                  color: odds.basis === 'tested' ? '#9CA3AF' : '#F5A623',
-                  lineHeight: 1.3,
-                }}
-              >
-                {sc.basis[odds.basis]}
-              </div>
-            )}
+            {verdictHeadline}
           </div>
-
+          {odds && (
+            <div
+              data-testid="share-card-basis"
+              style={{
+                ...smallPrint,
+                color: odds.basis === 'tested' ? NEUTRAL : WARNING,
+              }}
+            >
+              {sc.basis[odds.basis]}
+              {chances.some((chance) => chance.isRange) && (
+                <span style={{ color: NEUTRAL }}> · {sc.rangeNote}</span>
+              )}
+            </div>
+          )}
           <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              flexShrink: 0,
-            }}
+            data-testid="share-card-margin"
+            style={{ ...smallPrint, color: NEUTRAL }}
           >
-            <span
-              style={{
-                backgroundColor: '#3A4BE0',
-                color: '#FFFFFF',
-                fontSize: isLandscape ? '18px' : '22px',
-                fontWeight: 700,
-                padding: isLandscape ? '7px 16px' : '8px 20px',
-                borderRadius: '9999px',
-                lineHeight: 1.1,
-              }}
-            >
-              {result.asset}
-            </span>
-            <span
-              style={{
-                backgroundColor: '#1B202A',
-                border: '1px solid #2C3340',
-                color: '#E5E7EB',
-                fontSize: isLandscape ? '18px' : '22px',
-                fontWeight: 600,
-                padding: isLandscape ? '7px 15px' : '8px 18px',
-                borderRadius: '9999px',
-                lineHeight: 1.1,
-              }}
-            >
-              {result.direction}
-            </span>
-            <span
-              style={{
-                backgroundColor: '#1B202A',
-                border: '1px solid #2C3340',
-                color: '#FFFFFF',
-                fontSize: isLandscape ? '18px' : '22px',
-                fontWeight: 700,
-                padding: isLandscape ? '7px 15px' : '8px 18px',
-                borderRadius: '9999px',
-                lineHeight: 1.1,
-              }}
-            >
-              {result.leverage}x
-            </span>
-            {result.variationalTrap && (
-              <span
-                style={{
-                  backgroundColor: '#262B36',
-                  border: '1px solid #3C4454',
-                  color: '#F5A623',
-                  fontSize: isLandscape ? '18px' : '22px',
-                  fontWeight: 600,
-                  padding: isLandscape ? '7px 14px' : '8px 16px',
-                  borderRadius: '9999px',
-                  lineHeight: 1.1,
-                }}
-              >
-                {sc.trapChip}
-              </span>
-            )}
+            {sc.marginLine(mm, result.variationalTrap)}
           </div>
         </div>
 
@@ -215,10 +162,10 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
           style={{
             display: 'flex',
             flexDirection: isLandscape ? 'row' : 'column',
-            gap: isLandscape ? '24px' : '22px',
+            gap: isLandscape ? '24px' : '18px',
             flex: 1,
-            marginTop: isLandscape ? '20px' : '24px',
-            marginBottom: isLandscape ? '18px' : '22px',
+            marginTop: isLandscape ? '16px' : '18px',
+            marginBottom: isLandscape ? '14px' : '18px',
           }}
         >
           {/* Left Column: Chances + Position Size Box */}
@@ -228,7 +175,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              gap: isLandscape ? '18px' : '22px',
+              gap: isLandscape ? '14px' : '18px',
             }}
           >
             {/* 24-hour and 7-day chances */}
@@ -246,16 +193,15 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                     backgroundColor: '#161A22',
                     border: '1px solid #252A35',
                     borderRadius: '20px',
-                    padding: isLandscape ? '20px 22px' : '22px 28px',
+                    padding: isLandscape ? '16px 20px' : '18px 28px',
                     display: 'flex',
                     flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: '12px',
+                    gap: '8px',
                   }}
                 >
                   <span
                     style={{
-                      fontSize: isLandscape ? '20px' : '24px',
+                      fontSize: isLandscape ? '18px' : '24px',
                       fontWeight: 600,
                       color: '#9CA3AF',
                       lineHeight: 1.2,
@@ -265,35 +211,30 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   </span>
                   <div
                     style={{
-                      fontSize: `${(isLandscape ? 64 : 76) * (chance.isExact ? 1 : 0.62)}px`,
-                      height: isLandscape ? '64px' : '76px',
+                      fontSize: `${(isLandscape ? 60 : 76) * (chance.isRange ? 0.62 : 1)}px`,
+                      height: isLandscape ? '66px' : '78px',
                       display: 'flex',
                       alignItems: 'flex-end',
                       whiteSpace: 'nowrap',
                       fontWeight: 700,
                       lineHeight: 1.0,
                       letterSpacing: '-0.03em',
-                      color: chance.style.color,
+                      color: chance.color,
                     }}
                   >
                     {chance.text}
                   </div>
-                  <div>
-                    <span
+                  {chance.note && (
+                    <div
                       style={{
-                        display: 'inline-block',
-                        backgroundColor: chance.style.bg,
-                        color: chance.style.color,
-                        fontSize: isLandscape ? '18px' : '22px',
-                        fontWeight: 600,
-                        padding: '4px 13px',
-                        borderRadius: '9999px',
-                        lineHeight: 1.15,
+                        ...smallPrint,
+                        fontSize: isLandscape ? '15px' : '19px',
+                        color: chance.note.color,
                       }}
                     >
-                      {chance.tierLabel}
-                    </span>
-                  </div>
+                      {chance.note.text}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -304,18 +245,18 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 backgroundColor: '#161A22',
                 border: '1px solid #252A35',
                 borderRadius: '20px',
-                padding: isLandscape ? '18px 24px' : '22px 28px',
+                padding: isLandscape ? '14px 20px' : '18px 28px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                gap: isLandscape ? '10px' : '14px',
+                gap: isLandscape ? '8px' : '14px',
                 flex: 1,
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <span
                   style={{
-                    fontSize: isLandscape ? '17px' : '21px',
+                    fontSize: isLandscape ? '15px' : '21px',
                     fontWeight: 600,
                     color: '#9CA3AF',
                     lineHeight: 1.2,
@@ -325,19 +266,22 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 </span>
                 <span
                   style={{
-                    fontSize: isLandscape ? '20px' : '25px',
+                    fontSize: isLandscape ? '18px' : '25px',
                     fontWeight: 600,
                     color: '#E5E7EB',
                     lineHeight: 1.25,
+                    wordBreak: 'keep-all',
                   }}
                 >
-                  {copy.sizingVerdictLine(
-                    formattedStop,
-                    formattedNotional,
-                    formattedLoss,
-                    formattedPlanned,
-                    result.leverage,
-                  )}
+                  {hasCapital
+                    ? copy.sizingVerdictLine(
+                        formattedStop,
+                        formattedNotional,
+                        formattedLoss,
+                        formattedPlanned,
+                        result.leverage,
+                      )
+                    : copy.capitalZeroHint}
                 </span>
               </div>
 
@@ -351,7 +295,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <span
                     style={{
-                      fontSize: isLandscape ? '18px' : '22px',
+                      fontSize: isLandscape ? '16px' : '22px',
                       fontWeight: 600,
                       color: '#9CA3AF',
                       lineHeight: 1.2,
@@ -361,21 +305,24 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   </span>
                   <span
                     style={{
-                      fontSize: isLandscape ? '42px' : '54px',
+                      fontSize: `${amountFont}px`,
+                      height: isLandscape ? '44px' : '62px',
+                      display: 'flex',
+                      alignItems: 'flex-end',
                       fontWeight: 700,
                       letterSpacing: '-0.02em',
                       color: '#FFFFFF',
                       lineHeight: 1.05,
                     }}
                   >
-                    {formattedNotional}
+                    {hasCapital ? formattedNotional : '-'}
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <span
                     style={{
-                      fontSize: isLandscape ? '18px' : '22px',
+                      fontSize: isLandscape ? '16px' : '22px',
                       fontWeight: 600,
                       color: '#9CA3AF',
                       lineHeight: 1.2,
@@ -385,7 +332,10 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   </span>
                   <span
                     style={{
-                      fontSize: isLandscape ? '42px' : '54px',
+                      fontSize: isLandscape ? '38px' : '54px',
+                      height: isLandscape ? '44px' : '62px',
+                      display: 'flex',
+                      alignItems: 'flex-end',
                       fontWeight: 700,
                       letterSpacing: '-0.02em',
                       color: '#FFFFFF',
@@ -402,18 +352,28 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   data-testid="share-card-volatility"
                   style={{
                     borderTop: '1px solid #252A35',
-                    paddingTop: isLandscape ? '10px' : '14px',
-                    fontSize: isLandscape ? '16px' : '20px',
+                    paddingTop: isLandscape ? '8px' : '14px',
+                    fontSize: isLandscape ? '15px' : '20px',
                     fontWeight: 500,
-                    color: odds.volatility.isOld ? '#F5A623' : '#9CA3AF',
+                    color:
+                      odds.volatility.isOld || odds.choice !== 'measured'
+                        ? WARNING
+                        : NEUTRAL,
                     lineHeight: 1.25,
                   }}
                 >
-                  {sc.volatilityLine(
-                    `${Math.round(odds.volatility.annualVol * 100)}%`,
-                    formatKst(odds.volatility.asOfMs),
-                    odds.volatility.isOld,
-                  )}
+                  {odds.choice === 'measured'
+                    ? sc.volatilityLine(
+                        wholePct(odds.volatility.annualVol),
+                        formatKst(odds.volatility.asOfMs),
+                        odds.volatility.isOld,
+                      )
+                    : copy.whatIfLine(
+                        wholePct(usedVolatility(odds)),
+                        VOLATILITY_CHOICES[odds.choice],
+                        wholePct(odds.volatility.annualVol),
+                        formatKst(odds.volatility.asOfMs),
+                      )}
                 </div>
               )}
             </div>
@@ -426,7 +386,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
               backgroundColor: '#161A22',
               border: '1px solid #252A35',
               borderRadius: '20px',
-              padding: isLandscape ? '22px 26px' : '22px 28px',
+              padding: isLandscape ? '22px 26px' : '18px 28px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
@@ -550,7 +510,8 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                               fontFamily: "'JetBrains Mono', monospace",
                               fontSize: isLandscape ? '21px' : '25px',
                               fontWeight: 600,
-                              backgroundColor: '#3A4BE0',
+                              backgroundColor: '#262B36',
+                              border: '1px solid #3C4454',
                               color: '#FFFFFF',
                               padding: '4px 12px',
                               borderRadius: '10px',
@@ -573,7 +534,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                               }}
                             >
                               {rateTagLabel && (
-                                <span style={{ color: '#8FA2FF' }}>
+                                <span style={{ color: NEUTRAL }}>
                                   {rateTagLabel}
                                 </span>
                               )}
@@ -585,7 +546,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                                   style={{
                                     color:
                                       result.direction === 'LONG'
-                                        ? '#2EC28D'
+                                        ? NEUTRAL
                                         : '#F5A623',
                                   }}
                                 >
@@ -628,7 +589,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                                 fontWeight: 600,
                                 color:
                                   result.direction === 'LONG'
-                                    ? '#2EC28D'
+                                    ? NEUTRAL
                                     : '#F5A623',
                                 lineHeight: 1.15,
                                 whiteSpace: 'nowrap',

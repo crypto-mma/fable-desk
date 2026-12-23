@@ -12,8 +12,6 @@ import {
   type VenueFreshness,
 } from './liveVenues';
 
-export type RiskTier = 'low' | 'medium' | 'high';
-
 export interface CalculatorInput {
   asset: AssetId;
   direction: Direction;
@@ -79,18 +77,19 @@ export interface DeskCalculation {
 const EPSILON = 1e-9;
 
 /**
- * Exact liquidation distance formula: d = (1 / L - MM) / (1 - MM), as decimal (0..1).
+ * Exact liquidation distance as a decimal (0..1): (1/L - MM) / (1 - MM) for a long, (1/L - MM) / (1 + MM) for a short.
  * Returns null if leverage is invalid or exceeds maxLeverage.
  */
 export function calcLiquidationDistance(
   leverage: number,
   mm: number,
+  direction: Direction,
   maxLeverage?: number,
 ): number | null {
   if (!Number.isFinite(leverage) || leverage < 1) return null;
   if (!Number.isFinite(mm) || mm < 0 || mm >= 1) return null;
   if (maxLeverage !== undefined && leverage > maxLeverage) return null;
-  const d = (1 / leverage - mm) / (1 - mm);
+  const d = (1 / leverage - mm) / (direction === 'SHORT' ? 1 + mm : 1 - mm);
   if (d < 0) return null;
   return d;
 }
@@ -106,16 +105,6 @@ export function getVariationalMm(
 ): number {
   if (!trapMode) return baseMm;
   return Math.max(baseMm, 0.5 / Math.max(1, leverage));
-}
-
-/**
- * Risk tier mapping per spec:
- * Low: < 10%, Medium: 10% - 29%, High: >= 30%.
- */
-export function getRiskTier(probabilityPct: number): RiskTier {
-  if (probabilityPct < 10) return 'low';
-  if (probabilityPct < 30) return 'medium';
-  return 'high';
 }
 
 /**
@@ -179,7 +168,7 @@ export function evaluateVenues(
 
   // Rank live, non-outlier readings only; one reading alone is not a comparison.
   const isRankable = (item: (typeof resolvedPerVenue)[number]) =>
-    item.liveQuote !== null && !item.liveQuote.isOutlier;
+    item.freshness === 'live' && item.liveQuote !== null && !item.liveQuote.isOutlier;
   const rankedAprs = resolvedPerVenue
     .filter(isRankable)
     .map((item) => item.liveQuote!.fundingAprPct);
@@ -227,17 +216,18 @@ export function evaluateVenues(
 
     const liqDist = exceedsMax
       ? null
-      : calcLiquidationDistance(leverage, effectiveMm, data.maxLeverage);
+      : calcLiquidationDistance(leverage, effectiveMm, direction, data.maxLeverage);
 
     const safeDist =
       isVariational && !exceedsMax
-        ? calcLiquidationDistance(leverage, data.mm, data.maxLeverage)
+        ? calcLiquidationDistance(leverage, data.mm, direction, data.maxLeverage)
         : null;
     const trapDist =
       isVariational && !exceedsMax
         ? calcLiquidationDistance(
             leverage,
             getVariationalMm(data.mm, leverage, true),
+            direction,
             data.maxLeverage,
           )
         : null;
@@ -282,17 +272,20 @@ export function evaluateVenues(
   });
 }
 
+/** A rate fit for a calculation: read in the last two minutes and not an outlier. */
+export function usableFundingAprPct(row: VenueComparisonRow): number | null {
+  return row.listed && row.freshness === 'live' && !row.isOutlier ? row.fundingAprPct : null;
+}
+
 /**
- * Selects reference funding APR% for Monte Carlo simulation from live readings only.
- * Prefers non-outlier quotes. Returns null when no venue has a live reading.
+ * The funding rate behind the headline chances: the marked live rate, or the only live one.
+ * Null when no venue has a usable reading; funding is then left out and the page says so.
  */
 export function selectRefFundingAprPct(
   venues: readonly VenueComparisonRow[],
 ): number | null {
-  const live = venues.filter((v) => v.listed && v.freshness !== 'snapshot');
-  const nonOutlier = live.filter((v) => !v.isOutlier);
-  const pool = nonOutlier.length > 0 ? nonOutlier : live;
-  const ref = pool.find((v) => v.fundingTag !== null) ?? pool[0];
+  const live = venues.filter((v) => usableFundingAprPct(v) !== null);
+  const ref = live.find((v) => v.fundingTag !== null) ?? live[0];
   return ref?.fundingAprPct ?? null;
 }
 
@@ -357,7 +350,8 @@ export function calculateDeskResult(input: CalculatorInput): DeskCalculation {
   );
 
   const refMm = getVariationalMm(spec.refMm, leverage, input.variationalTrap);
-  const refLiqDistancePct = (calcLiquidationDistance(leverage, refMm) ?? 0) * 100;
+  const refLiqDistancePct =
+    (calcLiquidationDistance(leverage, refMm, input.direction) ?? 0) * 100;
   const venues = evaluateVenues(
     input.asset,
     leverage,

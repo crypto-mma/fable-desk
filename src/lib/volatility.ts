@@ -11,6 +11,9 @@ export const VOLATILITY_FRESH_MS = 3 * HOUR_MS;
 /** Largest real hourly move in the tested prices is 0.21. A 3-for-2 stock split is 0.41. */
 const SPLIT_LOG_MOVE = 0.4;
 
+/** Over all tested windows the value was between 16% and 305% a year. A broken feed gives far less or far more. */
+const BELIEVABLE_VOL = [0.05, 5] as const;
+
 export const LIGHTER_CANDLES_URL =
   'https://mainnet.zklighter.elliot.ai/api/v1/markPriceCandles';
 
@@ -67,7 +70,11 @@ export function trailingVolatility(
   if (seen < MIN_COVERAGE * (WINDOW_HOURS + 1)) {
     throw new Error(`Only ${seen} hourly prices`);
   }
-  return Math.sqrt((sum * 365) / 30);
+  const annualVol = Math.sqrt((sum * 365) / 30);
+  if (!(annualVol >= BELIEVABLE_VOL[0] && annualVol <= BELIEVABLE_VOL[1])) {
+    throw new Error(`Volatility ${annualVol} is not believable`);
+  }
+  return annualVol;
 }
 
 function parseCandles(payload: unknown): HourlyClose[] {

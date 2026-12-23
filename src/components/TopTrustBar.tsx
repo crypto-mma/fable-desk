@@ -58,7 +58,7 @@ export function TopTrustBar({ lang, onToggleLang, copy }: TopTrustBarProps) {
           type="button"
           data-testid="lang-toggle-btn"
           onClick={onToggleLang}
-          aria-label="Toggle language"
+          aria-label={copy.langToggleLabel}
           className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-canvas border border-divider text-[12px] font-semibold text-secondary hover:text-ink transition-colors"
         >
           <span className={lang === 'en' ? 'text-accent' : 'text-secondary'}>

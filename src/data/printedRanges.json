@@ -1,0 +1,14 @@
+{
+  "note": "Ranges printed instead of the engine's number, in percent. Chosen after the test results were seen. research/calibration/report.py and src/__tests__/printedRanges.test.ts stop if a range misses what happened in the test.",
+  "crypto": [
+    { "from": 0, "below": 5, "print": [0, 10] },
+    { "from": 5, "below": 10, "print": [5, 15] },
+    { "from": 90, "below": 101, "print": [80, 100] }
+  ],
+  "stocks": [
+    { "from": 0, "below": 5, "print": [0, 10] },
+    { "from": 5, "below": 10, "print": [5, 20] },
+    { "from": 10, "below": 20, "print": [10, 25] },
+    { "from": 90, "below": 101, "print": [80, 100] }
+  ]
+}

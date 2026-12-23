@@ -71,7 +71,53 @@ D20, D60, HOURS = L["crypto_20d"], L["crypto_60d"], L["stocks_other_hours"]
 one = cls["stocks"][cls["stocks"].days == 1]
 day = one.groupby(pd.to_datetime(one.start).dt.day_name())[["engineA", "textbook", "hit"]].mean()
 held = {c: cls[c].groupby("days")[["engineA", "textbook", "hit"]].mean() for c in cls}
-low = cls["crypto"][cls["crypto"].engineA < 0.01]
+H = {"crypto": score.by_hold(cls["crypto"], "engineA"), "stocksBefore": score.by_hold(cls["stocks"], "engineA"), "stocksNow": score.by_hold(f, "engineF")}
+PAGE_STOCKS = ("NVDA", "MU", "SOXL")
+other = long_holds.scored().query("cls == 'stocks'")
+PRINTED = {
+    "BTC": ("crypto", score.by_hold(cls["crypto"][cls["crypto"].market == "BTC"], "engineA", score.PRINTED)),
+    "10 coins": ("crypto", score.by_hold(cls["crypto"], "engineA", score.PRINTED)),
+    "NVDA, MU and SOXL": ("stocks", score.by_hold(f[f.market.isin(PAGE_STOCKS)], "engineF", score.PRINTED)),
+    "10 stocks and ETFs": ("stocks", score.by_hold(f, "engineF", score.PRINTED)),
+    "10 stocks and ETFs, starts at 06:00, 12:00 and 18:00": ("stocks", score.by_hold(other, "engineL", score.PRINTED)),
+}
+ranges = json.loads((HERE.parents[1] / "src" / "data" / "printedRanges.json").read_text())
+
+
+def printed(kind, g):
+    """The range the page prints for a group, or None where it prints the whole number."""
+    return next((r["print"] for r in ranges[kind] if r["from"] <= round(100 * g["start"]) and round(100 * g["end"]) <= r["below"]), None)
+
+
+# The rule for ranges: what happened lies inside, for every group large enough to judge. A plain number must not be clearly too low.
+for who, (kind, holds) in PRINTED.items():
+    for d, groups in holds.items():
+        for g in groups:
+            if g["enough"]:
+                r = printed(kind, g)
+                assert r[0] <= 100 * g["real"] <= r[1] if r else not g["low"], ("printed range misses", who, d, g)
+
+ASSET = {k: score.evaluate(cls["crypto"][cls["crypto"].market == k], "engineA") for k in ("BTC",)}
+ASSET.update({k: score.evaluate(f[f.market == k], "engineF") for k in PAGE_STOCKS})
+ASSET["NVDA, MU and SOXL"] = score.evaluate(f[f.market.isin(PAGE_STOCKS)], "engineF")
+asset_miss = [(k, b) for k, r in ASSET.items() for b in r["buckets"] if b["judged"] and not b["ok"]]
+
+# 24-hour stock holds by weekday and hour of the start. Held-back part.
+clock = pd.concat([f[f.days == 1].assign(p=lambda x: x.engineF), other[other.days == 1].assign(p=lambda x: x.engineL)])[["start", "week", "p", "hit"]]
+at = pd.to_datetime(clock.start, format="ISO8601")
+clock["day"], clock["hour"], clock["group"] = at.dt.day_name(), at.dt.hour, np.minimum((clock.p * 10).astype(int), 9)
+by_clock = clock.groupby(["day", "hour"])[["p", "hit"]].mean()
+cells = clock.groupby(["day", "hour", "group"]).agg(p=("p", "mean"), hit=("hit", "mean"), rows=("hit", "size"), weeks=("week", "nunique")).reset_index()
+cells = cells[cells.weeks >= score.MIN_WEEKS]
+clock_miss = cells[(cells.p - cells.hit).abs() > 0.10]
+evening = lambda day: clock_miss[(clock_miss.day == day) & (clock_miss.hour == 18)].iloc[0]
+SUN, FRI = evening("Sunday"), evening("Friday")
+low_sunday = lambda lo, hi: clock[(clock.day == "Sunday") & (clock.hour == 18) & (clock.p >= lo) & (clock.p < hi)].hit.mean()
+one_day = cls["crypto"][cls["crypto"].days == 1]
+coin_day = {k: x.groupby(pd.to_datetime(x.start).dt.day_name())[["engineA", "hit"]].mean() for k, x in (("BTC", one_day[one_day.market == "BTC"]), ("10 coins", one_day))}
+off = {d: x.groupby(score.over_holiday(x))[["engineF", "hit"]].mean() for d, x in f.groupby("days")}
+off_n = int(score.over_holiday(f[f.days == 1]).sum())
+off_old = one[score.over_holiday(one)]
 venue = score.venue_check()
 weeks7 = pd.read_csv(HERE / "data" / "windows.csv.gz").query("price == 'main' and days == 7")
 weeks7["fall"] = 1 - weeks7.low
@@ -84,6 +130,11 @@ assert C["passed"] and R["crypto_book"]["passed"] and not any(S["marks"].values(
 assert not R["crypto_page"]["passed"] and not R["stocks_page"]["passed"]
 
 assert not D20["passed"] and D20["marks"][2] and D20["marks"][3] and not D60["passed"] and not D60["marks"][1] and not D60["marks"][2]
+too_low = lambda c: [(d, g["start"]) for d in (1, 7) for g in H[c][d] if g["low"]]
+assert too_low("crypto") == [(1, 0), (1, 0.01), (7, 0), (7, 0.01), (7, 0.05)] and too_low("stocksNow") == [(1, 0), (1, 0.1)]
+assert [(k, b["bucket"]) for k, b in asset_miss] == [("BTC", "70-80%"), ("NVDA", "10-20%")]
+assert SUN.hit > SUN.p and FRI.hit < FRI.p
+assert off[1].loc[True, "engineF"] > 3 * off[1].loc[True, "hit"] and abs(off[7].loc[True, "engineF"] - off[7].loc[True, "hit"]) < 0.02
 assert L["crypto_20d_book"]["passed"] and not L["crypto_60d_book"]["passed"] and HOURS["passed"]
 
 chart.draw([
@@ -99,6 +150,16 @@ closed = one[pd.to_datetime(one.start).dt.weekday >= 5]
 weekend = (closed.engineA.sum() - closed.hit.sum()) / (S["predicted"] - S["real"])
 fell = weeks7[weeks7.cls == "stocks"].nlargest(1, "fall").iloc[0]
 assert fell.market == "SOXL"
+name = lambda g: f"under {round(100 * g['end'])}%" if g["start"] == 0 else f"{round(100 * g['start'])} to {round(100 * g['end']) - 1}%" if g["end"] < 1 else "90% or more"
+cell = lambda g: f"{pct(g['predicted'])} → " + ((f"**{pct(g['real'])}**" if g["low"] else pct(g["real"])) if g["enough"] else f"too few ({g['hits']})")
+low_rows = "\n".join(f"| {name(H['crypto'][1][i])} | " + " | ".join(cell(H[c][d][i]) for c in ("crypto", "stocksNow") for d in (1, 7)) + " |" for i in range(4))
+said_as = lambda r: f"under {r[1]}%" if r[0] == 0 else f"over {r[0]}%" if r[1] == 100 else f"{r[0]} to {r[1]}%"
+range_rows = "\n".join(f"| {who} | {'24 hours' if d == 1 else '7 days'} | {name(g)} | {said_as(printed(kind, g))} | {pct(g['predicted'])} | {pct(g['real'])} ({pct(g['range'][0])} to {pct(g['range'][1])}) | {g['rows']:,} | {g['weeks']} |{'' if g['enough'] else ' too small to judge'} |"
+                       for who, (kind, holds) in PRINTED.items() for d in (1, 7) for g in holds[d] if printed(kind, g))
+asset_rows = "\n".join(f"| {k} | {r['first']} | {r['rows']:,} | {r['weeks']} | {r['predicted']:,.0f} | {r['real']:,} | {list(r['brier'].values())[0]:.4f} | {r['brier']['textbook']:.4f} | "
+                       + ("none" if not misses(r)[0] else "; ".join(f"**{b['bucket']}: said {pct(b['predicted'])}, {pct(b['real'])} happened** ({b['rows']} positions, {b['weeks']} weeks)" for j, b in asset_miss if j == k)) + " |" for k, r in ASSET.items())
+split_rows = lambda c: "\n".join(f"| {'24 hours' if d == 1 else '7 days'} | {name(g)} | {g['rows']:,} | {g['weeks']} | {g['hits']:,} | {pct(g['predicted'])} | {pct(g['real'])} ({pct(g['range'][0])} to {pct(g['range'][1])}) | "
+                                  + ("**too low**" if g["low"] else "") + ("" if g["enough"] else " too small to quote") + " |" for d in (1, 7) for g in H[c][d])
 report = f"""# Are the liquidation odds right?
 
 **Crypto: pass. Stocks: fail, and pass after one fix.** Measured on {C['rows'] + S['rows']:,} past positions, each given only what was known when it opened.
@@ -110,29 +171,41 @@ A position is one market, one start, long or short, at 3x, 5x, 10x or 20x, held 
 | 2. Every group of similar odds within 10 points of what happened | Pass: worst {worst(C):.1f} | Fail: {misses(S)[0]} of {misses(S)[1]} miss, worst {worst(S):.1f} | Pass: worst {worst(F):.1f} |
 | 3. Total liquidations within 25% | Pass: {round(100*(C['ratio']-1)):+d}% | Fail: {round(100*(S['ratio']-1)):+d}% | Pass: {round(100*(F['ratio']-1)):+d}% |
 
+The marks and the fix were written before their results, in a branch that is not public. This repository's history cannot prove that order.
+
 ![Predicted against real](chart.png)
 
 **The old page failed both.** It used volatility typed in by hand, not measured from prices.
 
 **Why stocks failed.** The engine ignored closed markets. For one-day holds from a Saturday it said {pct(sat.engineA, 0)}; {pct(sat.hit)} were liquidated. Weekends made {pct(weekend, 0)} of the excess.
 
-**The fix.** Each weekday gets its own share of the week's risk, measured on earlier prices and judged once on later ones.
-The first scoring of the fix **failed** mark 2 by 0.6 points, because an 8-for-1 SNDK stock split had been read as a crash. It passes with the split corrected, and with SNDK left out.
+**The fix.** Each weekday gets its own share of the week's risk, measured on earlier prices and judged on later ones. The first scoring **failed** mark 2 by 0.6 points, because an 8-for-1 SNDK stock split had been read as a crash. Corrected, it passes, also without SNDK.
+It was scored once more after the engine's distance to liquidation for shorts was corrected. Every verdict stayed the same.
 
 **A free formula does about as well.** The textbook touch probability passes the crypto test too; the engine's error is only {pct(gain)} lower. For stocks the two are level once both get the weekday shares.
 
-**Low odds were too low.** Crypto positions rated under 1% were given {pct(low.engineA.mean(), 2)} on average; {pct(low.hit.mean(), 2)} were liquidated.
+**Low odds are too low.** The 10-point mark cannot see this. Said → happened:
 
-**20 and 60 days fail on crypto, so the page no longer shows them.** At 20 days ({D20['weeks']} separate periods) the engine scored {D20['brier']['engineL']:.4f}, just worse than the free formula's {D20['brier']['textbook']:.4f}; that gap is within the noise, but the rule was fixed first. The other two marks passed. When it said {pct(D20['buckets'][0]['predicted'], 0)}, {pct(D20['buckets'][0]['real'], 0)} happened.
+| We said | Crypto, 24 hours | Crypto, 7 days | Stocks with the fix, 24 hours | Stocks with the fix, 7 days |
+|---|---|---|---|---|
+{low_rows}
+
+Bold: the whole 95% range lies above what we said. "Too few": under {score.MIN_HITS} liquidations or 30 weeks. We made this split after seeing the results.
+The engine was not tuned. For these odds the page prints a range that holds what happened, such as "under 10%" or "5 to 20%". The ranges were also chosen after the results, so they have not passed a test.
+
+**20 and 60 days fail on crypto, so the page no longer shows them.** At 20 days ({D20['weeks']} separate periods) the engine scored {D20['brier']['engineL']:.4f}, just worse than the free formula's {D20['brier']['textbook']:.4f}; that gap is within the noise, but the rule was fixed first. The other two marks passed. Its low odds were too low too: {pct(D20['buckets'][0]['predicted'], 0)} said, {pct(D20['buckets'][0]['real'], 0)} happened.
 At 60 days ({D60['weeks']} periods) it failed two marks: when it said {pct(D60['buckets'][1]['predicted'], 0)}, {pct(D60['buckets'][1]['real'], 0)} happened. Nothing was tuned. Stocks have too little history to test either.
 
-**Any starting hour.** Stock holds that start at 06:00, 12:00 or 18:00 UTC also pass, worst {worst(HOURS):.1f} points.
+**Not at every starting hour.** Stock holds that start at 06:00, 12:00 or 18:00 UTC pass when all weekdays are pooled, worst {worst(HOURS):.1f} points. Two evenings alone do not.
+At 18:00 on Sunday one group said {pct(SUN.p)} and {pct(SUN.hit)} happened; on Friday one said {pct(FRI.p)} and {pct(FRI.hit)} happened. Sunday's is above even the range the page prints. The page does not call the 24-hour stock number tested on Friday from 16:00 or Sunday from 15:00 UTC.
 
 **Period.** Crypto: 2020 to 2026, including the crashes of March 2020, May 2021 and October 2025. Stocks: 13 months, including a chip slump in November 2026 (SOXL down {pct(fell.fall, 0)} in a week).
 
-**Not verified.** Older margin rules, and US market holidays. Crypto uses Binance's mark price; Lighter's gave the same outcome {pct(venue['agree'])} of the time.
+**US market holidays are not in the model.** For 24-hour stock holds over one we said {pct(off[1].loc[True, 'engineF'])} and {pct(off[1].loc[True, 'hit'])} happened (5 holidays, too few to correct for). The page says so beside the number.
 
-Every table, the method and the corrections: [DETAILS.md](DETAILS.md). Rules: [PROTOCOL.md](PROTOCOL.md), [FIX.md](FIX.md), [PROTOCOL-LONG.md](PROTOCOL-LONG.md). Rebuild: `sh research/calibration/rebuild.sh`.
+**Not verified.** Older margin rules, and margins other than Lighter's. Crypto uses Binance's mark price; Lighter's gave the same outcome {pct(venue['agree'])} of the time.
+
+Every table, the method and the corrections: [DETAILS.md](DETAILS.md). Rules: [PROTOCOL.md](PROTOCOL.md), [FIX.md](FIX.md), [PROTOCOL-LONG.md](PROTOCOL-LONG.md). Next test: [PROTOCOL-HOURS.md](PROTOCOL-HOURS.md). Data sources and licence: [DATA-NOTICE.md](DATA-NOTICE.md). Rebuild: `sh research/calibration/rebuild.sh`.
 """
 (HERE / "REPORT.md").write_text(report)
 
@@ -144,6 +217,11 @@ for c, x in cls.items():
     g = x.assign(e=(x.engineA - x.hit) ** 2, k=(x.textbook - x.hit) ** 2).groupby(["days", "side", "lev"])[["e", "k"]].mean()
     for (d, side), z in (g.e - g.k).unstack().iterrows():
         grid.append(f"| {c} | {d} | {side} | " + " | ".join(f"{v:+.4f}" for v in z) + " |")
+HOURS_SEEN = (0, 6, 12, 18)
+clock_rows = "\n".join(f"| {d} | " + " | ".join(f"{pct(by_clock.loc[(d, h), 'p'])} → {pct(by_clock.loc[(d, h), 'hit'])}" for h in HOURS_SEEN) + " |" for d in order)
+clock_miss_rows = "\n".join(f"| {r.day} {r.hour:02d}:00 | {10 * r.group}-{10 * r.group + 10}% | {pct(r.p)} | {pct(r.hit)} | {r.rows} | {r.weeks} |"
+                            for r in clock_miss.assign(o=clock_miss.day.map(order.index)).sort_values(["o", "hour", "group"]).itertuples())
+coin_rows = "\n".join(f"| {d} | " + " | ".join(f"{pct(x.loc[d, 'engineA'])} → {pct(x.loc[d, 'hit'])}" for x in coin_day.values()) + " |" for d in order)
 details = f"""# Details: liquidation odds against real prices
 
 Generated by `report.py`. Rules were fixed in [PROTOCOL.md](PROTOCOL.md) and the fix in [FIX.md](FIX.md). Both were committed before their results were seen, in a working branch
@@ -185,6 +263,12 @@ By days held:
 {rows(held['crypto'].rename(index=lambda d: f'Crypto, {d} day(s)'))}
 {rows(held['stocks'].rename(index=lambda d: f'Stocks, {d} day(s)'))}
 
+Coins, one-day holds by starting day (UTC), said → happened. The page counts every day the same; Saturdays were quieter than that, and BTC Mondays busier:
+
+| Start | BTC | 10 coins |
+|---|---|---|
+{coin_rows}
+
 Engine error score minus textbook error score. Minus means the engine is better:
 
 | Class | Days | Side | 3x | 5x | 10x | 20x |
@@ -194,7 +278,81 @@ Engine error score minus textbook error score. Minus means the engine is better:
 The textbook alone, crypto: {'passes' if R['crypto_book']['passed'] else 'fails'} all marks (ratio {R['crypto_book']['ratio']:.2f}, worst bucket {worst(R['crypto_book']):.1f} points).
 The textbook alone, stocks: fails mark 2 only (ratio {R['stocks_book']['ratio']:.2f}, worst bucket {worst(R['stocks_book']):.1f} points), so it does better than the engine there.
 
-**Low odds are understated.** Crypto positions we rated under 1%: {len(low):,}. We said {pct(low.engineA.mean(), 2)} on average; {pct(low.hit.mean(), 2)} were liquidated. The 10-point mark cannot see this, but a reader who takes "under 1%" as "safe" would be misled.
+## The page's own four assets
+
+The marks were fixed for whole classes, not for one asset. These lines apply the same rule to each asset alone. The stock lines are the held-back part, with the fix.
+Two judged groups miss: BTC at 70 to 80% was too high, on the cautious side. NVDA at 10 to 20% was too low, and the page prints a range there.
+
+| Asset | From | Positions | Weeks | Said | Happened | Error | Textbook error | Judged groups that miss |
+|---|---|---|---|---|---|---|---|---|
+{asset_rows}
+
+## 24-hour stock holds, by weekday and hour of the start
+
+The engine spreads a day's share of the risk evenly over its 24 hours. The market does not: by Sunday evening UTC the next 24 hours hold almost all of Monday's session, and after Friday's close almost nothing is left.
+Said → happened, held-back part with the fix:
+
+| Start (UTC) | 00:00 | 06:00 | 12:00 | 18:00 |
+|---|---|---|---|---|
+{clock_rows}
+
+Cut this finely, {len(cells)} groups were seen in at least {score.MIN_WEEKS} weeks and {len(clock_miss)} of them are more than 10 points off:
+
+| Start (UTC) | We said | Said on average | Really happened | Positions | Weeks |
+|---|---|---|---|---|---|
+{clock_miss_rows}
+
+So many small groups give some misses by chance. The two evenings are different: the cause is known, and an independent check of every start hour on other code and the full history found the same direction (Sunday 15:00 to 22:00 too low, Friday 16:00 to 22:00 too high, other hours within 5 points).
+The page therefore does not call the 24-hour number tested on Friday from 16:00 and on Sunday from 15:00 until the end of that UTC day, and says which way it is off. The share was not changed: all prices so far have been looked at, so nothing is left to judge a new one on. The next test is written in [PROTOCOL-HOURS.md](PROTOCOL-HOURS.md).
+
+## Ranges printed on the page
+
+For low and very high odds the page prints a range, not the engine's number. **The ranges were chosen after the results were seen, so they are a safeguard, not a passed test.** Rule: what happened must lie inside, for every group seen in at least {score.MIN_WEEKS} weeks with {score.MIN_HITS} liquidations.
+`report.py` and `src/__tests__/printedRanges.test.ts` stop if new data or a changed range breaks it. Where the page prints a whole number, they stop if that number is clearly too low.
+
+| Positions | Hold | Engine says | Page prints | Said on average | Really happened (95% range) | Positions | Weeks | |
+|---|---|---|---|---|---|---|---|---|
+{range_rows}
+
+**The ranges do not hold on Sunday evening.** For 24-hour stock holds from Sunday 18:00 UTC, {pct(low_sunday(0, .05), 1)} happened where the page prints "under 10%", but {pct(low_sunday(.05, .1), 1)} where it prints "5 to 20%" and {pct(low_sunday(.1, .2), 1)} where it prints "10 to 25%". In those hours the page says beside the number that it is too low.
+
+## Said and happened, by holding time
+
+This split was made **after** the results were seen, because the 0-10% group above hides a miss: it mixes holding times and most of its positions sit under 1%. It judges nothing and nothing was tuned with it.
+"Too low" means that the whole 95% range (blocks of 4 weeks) lies above what we said. The page quotes a rate only from at least 30 separate weeks and {score.MIN_HITS} liquidations; the other rows are marked.
+A reader who takes a low number as "safe" would be misled, so the page prints a range instead, with the rate that happened under it.
+
+Crypto:
+
+| Hold | We said | Positions | Separate weeks | Liquidated | Said on average | Really happened (95% range) | |
+|---|---|---|---|---|---|---|---|
+{split_rows("crypto")}
+
+Stocks with the fix, held-back part:
+
+| Hold | We said | Positions | Separate weeks | Liquidated | Said on average | Really happened (95% range) | |
+|---|---|---|---|---|---|---|---|
+{split_rows("stocksNow")}
+
+Stocks, engine as shipped:
+
+| Hold | We said | Positions | Separate weeks | Liquidated | Said on average | Really happened (95% range) | |
+|---|---|---|---|---|---|---|---|
+{split_rows("stocksBefore")}
+
+## US market holidays
+
+The calendar knows weekdays only, so a holiday gets a normal weekday's share. Held-back stock positions with the fix:
+
+| Hold | We said | Really happened |
+|---|---|---|
+| 24 hours, over a holiday (5 holidays, {off_n} positions) | {pct(off[1].loc[True, 'engineF'])} | {pct(off[1].loc[True, 'hit'])} |
+| 24 hours, all others | {pct(off[1].loc[False, 'engineF'])} | {pct(off[1].loc[False, 'hit'])} |
+| 7 days, with a holiday inside | {pct(off[7].loc[True, 'engineF'])} | {pct(off[7].loc[True, 'hit'])} |
+| 7 days, all others | {pct(off[7].loc[False, 'engineF'])} | {pct(off[7].loc[False, 'hit'])} |
+
+The engine as shipped shows the same over all {len(score.HOLIDAYS)} holidays: {pct(off_old.engineA.mean())} said, {pct(off_old.hit.mean())} happened. Five holidays are too few to measure a share for them, so none was added.
+The page shows a note beside the number and does not call it tested. Holiday dates (sourced): [NYSE](https://www.nyse.com/trade/hours-calendars).
 
 ## Prices used, and what they can miss
 
@@ -208,9 +366,11 @@ The textbook alone, stocks: fails mark 2 only (ratio {R['stocks_book']['ratio']:
 
 ## Does the page use the tested recipe
 
-`src/__tests__/calibrationGate.test.ts` runs with every web test and before every release. It feeds past hourly prices to the page's own price, volatility, calendar and engine code, and compares the chances with the scored predictions on 736 past positions (BTC, NVDA, MU, SOXL). They must match within sampling noise. The same check rejects the old typed-in volatility. `gate_fixture.py` writes its data.
+`src/__tests__/calibrationGate.test.ts` runs with every web test and before every release. It takes 736 past positions (BTC, NVDA, MU, SOXL), feeds the page's own price, volatility, calendar and engine code an artificial price path with each position's tested volatility, and compares the chances with the scored predictions. They must match within sampling noise. The same check rejects the old typed-in volatility. `gate_fixture.py` writes its data; it holds no market prices.
 
-The page differs from the test in one input. It uses the marked live funding rate; the test used the average rate of the 24 hours before the start.
+The page differs from the test in one input. It uses one venue's live funding rate; the test used the average rate of the 24 hours before the start.
+
+Stock funding is charged per trading day, in the test and on the page: a 24-hour hold pays 1/252 of the yearly rate, not 1/365, so 45% more than it should. It was left as tested. At a funding rate of -135% a year it moves a 20x SOXL short by about 1 point.
 
 ## Corrections made after results were first seen
 
@@ -220,16 +380,28 @@ The page differs from the test in one input. It uses the marked live funding rat
    - `FIX.md` was written before this correction, so its weekday figures differ slightly from the tables here.
 2. **Old-page rival.** The first scoring gave the textbook trailing volatility. The protocol says the same volatility, so it now gets the page's. BTC then passes mark 1 and still fails mark 2.
 
+3. **Short distance.** The engine measured a short's distance to liquidation as `(1/L - m) / (1 - m)`. The venue's rule, used for the outcomes from the start, is `(1/L - m) / (1 + m)`. So shorts had too much room and their odds were up to 3 points too low.
+   The engine was corrected on 2026-12-24 and all short predictions were asked again with the same seeds. Long predictions did not change. No result went from pass to fail or back:
+
+   | Test | Error before → after | Said before → after | Happened | Worst judged group before → after |
+   |---|---|---|---|---|
+   | Crypto | 0.0832 → {C['brier']['engineA']:.4f} | 24,975 → {C['predicted']:,.0f} | {C['real']:,} | 6.6 → {worst(C):.1f} |
+   | Stocks as shipped | 0.0760 → {S['brier']['engineA']:.4f} | 4,171 → {S['predicted']:,.0f} | {S['real']:,} | 15.9 → {worst(S):.1f} |
+   | Stocks with the fix | 0.0708 → {F['brier']['engineF']:.4f} | 2,685 → {F['predicted']:,.0f} | {F['real']:,} | 5.8 → {worst(F):.1f} |
+   | Stocks, other hours | 0.0707 → {HOURS['brier']['engineL']:.4f} | 8,202 → {HOURS['predicted']:,.0f} | {HOURS['real']:,} | 4.2 → {worst(HOURS):.1f} |
+   | Crypto, 20 days | 0.1735 → {D20['brier']['engineL']:.4f} | 3,280 → {D20['predicted']:,.0f} | {D20['real']:,} | 7.1 → {worst(D20):.1f} |
+   | Crypto, 60 days | 0.1903 → {D60['brier']['engineL']:.4f} | 1,437 → {D60['predicted']:,.0f} | {D60['real']:,} | 20.2 → {worst(D60):.1f} |
+
 ## Limits
 
 - Markets were picked by today's volume, so past winners are over-represented.
 - Margin rules are today's. Older ones were not found.
 - One week counts as one sample. Volatility errors can last longer than a week, so ranges use blocks of 4 weeks.
 - {F['weeks']} held-back weeks is a short test for the stock fix. It contains a chip slump but no single-day market crash.
-- US market holidays are not in the calendar. A 1-day hold over one gets a normal weekday's share, which is too much.
+- US market holidays, early closes and the hours of a trading day are not in the calendar, see above.
+- Only Lighter's maintenance margins were tested. The page's venue table uses the same engine with each venue's own margin; those chances were not compared with past prices.
 - Stocks were not tested at 20 and 60 days: 13 months hold too few separate periods.
 - DRAM ETF was excluded as Korea-linked: 45 to 49% Samsung and SK Hynix (sourced: [StockAnalysis](https://stockanalysis.com/etf/dram/holdings/), [Nasdaq](https://nasdaq.com/articles/meet-roundhill-etf-26-its-assets-parked-micron-technology-stock)).
-- The engine's short-side distance divides by `1 - m`; the venue's rule divides by `1 + m`. The effect is small and was left in, since the engine had to stay unmodified.
 
 ## Rebuild
 
@@ -242,13 +414,16 @@ The page differs from the test in one input. It uses the marked live funding rat
 # What the page shows in "How accurate is this?", and the shares its stock calendar uses.
 p1 = lambda x: round(100 * x, 1)
 series = lambda r: dict(positions=r["rows"], samples=r["weeks"], first=r["first"], last=r["last"], said=round(r["predicted"]), happened=r["real"],
+                        
                         groups=[dict(said=p1(b["predicted"]), happened=p1(b["real"]), miss=not b["ok"], judged=b["judged"]) for b in r["buckets"]])
+by_hold = lambda c: {d: [dict({"from": round(100 * g["start"])}, said=p1(g["predicted"]), happened=p1(g["real"]), enough=g["enough"], low=g["low"]) for g in H[c][d]] for d in (1, 7)}
 page = dict(
     note="Written by research/calibration/report.py. Do not edit by hand.",
     stockWeekdayShare=long_holds.SHARE,
     crypto=series(C), stocksBefore=series(S), stocksNow=series(F), crypto20d=series(D20), crypto60d=series(D60),
     oldPage={c: dict(zip(("missed", "judged"), misses(R[f"{c}_page"]))) for c in cls},
-    under1=dict(said=round(100 * low.engineA.mean(), 2), happened=round(100 * low.hit.mean(), 2)))
+    byHold={c: by_hold(c) for c in H})
 (HERE.parents[1] / "src" / "data" / "calibration.json").write_text(json.dumps(page, indent=1) + "\n")
-(HERE / "data" / "results.json").write_text(json.dumps(R, indent=1, default=float) + "\n")
+(HERE / "data" / "results.json").write_text(json.dumps(dict(R, by_hold=H, printed={who: holds for who, (_, holds) in PRINTED.items()}), indent=1, default=float) + "\n")
+assert all([round(100 * g["start"]) for g in H[c][d]] == [0, 1, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90] for c in H for d in (1, 7))  # the page looks groups up by position
 print("REPORT.md words:", len(report.split()), "| crypto", "PASS" if C["passed"] else "FAIL", "| stocks", "PASS" if S["passed"] else "FAIL", "| stocks fixed, held back", "PASS" if F["passed"] else "FAIL")

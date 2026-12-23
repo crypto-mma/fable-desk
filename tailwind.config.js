@@ -12,7 +12,6 @@ export default {
         accent: '#3A4BE0',
         'accent-hover': '#2F3EC7',
         'accent-soft': '#EBEEFD',
-        'risk-low': '#087A52',
         'risk-caution': '#9A5200',
         'risk-high': '#C4262D',
       },

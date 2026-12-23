@@ -5,7 +5,6 @@ import {
   calcStopSizing,
   calculateDeskResult,
   evaluateVenues,
-  getRiskTier,
   getVariationalMm,
 } from '../lib/calculator';
 import { COPY, getNegativeFundingLabel } from '../lib/i18n';
@@ -31,6 +30,23 @@ describe('liquidation distance & venue evaluation', () => {
       ((1 / 5 - 0.012) / (1 - 0.012)) * 100,
       6,
     );
+  });
+
+  it('gives a short the distance of the short rule, (1/L - MM) / (1 + MM)', () => {
+    const distance = (asset: 'NVDA' | 'BTC', leverage: number) =>
+      evaluateVenues(asset, leverage, false, 'SHORT').map((r) => r.liqDistancePct!);
+    // The price at which a short is closed, (1 + 1/L) / (1 + MM), minus the entry price of 1.
+    const rule = (leverage: number, mm: number) => 100 * ((1 + 1 / leverage) / (1 + mm) - 1);
+    [0.05, 0.0333, 0.025, 0.03].forEach((mm, i) => {
+      expect(distance('NVDA', 2)[i]).toBeCloseTo(rule(2, mm), 9);
+    });
+    expect(distance('NVDA', 2).map((d) => d.toFixed(1))).toEqual(['42.9', '45.2', '46.3', '45.6']);
+    expect(Math.max(...distance('NVDA', 1), ...distance('BTC', 1))).toBeLessThan(100);
+
+    const short = calculateDeskResult({
+      asset: 'NVDA', direction: 'SHORT', capitalUsd: 1000, leverage: 5, riskPct: 2, variationalTrap: false,
+    });
+    expect(short.refLiqDistancePct).toBeCloseTo(rule(5, 0.03), 9);
   });
 
   it('marks unlisted SOXL venues honestly without fabricating numbers', () => {
@@ -110,8 +126,8 @@ describe('liquidation distance & venue evaluation', () => {
     expect(risexSoxl.liqDistancePct).toBeNull();
 
     // Direct formula guard against extreme leverage beyond max
-    expect(calcLiquidationDistance(25, 0.05, 10)).toBeNull();
-    expect(calcLiquidationDistance(25, 0.05)).toBeNull();
+    expect(calcLiquidationDistance(25, 0.05, 'LONG', 10)).toBeNull();
+    expect(calcLiquidationDistance(25, 0.05, 'LONG')).toBeNull();
   });
 
   it('Variational entry-leverage trap MM = 0.5/L cuts margin buffer in half', () => {
@@ -133,17 +149,6 @@ describe('liquidation distance & venue evaluation', () => {
     expect(safeSoxlRow.liqDistancePct!).toBeCloseTo(17.9487, 3);
     expect(trapSoxlRow.liqDistancePct!).toBeCloseTo(11.1111, 3);
     expect(trapSoxlRow.liqDistancePct!).toBeLessThan(safeSoxlRow.liqDistancePct!);
-  });
-});
-
-describe('risk tiers', () => {
-  it('classifies risk tiers strictly: <10% low, 10%-29% medium, >=30% high', () => {
-    expect(getRiskTier(0)).toBe('low');
-    expect(getRiskTier(9)).toBe('low');
-    expect(getRiskTier(10)).toBe('medium');
-    expect(getRiskTier(29)).toBe('medium');
-    expect(getRiskTier(30)).toBe('high');
-    expect(getRiskTier(72)).toBe('high');
   });
 });
 
