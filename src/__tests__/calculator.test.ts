@@ -324,6 +324,12 @@ describe('i18n helpers & copy polish', () => {
     expect(COPY.ko.mcParamsLine('45%', '5.0', true, '+10.3%', true)).toContain(
       '기초 1x, 일일 3x 리셋',
     );
+    expect(COPY.en.risexPreview.statusNotRegistered).toBe(
+      'Preview only · Builder code not registered',
+    );
+    expect(COPY.ko.risexPreview.statusNotRegistered).toBe(
+      '프리뷰 전용 · 빌더 코드 미등록',
+    );
     expect(COPY.en.shareCard.stressTest60dLine('34%')).toBe(
       '60-day stress test: 34% liquidation',
     );

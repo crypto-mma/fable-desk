@@ -34,7 +34,7 @@ export function RisexBuilderPreview({
     config.builderSlug !== null &&
     config.builderId !== null
       ? rp.statusConfigured(config.builderSlug, config.builderId)
-      : rp.statusPreviewPending;
+      : rp.statusNotRegistered;
 
   return (
     <details
@@ -139,7 +139,7 @@ export function RisexBuilderPreview({
           </div>
         </dl>
 
-        {/* (b) Post-registration approve-fee + external routing summary */}
+        {/* (b) How approve-fee + external routing would work if registered */}
         <div className="flex flex-col gap-1 text-[#4E5968]">
           <p className="font-semibold text-ink text-[12px]">{rp.flowTitle}</p>
           <p>{rp.flowStep1}</p>

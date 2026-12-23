@@ -140,7 +140,7 @@ export interface CopyDict {
     builderFeeLabel: string;
     builderFeeCapNote: string;
     statusLabel: string;
-    statusPreviewPending: string;
+    statusNotRegistered: string;
     statusConfigured: (slug: string, id: number) => string;
     flowTitle: string;
     flowStep1: string;
@@ -323,12 +323,12 @@ export const COPY: Record<Lang, CopyDict> = {
       marketLabel: 'Selected Route',
       safeSizingLabel: 'Model Safe Notional',
       feeManagerLabel: 'FeeManager',
-      builderFeeLabel: 'Builder fee',
+      builderFeeLabel: 'Builder fee (example, not charged)',
       builderFeeCapNote: 'Max protocol cap <= 10 bps (1,000 ppm)',
       statusLabel: 'Status',
-      statusPreviewPending: 'Preview · Registration pending',
+      statusNotRegistered: 'Preview only · Builder code not registered',
       statusConfigured: (slug, id) => `Configured · ${slug} (#${id})`,
-      flowTitle: 'Post-registration external routing flow',
+      flowTitle: 'How it would work if a builder code were registered',
       flowStep1:
         '1. External user independently approves the builder max fee on RISEx FeeManager.',
       flowStep2:
@@ -508,12 +508,12 @@ export const COPY: Record<Lang, CopyDict> = {
       marketLabel: '선택 라우팅',
       safeSizingLabel: '모델 안전 포지션',
       feeManagerLabel: 'FeeManager',
-      builderFeeLabel: '빌더 수수료',
+      builderFeeLabel: '빌더 수수료 (예시, 부과 안 함)',
       builderFeeCapNote: '최대 상한 <= 10 bps (1,000 ppm)',
       statusLabel: '상태',
-      statusPreviewPending: '프리뷰 · 등록 대기 중',
+      statusNotRegistered: '프리뷰 전용 · 빌더 코드 미등록',
       statusConfigured: (slug, id) => `설정됨 · ${slug} (#${id})`,
-      flowTitle: '등록 후 외부 라우팅 절차',
+      flowTitle: '빌더 코드를 등록할 경우의 절차',
       flowStep1:
         '1. 외부 사용자가 RISEx FeeManager에서 빌더 최대 수수료를 직접 승인합니다.',
       flowStep2:

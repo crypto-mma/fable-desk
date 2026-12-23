@@ -1,6 +1,6 @@
 # Fable Desk
 
-10,000-path Rust WASM liquidation simulator with live funding rates from Pacifica, Arcus, and Variational. RISEx cannot be read live from a browser, so it is shown as an old reading dated 2026-12-18 and is never ranked. Zero wallet connection, zero backend server, instant dark PNG share cards, and opt-in RISEx Builder Code external routing preview.
+10,000-path Rust WASM liquidation simulator with live funding rates from Pacifica, Arcus, and Variational. RISEx cannot be read live from a browser, so it is shown as an old reading dated 2026-12-18 and is never ranked. Zero wallet connection, zero backend server, instant dark PNG share cards, and a RISEx Builder Code routing preview (no builder code is registered).
 
 - **Live App:** https://crypto-mma.github.io/fable-desk/
 - **Repository:** https://github.com/crypto-mma/fable-desk
@@ -14,7 +14,7 @@
 - **Funding & Liq-Distance Comparator:** Live funding from Pacifica, Arcus, and Variational next to a dated RISEx reading (`d = (1/L - MM) / (1 - MM)`) with honest per-venue freshness badges (`Live`, `Stale`, `Old reading`) and outlier filtering (`|funding| > 200% APR`, `spread > 100 bps`, `mark <= 0`). Max leverage and liquidation distance use venue rules saved on 2026-12-18.
 - **Model Sizing & Variational MM Trap Toggle:** Fable 5.2 safe notional (`R / s`, `s = min(2.0 x 1h ATR, 0.4 x Liq Distance)`), using volatility saved on 2026-12-18, optional entry-price stop calculator, volatility presets (`Model default`, `Normal`, `High vol`), and Variational `0.5 / maxL` safe MM vs `0.5 / L` entry-leverage trap comparison.
 - **Dark Shareable PNG Cards:** Client-side `16:9` (`2400x1350`) and `4:5` (`2160x2700`) PNG export via `html-to-image`, URL query state sharing, and EN / KO language toggle.
-- **Opt-In RISEx Builder Routing (Preview):** Subtle collapsible preview panel below download actions showing FeeManager contract details, 1 bps default fee (10 bps hard cap), unregistered preview status, and external-user-only routing flow without any auto-connect or wallet popup.
+- **Opt-In RISEx Builder Routing (Preview):** Subtle collapsible preview panel below download actions showing FeeManager contract details, an example 1 bps fee that is not charged (10 bps hard cap), the `Builder code not registered` status, and how external-user-only routing would work, without any auto-connect or wallet popup.
 
 ## Rust->WASM Benchmark & Test Summary
 
@@ -59,17 +59,19 @@ Both the web footer disclaimer and the dark ShareCard footer dynamically reflect
 | **Variational** | BTC, NVDA, MU, SOXL | BTC `10.95%`, NVDA `20.20%`, MU `0.00%`, SOXL `10.29%` | BTC 50x (1.00%), NVDA/MU/SOXL 20x (2.50%) | `0.5 / maxL` safe MM vs `0.5 / L` entry-leverage trap |
 | **RISEx** | BTC, NVDA, MU, SOXL | BTC `1.30%`, NVDA `0.00%`, MU `0.00%`, SOXL `-135.43%` | BTC 50x (1.20%), NVDA/MU 20x (3.00%), SOXL 10x (6.00%) | Read on `2026-12-18 KST`. Rates have moved since: on 2026-12-23 BTC was about `16%` and SOXL was `0%` |
 
-## RISEx Builder Code External Routing Architecture
+## RISEx Builder Code Routing Preview (Not Registered)
+
+No RISEx builder code is registered for Fable Desk and no registration has been submitted. Only a local dry run was done, and no builder fee is charged or earned.
 
 Fable Desk pre-implements RISEx Builder Code attribution in `src/lib/risexBuilder.ts` (pure TypeScript, zero private keys, zero wallet auto-connect) with a local read-and-encode dry-run helper at `scripts/prepare-risex-builder.mjs`.
 
 - **Contract & Calldata Encoding:** Targets RISEx `FeeManager` (`0x11541dc387b9C307043ea732127DF92b80bab52b`) using real ABI encoding for `registerBuilderCode(address)` (4-byte Keccak-256 selector `0x95c94111` + 32-byte left-padded recipient address). Zero addresses (`0x0000...0000`) and malformed hex inputs are hard-rejected.
 - **Fee Cap & Denominator:** Uses `feeDenominator = 1,000,000` with a default of `100 ppm` (`1 bps (0.01%)`). Any value `< 0`, `> 1,000 ppm` (`> 10 bps`), or non-integer throws a `RangeError`.
-- **Safe Unregistered Preview Mode:** Reads `VITE_RISEX_BUILDER_ID`, `VITE_RISEX_BUILDER_SLUG`, and `VITE_RISEX_BUILDER_FEE_PPM`. When ID or slug is unset, `isConfigured` is `false` (`Preview · Registration pending`), live order submission is blocked, and the UI never presents the integration as active.
+- **Safe Unregistered Preview Mode:** Reads `VITE_RISEX_BUILDER_ID`, `VITE_RISEX_BUILDER_SLUG`, and `VITE_RISEX_BUILDER_FEE_PPM`. When ID or slug is unset, `isConfigured` is `false` (`Preview only · Builder code not registered`), live order submission is blocked, and the UI never presents the integration as active.
 - **Status Lookup with Honest CORS Fallback:** `fetchRisexBuilderStatus(slug, account?)` queries `GET https://api.rise.trade/v1/builders/{slug}` and returns an explicit `cors_fallback` state when blocked in the browser.
 - **Anti-Wash-Trading & External-User-Only Policy:**
   - External user routing only: Fable Desk never stores private keys, never signs or broadcasts transactions, and never routes self-owned or linked internal accounts.
-  - No self-referral and no wash-trading: after builder registration, external users independently approve the builder max fee on RISEx FeeManager and submit orders from their own wallets with `builderId` + `feePpm`.
+  - No self-referral and no wash-trading: if a builder code were registered, external users would independently approve the builder max fee on RISEx FeeManager and submit orders from their own wallets with `builderId` + `feePpm`.
 
 ### Local Dry-Run CLI (Read + Encode Only)
 
