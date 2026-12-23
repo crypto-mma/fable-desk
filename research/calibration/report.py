@@ -199,11 +199,18 @@ The textbook alone, stocks: fails mark 2 only (ratio {R['stocks_book']['ratio']:
 ## Prices used, and what they can miss
 
 - Crypto: Binance USDT perpetual mark price, 1-minute high and low, {C['first']} to 2026-12-21. Checked against Lighter's own mark price on {venue['windows']:,} positions from {venue['first']}: same outcome {pct(venue['agree'], 2)} of the time ({venue['binance']:,} against {venue['lighter']:,} liquidations).
+- The page measures BTC volatility from Lighter, the test measured it from Binance. Over {venue['btcVolGap']['windows']} BTC windows that have both, the 30-day values differ by {pct(venue['btcVolGap']['median'], 2)} in the middle case and {pct(venue['btcVolGap']['worst'], 1)} at worst (of the value itself).
 - Stocks: Lighter's own mark price since each perp was listed, from {S['first']}. SNDK uses Binance's.
 - They can miss a mark price that moved and came back between two samples, venue outages, forced deleveraging, and accounts that share margin between positions.
 - Crypto weeks with the largest average fall: {falls(bad_c)}. Stock weeks: {falls(bad_s)}. Those stock weeks were a chip slump: SOXL fell {pct(fell.fall, 0)} in one of them. On Lighter's mark price QQQ was at most 19% and SPY 12% below its peak in the period (checked once online, not in the saved data).
 - Liquidation rule (sourced, Lighter docs "Liquidations & LLP", saved copy read 2026-12-23): account value below maintenance margin times mark price.
 - Window counts and dropped windows per market: `data/coverage.txt`.
+
+## Does the page use the tested recipe
+
+`src/__tests__/calibrationGate.test.ts` runs with every web test and before every release. It feeds past hourly prices to the page's own price, volatility, calendar and engine code, and compares the chances with the scored predictions on 736 past positions (BTC, NVDA, MU, SOXL). They must match within sampling noise. The same check rejects the old typed-in volatility. `gate_fixture.py` writes its data.
+
+The page differs from the test in one input. It uses the marked live funding rate; the test used the average rate of the 24 hours before the start.
 
 ## Corrections made after results were first seen
 

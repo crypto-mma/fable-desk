@@ -308,11 +308,18 @@ The textbook alone, stocks: fails mark 2 only (ratio 1.16, worst bucket 13.1 poi
 ## Prices used, and what they can miss
 
 - Crypto: Binance USDT perpetual mark price, 1-minute high and low, 2020-01-31 to 2026-12-21. Checked against Lighter's own mark price on 35,314 positions from 2025-09-24: same outcome 99.87% of the time (5,245 against 5,241 liquidations).
+- The page measures BTC volatility from Lighter, the test measured it from Binance. Over 514 BTC windows that have both, the 30-day values differ by 0.13% in the middle case and 1.7% at worst (of the value itself).
 - Stocks: Lighter's own mark price since each perp was listed, from 2025-11-27. SNDK uses Binance's.
 - They can miss a mark price that moved and came back between two samples, venue outages, forced deleveraging, and accounts that share margin between positions.
 - Crypto weeks with the largest average fall: 2021-05-17 (56%), 2020-03-09 (55%), 2025-10-06 (40%), 2022-05-09 (40%), 2022-11-07 (37%). Stock weeks: 2026-11-16 (21%), 2026-11-02 (20%), 2026-07-27 (18%). Those stock weeks were a chip slump: SOXL fell 51% in one of them. On Lighter's mark price QQQ was at most 19% and SPY 12% below its peak in the period (checked once online, not in the saved data).
 - Liquidation rule (sourced, Lighter docs "Liquidations & LLP", saved copy read 2026-12-23): account value below maintenance margin times mark price.
 - Window counts and dropped windows per market: `data/coverage.txt`.
+
+## Does the page use the tested recipe
+
+`src/__tests__/calibrationGate.test.ts` runs with every web test and before every release. It feeds past hourly prices to the page's own price, volatility, calendar and engine code, and compares the chances with the scored predictions on 736 past positions (BTC, NVDA, MU, SOXL). They must match within sampling noise. The same check rejects the old typed-in volatility. `gate_fixture.py` writes its data.
+
+The page differs from the test in one input. It uses the marked live funding rate; the test used the average rate of the 24 hours before the start.
 
 ## Corrections made after results were first seen
 

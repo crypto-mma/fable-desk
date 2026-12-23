@@ -1,41 +1,50 @@
 # Fable Desk
 
-10,000-path Rust WASM liquidation simulator with live funding rates from Pacifica, Arcus, and Variational. RISEx cannot be read live from a browser, so it is shown as an old reading dated 2026-12-18 and is never ranked. Zero wallet connection, zero backend server, instant dark PNG share cards, and a RISEx Builder Code routing preview (no builder code is registered).
+See how often a leveraged position gets liquidated within 24 hours and within 7 days, for BTC, NVDA, MU and SOXL. The method was tested against real past prices, and every miss is listed. No wallet connection and no backend server.
 
 - **Live App:** https://crypto-mma.github.io/fable-desk/
 - **Repository:** https://github.com/crypto-mma/fable-desk
+- **How accurate is it:** [research/calibration/REPORT.md](./research/calibration/REPORT.md)
 
 ![Fable Desk OG Card](./public/og-card.png)
 
-## Features
+## What It Shows
 
-- **3-Second No-Wallet Risk Calculator:** 5-day and 20-day liquidation risk from a past model result (Fable 5.2 historical barrier model, run 2026-12-18) for BTC, NVDA, MU, and SOXL across 1x to 20x leverage. These figures are fixed and do not follow current prices.
-- **Compiled Rust->WASM 60-Day Stress Test:** `crates/fable-risk-core` runs 10,000 Student-t paths x 60 daily steps with Brownian Bridge intraday wick barriers directly in the browser, integrated into the Result Card with collapsible parameters and 5d / 20d / 60d / tail-loss details.
-- **Funding & Liq-Distance Comparator:** Live funding from Pacifica, Arcus, and Variational next to a dated RISEx reading (`d = (1/L - MM) / (1 - MM)`) with honest per-venue freshness badges (`Live`, `Stale`, `Old reading`) and outlier filtering (`|funding| > 200% APR`, `spread > 100 bps`, `mark <= 0`). Max leverage and liquidation distance use venue rules saved on 2026-12-18.
-- **Model Sizing & Variational MM Trap Toggle:** Fable 5.2 safe notional (`R / s`, `s = min(2.0 x 1h ATR, 0.4 x Liq Distance)`), using volatility saved on 2026-12-18, optional entry-price stop calculator, volatility presets (`Model default`, `Normal`, `High vol`), and Variational `0.5 / maxL` safe MM vs `0.5 / L` entry-leverage trap comparison.
-- **Dark Shareable PNG Cards:** Client-side `16:9` (`2400x1350`) and `4:5` (`2160x2700`) PNG export via `html-to-image`, URL query state sharing, and EN / KO language toggle.
-- **Opt-In RISEx Builder Routing (Preview):** Subtle collapsible preview panel below download actions showing FeeManager contract details, an example 1 bps fee that is not charged (10 bps hard cap), the `Builder code not registered` status, and how external-user-only routing would work, without any auto-connect or wallet popup.
+- **Liquidation chance:** the next 24 hours and the next 7 days, from 10,000 simulated price paths, at 1x to 20x leverage, long or short. A chance under 1% is shown as "under 1%", because the test showed that an exact number there was too low.
+- **Measured volatility:** the last 30 days of hourly mark prices, measured again every hour, shown with its value and date.
+- **Funding and liquidation distance:** live funding from Pacifica, Arcus and Variational next to a RISEx reading dated 2026-12-18 (`d = (1/L - MM) / (1 - MM)`), with a freshness label on every venue.
+- **Position size at your loss limit:** the size that loses your chosen amount at the stop distance (`R / s`, `s = min(2.0 x 1h ATR, 0.4 x liquidation distance)`). It uses price swings saved on 2026-12-18. It is arithmetic, not a suggested size.
+- **Share:** PNG cards in `16:9` (`2400x1350`) and `4:5` (`2160x2700`), a link that restores the position, English and Korean.
 
-## Rust->WASM Benchmark & Test Summary
+## How Accurate Is It
 
-`crates/fable-risk-core` compiles to `src/wasm/fable_risk_core_bg.wasm` via `wasm-pack --target web --release` with deterministic `Xoshiro256PlusPlus` seeding (`0xFAB1E520_20261218`), zero server calls, and zero JS mock fallback.
+We replayed 183,232 past positions (3x, 5x, 10x and 20x, held for 1 or 7 days) using only what was known when each one opened, then counted how many were really liquidated.
 
-| Metric | Measured Result | Notes |
+| Test | We said | Happened | Result |
+| --- | --- | --- | --- |
+| Crypto, 10 coins, 2020 to 2026 | 24,975 | 24,219 | Passed |
+| Stocks, 10 stocks and ETFs, 13 months, closed markets counted as open | 4,171 | 3,240 | Failed, 7 of 10 groups missed |
+| Stocks with each weekday's own share of the risk, 32 later weeks | 2,685 | 2,692 | Passed |
+| Volatility typed in by hand, as this page used before | | | Failed for BTC and for stocks |
+| Crypto held for 20 days | | | Failed. Said 4%, 11% happened |
+| Crypto held for 60 days | | | Failed. Said 15%, 35% happened |
+
+The page uses the two methods that passed. The 20-day and 60-day numbers were removed. A free textbook formula given the same volatility and weekdays is about as accurate as this simulation. The full method, every miss and the data are in [research/calibration](./research/calibration/REPORT.md).
+
+## How the Chance Is Calculated
+
+`crates/fable-risk-core` runs in the browser as WebAssembly (`48 KB`, `19 KB` gzipped). It draws Student-t daily steps (`nu = 5`) and checks for a touch of the liquidation price inside each day with a Brownian bridge. The seed is fixed, so the same inputs give the same answer.
+
+| Input | Where it comes from | If it cannot be loaded |
 | --- | --- | --- |
-| **WASM Binary Size** | `48 KB` raw (`19 KB` gzipped) | `src/wasm/fable_risk_core_bg.wasm` (`48.21 KB` bundled) |
-| **Native Release (10,000 paths x 60d)** | `14.98ms` - `16.35ms` | `cargo test --release` best of 3 (`<30ms` target) |
-| **Browser WASM (10,000 paths x 60d)** | `19ms` - `27ms` | Chromium `vite preview` warm steady-state across BTC / NVDA / MU / SOXL |
-| **Rust Unit & Reverse Tests** | `11 / 11 PASS` | Anchors, funding drag unit math, clamping, bit-exact seed, `<30ms` perf |
-| **Frontend Vitest Suite** | `40 / 40 PASS` | `calculator` (16), `risexBuilder` (14), `liveVenues` (7), `urlState` (3); 0 skipped |
+| Volatility | 30 days of hourly mark prices from Lighter's public API (`markPriceCandles`), one reading per asset, every hour | The last value, with its date and an `Old value` label. The values in `src/data/savedVolatility.json` are used on a first visit |
+| Stock calendar | Each weekday's share of a week's movement, measured only on prices before 2026-05-11 (`research/calibration/data/weekday_share.json`) | Stored in the repository |
+| Maintenance margin | The margins used in the test: BTC 1.2%, stocks and SOXL 3% | Stored in the repository |
+| Funding | The marked live rate in the table below | Left out, and the page says so |
 
-### Per-Asset Calibration
+A chance is called tested only when it uses the measured volatility, funding and the tested margin. Any other choice on the page is labeled as not tested.
 
-| Asset | Annual Vol (`sigma`) | Student-t (`nu`) | Steps / Year | Calibration Notes |
-| --- | --- | --- | --- | --- |
-| **BTC** | `0.62` (62%) | `5.0` | `365` | 24/7 crypto regime; aligns with 5x 20d liquidation band (`~15%` MC vs `20%` 150d empirical) |
-| **NVDA** | `0.43` (43%) | `5.0` | `252` | Equity trading-day grid; aligns closely with 5x 20d anchor (`~10.6%` MC vs `10%` 150d empirical) |
-| **MU** | `0.85` (85%) | `4.5` | `252` | Heavier tails (`nu = 4.5`); stationary i.i.d. Student-t yields `~9.4%` 5d vs `17%` empirical 150d backtest, while 20d (`~42.9%` vs `38%`) stays closely aligned |
-| **SOXL** | `0.45` (45%, 1x base) | `5.0` | `252` | Simulates a 1x semiconductor basket base with daily `3x` leveraged reset (`r_soxl = max(3 * r_base, -0.99)`) inside Rust WASM |
+To refresh the saved volatility, run `npm run save:volatility` and commit the result.
 
 ## Live Funding and the Dated RISEx Reading
 
@@ -50,7 +59,7 @@ On load, manual `Refresh`, and a 60-second auto-refresh interval, the client fet
 
 ### Dynamic Attribution & Fallback Snapshot Baseline (`2026-12-18 KST`)
 
-Both the web footer disclaimer and the dark ShareCard footer dynamically reflect the live vs snapshot mix (for example: `Funding: 3 live (HH:MM KST), RISEx snapshot 2026-12-18`, or `Snapshot 2026-12-18 KST · Public venue data` when offline). Saved readings are never ranked, tagged as lowest or best, or used in the simulation. A `Lowest live rate` / `Best live for short` tag needs at least two live venues. The table below lists the saved values from 2026-12-18; they are not current rates.
+Both the web footer disclaimer and the dark ShareCard footer dynamically reflect the live vs snapshot mix (for example: `Funding: 3 live (HH:MM KST), RISEx snapshot 2026-12-18`, or `Snapshot 2026-12-18 KST · Public venue data` when offline). Saved readings are never ranked, tagged or used in the simulation. A `Lowest live rate` (long) or `Highest live rate` (short) tag needs at least two live venues. The tag describes the rate and does not recommend a venue. The table below lists the saved values from 2026-12-18; they are not current rates.
 
 | Venue | Listed Assets | Snapshot Funding APR | Max Leverage / MM | Notes |
 | --- | --- | --- | --- | --- |
@@ -59,59 +68,37 @@ Both the web footer disclaimer and the dark ShareCard footer dynamically reflect
 | **Variational** | BTC, NVDA, MU, SOXL | BTC `10.95%`, NVDA `20.20%`, MU `0.00%`, SOXL `10.29%` | BTC 50x (1.00%), NVDA/MU/SOXL 20x (2.50%) | `0.5 / maxL` safe MM vs `0.5 / L` entry-leverage trap |
 | **RISEx** | BTC, NVDA, MU, SOXL | BTC `1.30%`, NVDA `0.00%`, MU `0.00%`, SOXL `-135.43%` | BTC 50x (1.20%), NVDA/MU 20x (3.00%), SOXL 10x (6.00%) | Read on `2026-12-18 KST`. Rates have moved since: on 2026-12-23 BTC was about `16%` and SOXL was `0%` |
 
-## RISEx Builder Code Routing Preview (Not Registered)
+## Scope and Limitations
 
-No RISEx builder code is registered for Fable Desk and no registration has been submitted. Only a local dry run was done, and no builder fee is charged or earned.
+- **Not a forecast of one trade:** a 20% chance means that about 20 of 100 such positions were liquidated in the test, not that yours will or will not be.
+- **Stocks have a short history:** 13 months of prices, and only 32 weeks after the fix. US holidays are not included.
+- **Not in the model:** fees, slippage, exchange outages, auto-deleveraging and cross-margin offsets.
+- **Browser access:** `api.rise.trade` cannot be read from a browser, so RISEx is an old reading with its date. If a price or venue API refuses a visitor's browser, the page shows the last saved value with its date.
+- **No custody or execution:** Fable Desk never asks for a wallet, holds keys or places trades. This is an estimate, not financial advice.
 
-Fable Desk pre-implements RISEx Builder Code attribution in `src/lib/risexBuilder.ts` (pure TypeScript, zero private keys, zero wallet auto-connect) with a local read-and-encode dry-run helper at `scripts/prepare-risex-builder.mjs`.
-
-- **Contract & Calldata Encoding:** Targets RISEx `FeeManager` (`0x11541dc387b9C307043ea732127DF92b80bab52b`) using real ABI encoding for `registerBuilderCode(address)` (4-byte Keccak-256 selector `0x95c94111` + 32-byte left-padded recipient address). Zero addresses (`0x0000...0000`) and malformed hex inputs are hard-rejected.
-- **Fee Cap & Denominator:** Uses `feeDenominator = 1,000,000` with a default of `100 ppm` (`1 bps (0.01%)`). Any value `< 0`, `> 1,000 ppm` (`> 10 bps`), or non-integer throws a `RangeError`.
-- **Safe Unregistered Preview Mode:** Reads `VITE_RISEX_BUILDER_ID`, `VITE_RISEX_BUILDER_SLUG`, and `VITE_RISEX_BUILDER_FEE_PPM`. When ID or slug is unset, `isConfigured` is `false` (`Preview only · Builder code not registered`), live order submission is blocked, and the UI never presents the integration as active.
-- **Status Lookup with Honest CORS Fallback:** `fetchRisexBuilderStatus(slug, account?)` queries `GET https://api.rise.trade/v1/builders/{slug}` and returns an explicit `cors_fallback` state when blocked in the browser.
-- **Anti-Wash-Trading & External-User-Only Policy:**
-  - External user routing only: Fable Desk never stores private keys, never signs or broadcasts transactions, and never routes self-owned or linked internal accounts.
-  - No self-referral and no wash-trading: if a builder code were registered, external users would independently approve the builder max fee on RISEx FeeManager and submit orders from their own wallets with `builderId` + `feePpm`.
-
-### Local Dry-Run CLI (Read + Encode Only)
+## Development and Verification
 
 ```bash
-# Validates recipient, encodes FeeManager.registerBuilderCode(address) calldata,
-# and queries live GET https://api.rise.trade/v1/builders for slug availability.
-# Never accepts private keys and never broadcasts transactions.
-node scripts/prepare-risex-builder.mjs \
-  --fee-recipient 0x1111111111111111111111111111111111111111 \
-  --slug fabledesk
-```
-
-## Scope & Limitations
-
-- **Educational Model Only:** Historical 150-day barrier figures and Student-t Monte Carlo paths are educational estimates, not financial advice and not a guarantee of future execution outcomes.
-- **Stationary Volatility Assumption:** The Rust WASM engine uses stationary i.i.d. Student-t shocks with Brownian Bridge intraday wicks; it does not model regime-switching GARCH volatility clustering, order-book slippage, exchange ADL, or cross-margin portfolio offsets.
-- **LONG-Basis Historical Model:** The 150-day backtest and liquidation barrier anchors use a LONG basis; switching to SHORT flips funding comparison highlights and notes the LONG-basis model assumption transparently.
-- **Browser CORS Boundary:** Direct client-side fetches to `api.rise.trade` are blocked by browser CORS policy; Fable Desk does not run a proxy server and shows an old reading with its date instead.
-- **No Custody or Execution:** Fable Desk never requests wallet connection on load, never holds keys, and does not execute trades on behalf of users.
-
-## Development & Verification
-
-```bash
-# Install dependencies
 npm install
 
-# Run Rust Monte Carlo release tests & <30ms benchmark (11/11)
+# Engine tests (12)
 cargo test --release --manifest-path crates/fable-risk-core/Cargo.toml
 
-# Rebuild Rust -> WASM artifact into src/wasm/
+# Rebuild the engine into src/wasm/
 npm run build:wasm
 
-# Run Vitest unit & reverse tests (40/40)
+# Web tests (42). calibrationGate checks that the page's own code gives the
+# tested chances on 736 past positions, and takes about 40 seconds
 npm test
 
-# Type-check & production build
+# Type-check and production build
 npm run build
 
-# Run Playwright E2E verification (desktop 1440, mobile 390 EN/KO/fallback, ShareCard PNG)
+# Browser check: phone and desktop, English and Korean, price source reachable and blocked
 python3 scripts/verify_e2e.py
+
+# Rebuild the accuracy report from the saved test data
+sh research/calibration/rebuild.sh
 ```
 
 ## License

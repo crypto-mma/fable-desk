@@ -1,3 +1,8 @@
+"""Drives the built page in a real browser and fails on anything a reader would notice.
+
+Runs phone and desktop widths, English and Korean, with the price source reachable and blocked,
+and a phone with dark mode on. Screenshots go to artifacts/. Run `npm run build` first.
+"""
 from __future__ import annotations
 
 import re
@@ -8,25 +13,39 @@ import time
 import urllib.request
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Browser, Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 ARTIFACTS = ROOT / "artifacts"
 PREVIEW_PORT = 4173
 BASE_URL = f"http://127.0.0.1:{PREVIEW_PORT}"
 
-EXTERNAL_VENUE_HOSTS = (
-    "api.pacifica.fi",
-    "api.arcus.xyz",
-    "variational.io",
-    "api.rise.trade",
-)
+PRICE_HOST = "mainnet.zklighter.elliot.ai"
+VENUE_HOSTS = ("api.pacifica.fi", "api.arcus.xyz", "variational.io", "api.rise.trade")
+VENUES = ("pacifica", "arcus", "variational", "risex")
+SIZES = {"phone": (390, 844, 2), "desktop": (1440, 900, 1)}
+
+CHANCE = {"en": r"(\d{1,2}%|under 1%|over 99%)", "ko": r"(\d{1,2}%|1% 미만|99% 초과)"}
+VERDICT = {
+    "en": rf"5x BTC LONG: {CHANCE['en']} chance of liquidation within 7 days \((Low|Medium|High)\)",
+    "ko": rf"BTC 5배 롱: 7일 안에 청산될 확률 {CHANCE['ko']} \((낮음|중간|높음)\)",
+}
+VOLATILITY = {
+    "en": r"30-day volatility \d+% a year, measured (\d{4}-\d\d-\d\d \d\d:\d\d) KST",
+    "ko": r"30일 변동성 연 \d+%, (\d{4}-\d\d-\d\d \d\d:\d\d) KST 측정",
+}
+FRESHNESS = {"en": ("Fresh", "Old value"), "ko": ("최신", "지난 값")}
+BANNED = re.compile(r"\bsafe|\bbest\b|builder|60-day|20-day|backtest|안전|유리|빌더|60일까지", re.I)
+
+
+def check(ok: object, message: str) -> None:
+    if not ok:
+        raise AssertionError(message)
 
 
 def read_png_dimensions(path: Path) -> tuple[int, int]:
     data = path.read_bytes()
-    if data[:8] != b"\x89PNG\r\n\x1a\n":
-        raise AssertionError(f"{path.name} is not a valid PNG")
+    check(data[:8] == b"\x89PNG\r\n\x1a\n", f"{path.name} is not a valid PNG")
     width, height = struct.unpack(">II", data[16:24])
     return width, height
 
@@ -43,551 +62,244 @@ def wait_for_server(url: str, timeout_s: float = 15.0) -> None:
     raise RuntimeError(f"Preview server did not become ready at {url}")
 
 
-def is_expected_venue_network_error(text: str) -> bool:
-    lower = text.lower()
-    if any(host in lower for host in EXTERNAL_VENUE_HOSTS) and (
-        "cors" in lower or "failed to load resource" in lower or "err_failed" in lower
-    ):
-        return True
-    if "failed to load resource: net::err_failed" in lower:
-        return True
-    return False
+class Visit:
+    """One browser tab. Collects errors, apart from blocked price and venue requests."""
+
+    def __init__(self, browser: Browser, name: str, size: str, blocked: tuple[str, ...] = (), scheme: str = "light"):
+        width, height, scale = SIZES[size]
+        self.name, self.width = name, width
+        self.errors: list[str] = []
+        self.wasm: list[tuple[int, int]] = []
+        self.context = browser.new_context(
+            viewport={"width": width, "height": height}, device_scale_factor=scale, color_scheme=scheme, accept_downloads=True
+        )
+        self.page: Page = self.context.new_page()
+        self.page.on("console", self._console)
+        self.page.on("pageerror", lambda err: self.errors.append(str(err)))
+        self.page.on("response", self._response)
+        if blocked:
+            self.page.route(
+                "**/*",
+                lambda route: route.abort("failed") if any(h in route.request.url for h in blocked) else route.continue_(),
+            )
+
+    def _console(self, msg) -> None:
+        text = msg.text.lower()
+        network = "failed to load resource" in text or "cors" in text or "err_failed" in text
+        if msg.type == "error" and not network:
+            self.errors.append(msg.text)
+
+    def _response(self, resp) -> None:
+        if ".wasm" in resp.url:
+            self.wasm.append((resp.status, len(resp.body())))
+
+    def open(self, query: str = "") -> Page:
+        self.page.goto(f"{BASE_URL}/{query}", wait_until="networkidle")
+        self.page.wait_for_selector('[data-testid="volatility-line"]', timeout=20000)
+        self.page.evaluate("() => document.fonts.ready")
+        return self.page
+
+    def text(self, test_id: str) -> str:
+        return " ".join(self.page.get_by_test_id(test_id).inner_text().split())
+
+    def basis(self) -> str | None:
+        return self.page.get_by_test_id("odds-basis").get_attribute("data-basis")
+
+    def check_fit(self) -> None:
+        scroll = self.page.evaluate("() => document.documentElement.scrollWidth")
+        check(scroll <= self.width, f"{self.name}: page is {scroll}px wide on a {self.width}px screen")
+        cut = self.page.evaluate(
+            "() => [...document.querySelectorAll('main table, main h1, main [data-testid$=-value]')]"
+            ".filter(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > el.closest('section').getBoundingClientRect().right)"
+            ".map(el => el.dataset.testid || el.tagName)"
+        )
+        check(not cut, f"{self.name}: clipped {cut}")
+
+    def shot(self) -> None:
+        path = ARTIFACTS / f"{self.name}.png"
+        self.page.screenshot(path=str(path), full_page=True)
+        print(f"{path.name}: {'x'.join(map(str, read_png_dimensions(path)))}")
+
+    def close(self) -> None:
+        self.context.close()
+        check(not self.errors, f"{self.name}: browser errors {self.errors}")
+
+
+def check_reading(visit: Visit, lang: str, prices_blocked: bool, venues_blocked: bool) -> None:
+    page = visit.page
+    check(re.fullmatch(VERDICT[lang], visit.text("verdict-line")), f"{visit.name}: verdict {visit.text('verdict-line')!r}")
+    for tile in ("chance-24h-value", "chance-7d-value"):
+        check(re.fullmatch(CHANCE[lang], visit.text(tile)), f"{visit.name}: {tile} {visit.text(tile)!r}")
+
+    line = visit.text("volatility-line")
+    check(re.search(VOLATILITY[lang], line), f"{visit.name}: volatility line {line!r}")
+    check(visit.text("volatility-freshness") == FRESHNESS[lang][prices_blocked], f"{visit.name}: freshness {line!r}")
+    expected = "oldVolatility" if prices_blocked else "noFunding" if venues_blocked else "tested"
+    check(visit.basis() == expected, f"{visit.name}: basis {visit.basis()!r}, expected {expected!r}")
+
+    accuracy = visit.text("accuracy-card")
+    for number in ("183,232", "24,975", "24,219", "4,171", "3,240", "2,685", "2,692", "0.16%", "0.70%", "11%", "35%"):
+        check(number in accuracy, f"{visit.name}: accuracy section lacks {number}")
+    check(accuracy.count("✕") == 7 + 1, f"{visit.name}: expected 7 misses in the table plus the legend")
+
+    body = page.locator("body").inner_text()
+    found = BANNED.findall(body)
+    check(not found, f"{visit.name}: old wording on the page: {found}")
+    old = page.locator('[data-testid^="venue-freshness-"]').all_inner_texts()
+    if venues_blocked:
+        check(len(set(old)) == 1, f"{visit.name}: blocked venues must all be old, got {old}")
+        check(page.locator('[data-testid^="funding-tag-"]').count() == 0, "Old readings must never be ranked")
+    check(page.get_by_test_id("funding-tag-risex").count() == 0, "The dated RISEx reading must never be ranked")
+    visit.check_fit()
+    print(f"{visit.name}: {visit.text('verdict-line')} | 24h {visit.text('chance-24h-value')} | {line} | {visit.basis()}")
+
+
+def check_controls(visit: Visit) -> None:
+    """Everything a reader can change, on the desktop page with live prices."""
+    page = visit.page
+    check(visit.wasm and visit.wasm[0][0] == 200 and visit.wasm[0][1] > 10_000, f"Compiled engine not loaded: {visit.wasm}")
+    sticky = page.get_by_test_id("desktop-sticky-input").evaluate(
+        "el => { const s = getComputedStyle(el); return [s.position, s.top, s.alignSelf]; }"
+    )
+    check(sticky == ["sticky", "24px", "start"], f"Input card is not sticky: {sticky}")
+    check(visit.text("stop-size-value") == "$606" and visit.text("stop-distance-value") == "3.3%", "Default position size changed")
+
+    # Tabbing into the amount and typing replaces it instead of appending
+    page.locator('button[data-dir="SHORT"]').focus()
+    page.keyboard.press("Tab")
+    page.keyboard.type("8500")
+    check(page.locator("#capital-input").input_value() == "8500", "Tab then type should replace the amount")
+    page.locator("#capital-input").fill("1000")
+    page.locator("#capital-input").blur()
+
+    with page.expect_download(timeout=20000) as download:
+        page.get_by_test_id("save-png-btn").click()
+    check(download.value.suggested_filename == "fable-desk-btc-5x.png", "Unexpected share card file name")
+    card = ARTIFACTS / "share-card-btc-5x.png"
+    download.value.save_as(str(card))
+    check(read_png_dimensions(card) == (2400, 1350), "Share card is not 2400x1350")
+    check("tested against real past prices" in visit.text("share-card-basis"), "Share card does not say it was tested")
+    check("measured 20" in visit.text("share-card-volatility"), "Share card does not date its volatility")
+
+    # What-if volatility and missing funding are never called tested
+    for summary in ("mc-methodology-details", "advanced-options"):
+        check(not page.get_by_test_id(summary).evaluate("el => el.open"), f"{summary} should start closed")
+        page.locator(f'[data-testid="{summary}"] > summary').click()
+    page.locator('button[data-asset="NVDA"]').click()
+    page.wait_for_selector('[data-testid="volatility-line"]')
+    meter = lambda: float(page.get_by_test_id("risk-meter-fill").evaluate("el => el.style.width").rstrip("%"))
+    measured = meter()
+    page.locator('button[data-vol-choice="wilder"]').click()
+    check(meter() > measured and visit.basis() == "whatIf", "A wilder market must raise the chance and say it was not tested")
+    page.locator('button[data-vol-choice="calmer"]').click()
+    check(meter() < measured and visit.basis() == "whatIf", "A calmer market must lower the chance and say it was not tested")
+    page.locator('button[data-vol-choice="measured"]').click()
+    page.get_by_test_id("funding-drag-switch").click()
+    check(visit.basis() == "noFunding", "Leaving funding out must be said")
+    page.get_by_test_id("funding-drag-switch").click()
+    page.get_by_test_id("variational-mm-switch").click()
+    check(meter() > measured and visit.basis() == "entryMargin", "The entry margin must raise the chance and be named")
+    page.get_by_test_id("variational-mm-switch").click()
+    check(meter() == measured and visit.basis() == "tested", "Switching back must restore the tested chance")
+
+    for asset in ("MU", "SOXL", "NVDA", "BTC"):
+        page.locator(f'button[data-asset="{asset}"]').click()
+        page.wait_for_selector('[data-testid="volatility-line"]')
+        check(asset in visit.text("verdict-line") and visit.basis() == "tested", f"{asset}: {visit.text('odds-basis')}")
+        details = page.get_by_test_id("mc-methodology-details")
+        if not details.evaluate("el => el.open"):  # it closes while a new asset loads
+            details.locator("summary").click()
+        calendar = visit.text("method-calendar")
+        check(("next 24 hours carry" in calendar) == (asset != "BTC"), f"{asset} calendar: {calendar!r}")
+        print(f"{asset}: {visit.text('verdict-line')} | 24h {visit.text('chance-24h-value')} | {visit.text('volatility-line')} | {visit.text('mc-elapsed-badge')}")
+
+    page.get_by_test_id("refresh-venues-btn").click()
+    page.wait_for_function("() => !document.querySelector('[data-testid=\"refresh-venues-btn\"]').disabled", timeout=10000)
+
+
+def check_share_cards(browser: Browser) -> None:
+    """The saved picture must hold everything, down to the last line, for every asset, side and language."""
+    for lang in ("en", "ko"):
+        visit = Visit(browser, f"share-cards-{lang}", "desktop")
+        page = visit.open(f"?asset=BTC&dir=LONG&lev=10&trap=1&lang={lang}")
+        for aspect in ("16:9", "4:5"):
+            page.get_by_role("button", name=aspect).click()
+            for asset in ("BTC", "NVDA", "MU", "SOXL"):
+                page.locator(f'button[data-asset="{asset}"]').click()
+                page.wait_for_selector('[data-testid="volatility-line"]')
+                for direction in ("LONG", "SHORT"):
+                    page.locator(f'button[data-dir="{direction}"]').click()
+                    room = page.evaluate(
+                        """() => {
+                            const at = id => document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
+                            const card = at('share-card-root'), last = at('share-card-footer-source');
+                            return Math.min(card.bottom - last.bottom, card.right - last.right);
+                        }"""
+                    )
+                    check(room >= 20, f"{lang} {aspect} {asset} {direction}: share card is cut off ({room:.0f}px left)")
+        visit.close()
+
+
+def run(browser: Browser) -> None:
+    for size in SIZES:
+        for lang in ("en", "ko"):
+            for blocked in (False, True):
+                name = f"{size}-{lang}-{'blocked' if blocked else 'live'}"
+                visit = Visit(browser, name, size, (PRICE_HOST,) if blocked else ())
+                visit.open()
+                if lang == "ko":
+                    visit.page.get_by_test_id("lang-toggle-btn").click()
+                check_reading(visit, lang, prices_blocked=blocked, venues_blocked=False)
+                visit.shot()
+                if name == "desktop-en-live":
+                    check_controls(visit)
+                visit.close()
+
+    offline = Visit(browser, "phone-en-all-blocked", "phone", (PRICE_HOST, *VENUE_HOSTS))
+    offline.open()
+    check_reading(offline, "en", prices_blocked=True, venues_blocked=True)
+    check(offline.text("venues-updated-at") == "Snapshot 2026-12-18", "Blocked venues must show the snapshot date")
+    offline.shot()
+    offline.close()
+
+    # The page has one light theme. A dark-mode phone must get the same readable page.
+    dark = Visit(browser, "phone-en-dark-mode", "phone", scheme="dark")
+    dark.open("?asset=NVDA&dir=LONG&lev=10&lang=en")
+    background = dark.page.evaluate("() => getComputedStyle(document.body).backgroundColor")
+    check(background == "rgb(242, 244, 246)", f"Dark mode changed the page background to {background}")
+    dark.check_fit()
+    dark.shot()
+    dark.close()
+
+    # A shared link restores the position, and a very low chance is never an exact number
+    linked = Visit(browser, "linked", "desktop")
+    linked.open("?asset=SOXL&dir=SHORT&capital=2000&lev=7&risk=2&trap=1&lang=en")
+    check(linked.text("verdict-line").startswith("7x SOXL SHORT: "), "Shared link did not restore the position")
+    check(linked.basis() == "entryMargin", "Shared link did not restore the entry margin")
+    linked.open("?asset=BTC&dir=LONG&lev=2&lang=en")
+    check(linked.text("chance-24h-value") == "under 1%", f"2x BTC in 24 hours: {linked.text('chance-24h-value')!r}")
+    linked.close()
+
+    check_share_cards(browser)
 
 
 def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     server = subprocess.Popen(
-        [
-            "npx",
-            "vite",
-            "preview",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(PREVIEW_PORT),
-            "--strictPort",
-        ],
+        ["node", "node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", str(PREVIEW_PORT), "--strictPort"],
         cwd=str(ROOT),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
-
     try:
         wait_for_server(BASE_URL)
-        console_errors: list[str] = []
-        cors_notices: list[str] = []
-        page_errors: list[str] = []
-        wasm_responses: list[tuple[str, int, int]] = []
-
         with sync_playwright() as p:
             try:
                 browser = p.chromium.launch(headless=True)
             except Exception:
                 browser = p.chromium.launch(headless=True, channel="chrome")
-
-            # 1. Mobile 390x844 captures (EN + KO)
-            mobile_ctx = browser.new_context(
-                viewport={"width": 390, "height": 844},
-                device_scale_factor=2,
-            )
-            mobile_page = mobile_ctx.new_page()
-
-            def on_mobile_console(msg) -> None:
-                if msg.type != "error":
-                    return
-                if is_expected_venue_network_error(msg.text):
-                    cors_notices.append(f"[390] {msg.text}")
-                else:
-                    console_errors.append(f"[390] {msg.text}")
-
-            mobile_page.on("console", on_mobile_console)
-            mobile_page.on(
-                "pageerror",
-                lambda err: page_errors.append(f"[390] {err}"),
-            )
-            mobile_page.goto(BASE_URL, wait_until="networkidle")
-            mobile_page.wait_for_selector(
-                '[data-testid="mc-60d-stress-line"]', timeout=15000
-            )
-            mobile_page.evaluate("() => document.fonts.ready")
-
-            scroll_width_en = mobile_page.evaluate(
-                "() => document.documentElement.scrollWidth"
-            )
-            if scroll_width_en != 390:
-                raise AssertionError(
-                    f"Mobile EN horizontal overflow/mismatch: scrollWidth={scroll_width_en} != 390"
-                )
-            table_overflow_en = mobile_page.evaluate(
-                "() => { const el = document.querySelector('table'); return el ? el.scrollWidth - el.parentElement.clientWidth : 0; }"
-            )
-            if table_overflow_en > 1:
-                raise AssertionError(
-                    f"Mobile EN table clipped horizontally by {table_overflow_en}px"
-                )
-
-            col_count = mobile_page.locator("table thead th").count()
-            if col_count != 3:
-                raise AssertionError(f"Expected 3-column venue table, got {col_count}")
-
-            aspect_box = mobile_page.get_by_test_id("aspect-16x9-btn").bounding_box()
-            save_box = mobile_page.get_by_test_id("save-png-btn").bounding_box()
-            if not aspect_box or not save_box or aspect_box["y"] >= save_box["y"]:
-                raise AssertionError(
-                    f"Expected aspect toggle above Save button on mobile: aspect={aspect_box}, save={save_box}"
-                )
-
-            mobile_en_out = ARTIFACTS / "stage1-v2-preview-390-en.png"
-            mobile_page.screenshot(path=str(mobile_en_out), full_page=True)
-
-            # Toggle KO and capture 390 KO
-            mobile_page.get_by_test_id("lang-toggle-btn").click()
-            mobile_page.wait_for_function(
-                "() => document.body.innerText.includes('모델 기준 안전 사이징')"
-            )
-            mobile_page.evaluate("() => document.fonts.ready")
-
-            stress_ko = (
-                mobile_page.get_by_test_id("mc-60d-stress-line").inner_text().strip()
-            )
-            if "60일까지 보면 청산 확률" not in stress_ko or "10,000번 시뮬레이션" not in stress_ko:
-                raise AssertionError(f"Unexpected KO 60d stress line: {stress_ko!r}")
-
-            risex_row_ko = mobile_page.locator('tr[data-venue="RISEx"]').inner_text()
-            if (
-                mobile_page.get_by_test_id("funding-tag-risex").count() != 0
-                or "2026-12-18 지난 값" not in risex_row_ko
-            ):
-                raise AssertionError(
-                    f"Expected unranked, dated RISEx reading in KO, got {risex_row_ko!r}"
-                )
-
-            scroll_width_ko = mobile_page.evaluate(
-                "() => document.documentElement.scrollWidth"
-            )
-            if scroll_width_ko != 390:
-                raise AssertionError(
-                    f"Mobile KO horizontal overflow/mismatch: scrollWidth={scroll_width_ko} != 390"
-                )
-            table_overflow_ko = mobile_page.evaluate(
-                "() => { const el = document.querySelector('table'); return el ? el.scrollWidth - el.parentElement.clientWidth : 0; }"
-            )
-            if table_overflow_ko > 1:
-                raise AssertionError(
-                    f"Mobile KO table clipped horizontally by {table_overflow_ko}px"
-                )
-
-            mobile_ko_out = ARTIFACTS / "stage1-v2-preview-390-ko.png"
-            mobile_page.screenshot(path=str(mobile_ko_out), full_page=True)
-            mobile_ctx.close()
-
-            # 2. Mobile 390x844 full Snapshot fallback capture (intercept/abort ALL external venue API calls)
-            fallback_ctx = browser.new_context(
-                viewport={"width": 390, "height": 844},
-                device_scale_factor=2,
-            )
-            fallback_page = fallback_ctx.new_page()
-
-            def on_fallback_console(msg) -> None:
-                if msg.type != "error":
-                    return
-                if is_expected_venue_network_error(msg.text):
-                    cors_notices.append(f"[390-fallback] {msg.text}")
-                else:
-                    console_errors.append(f"[390-fallback] {msg.text}")
-
-            fallback_page.on("console", on_fallback_console)
-            fallback_page.on(
-                "pageerror",
-                lambda err: page_errors.append(f"[390-fallback] {err}"),
-            )
-
-            def abort_external_venues(route) -> None:
-                url = route.request.url
-                if any(host in url for host in EXTERNAL_VENUE_HOSTS):
-                    route.abort("failed")
-                else:
-                    route.continue_()
-
-            fallback_page.route("**/*", abort_external_venues)
-            fallback_page.goto(BASE_URL, wait_until="networkidle")
-            fallback_page.wait_for_selector(
-                '[data-testid="mc-60d-stress-line"]', timeout=15000
-            )
-            fallback_page.evaluate("() => document.fonts.ready")
-
-            fallback_badges: dict[str, str] = {}
-            for venue in ("Pacifica", "Arcus", "Variational", "RISEx"):
-                badge = (
-                    fallback_page.get_by_test_id(f"venue-freshness-{venue.lower()}")
-                    .inner_text()
-                    .strip()
-                )
-                fallback_badges[venue] = badge
-                if badge != "Old reading":
-                    raise AssertionError(
-                        f"Fallback mode expected Old reading for {venue}, got {badge!r}"
-                    )
-
-            if fallback_page.locator('[data-testid^="funding-tag-"]').count() != 0:
-                raise AssertionError("Old readings must never be ranked")
-
-            fallback_updated = (
-                fallback_page.get_by_test_id("venues-updated-at").inner_text().strip()
-            )
-            if fallback_updated != "Snapshot 2026-12-18":
-                raise AssertionError(
-                    f"Fallback mode expected 'Snapshot 2026-12-18', got {fallback_updated!r}"
-                )
-
-            fallback_disclaimer = (
-                fallback_page.get_by_test_id("bottom-source-disclaimer")
-                .inner_text()
-                .strip()
-            )
-            if "Snapshot 2026-12-18 KST · Public venue data" not in fallback_disclaimer:
-                raise AssertionError(
-                    f"Fallback disclaimer missing full snapshot footer: {fallback_disclaimer!r}"
-                )
-
-            fallback_share_footer = (
-                fallback_page.get_by_test_id("share-card-footer-source")
-                .inner_text()
-                .strip()
-            )
-            if "Snapshot 2026-12-18 KST · Public venue data" not in fallback_share_footer:
-                raise AssertionError(
-                    f"Fallback ShareCard footer missing full snapshot text: {fallback_share_footer!r}"
-                )
-
-            scroll_width_fb = fallback_page.evaluate(
-                "() => document.documentElement.scrollWidth"
-            )
-            if scroll_width_fb != 390:
-                raise AssertionError(
-                    f"Mobile fallback horizontal overflow: scrollWidth={scroll_width_fb} != 390"
-                )
-
-            mobile_fallback_out = ARTIFACTS / "stage1-v2-preview-390-fallback.png"
-            fallback_page.screenshot(path=str(mobile_fallback_out), full_page=True)
-            fallback_ctx.close()
-
-            # 3. Desktop 1440x900 full-page capture + sticky + integrated MC + ShareCard 2400x1350
-            desktop_ctx = browser.new_context(
-                viewport={"width": 1440, "height": 900},
-                device_scale_factor=1,
-                accept_downloads=True,
-            )
-            page = desktop_ctx.new_page()
-
-            def on_desktop_console(msg) -> None:
-                if msg.type != "error":
-                    return
-                if is_expected_venue_network_error(msg.text):
-                    cors_notices.append(f"[1440] {msg.text}")
-                else:
-                    console_errors.append(f"[1440] {msg.text}")
-
-            def on_response(resp) -> None:
-                if ".wasm" in resp.url:
-                    try:
-                        size = len(resp.body())
-                    except Exception:
-                        size = 0
-                    wasm_responses.append((resp.url, resp.status, size))
-
-            page.on("console", on_desktop_console)
-            page.on("pageerror", lambda err: page_errors.append(f"[1440] {err}"))
-            page.on("response", on_response)
-
-            page.goto(BASE_URL, wait_until="networkidle")
-            page.wait_for_selector('[data-testid="mc-60d-stress-line"]', timeout=15000)
-            page.evaluate("() => document.fonts.ready")
-
-            # Verify real compiled .wasm binary loaded over HTTP with 200 OK
-            if not wasm_responses:
-                raise AssertionError("No .wasm binary network response observed in Chromium")
-            wasm_url, wasm_status, wasm_bytes = wasm_responses[0]
-            if wasm_status != 200 or wasm_bytes < 10_000:
-                raise AssertionError(
-                    f"Invalid .wasm load: url={wasm_url}, status={wasm_status}, bytes={wasm_bytes}"
-                )
-
-            # Verify standalone MonteCarloCard is GONE
-            if page.locator('[data-testid="mc-summary-card"]').count() != 0:
-                raise AssertionError("Standalone MonteCarloCard must be removed")
-
-            # Verify integrated 60-day stress test line in ResultCard
-            stress_en = page.get_by_test_id("mc-60d-stress-line").inner_text().strip()
-            if not re.match(
-                r"^Over 60 days: \d+% liquidation risk \(10,000 simulations\)$",
-                stress_en,
-            ):
-                raise AssertionError(f"Unexpected EN 60d stress line: {stress_en!r}")
-
-            # Verify methodology accordion collapsed by default
-            mc_details_open = page.get_by_test_id("mc-methodology-details").evaluate(
-                "el => el.open"
-            )
-            if mc_details_open:
-                raise AssertionError(
-                    "Expected ResultCard 'How it's calculated' accordion collapsed by default"
-                )
-
-            # Verify desktop sticky input styles
-            sticky_styles = page.get_by_test_id("desktop-sticky-input").evaluate(
-                "el => { const s = getComputedStyle(el); return { position: s.position, top: s.top, alignSelf: s.alignSelf }; }"
-            )
-            if (
-                sticky_styles["position"] != "sticky"
-                or sticky_styles["top"] != "24px"
-                or sticky_styles["alignSelf"] != "start"
-            ):
-                raise AssertionError(
-                    f"Desktop sticky input styles invalid: {sticky_styles}"
-                )
-
-            # Verify Stage 0 default BTC 5x values stayed intact
-            assert page.get_by_test_id("risk-5d-value").inner_text().strip() == "3%"
-            assert page.get_by_test_id("risk-20d-value").inner_text().strip() == "20%"
-            assert page.get_by_test_id("safe-notional-value").inner_text().strip() == "$606"
-            assert page.get_by_test_id("stop-distance-value").inner_text().strip() == "3.3%"
-
-            # Verify per-venue freshness badges & honest snapshot lowest-funding badge
-            venue_badges: dict[str, str] = {}
-            for venue in ("Pacifica", "Arcus", "Variational", "RISEx"):
-                badge = (
-                    page.get_by_test_id(f"venue-freshness-{venue.lower()}")
-                    .inner_text()
-                    .strip()
-                )
-                venue_badges[venue] = badge
-            if venue_badges["RISEx"] != "Old reading":
-                raise AssertionError(
-                    f"CORS-blocked RISEx must show as an old reading, got {venue_badges['RISEx']!r}"
-                )
-
-            # Verify Live badge is toned down (no risk-low-badge class)
-            live_venues = [v for v, b in venue_badges.items() if b == "Live"]
-            for lv in live_venues:
-                cls = (
-                    page.get_by_test_id(f"venue-freshness-{lv.lower()}").get_attribute(
-                        "class"
-                    )
-                    or ""
-                )
-                if "risk-low-badge" in cls:
-                    raise AssertionError(
-                        f"Live badge for {lv} should be toned down neutral, got {cls!r}"
-                    )
-
-            risex_row_en = page.locator('tr[data-venue="RISEx"]').inner_text()
-            if (
-                page.get_by_test_id("funding-tag-risex").count() != 0
-                or "old, from 2026-12-18" not in risex_row_en
-            ):
-                raise AssertionError(
-                    f"Expected unranked, dated RISEx reading in EN, got {risex_row_en!r}"
-                )
-
-            # Tabbing into the amount and typing replaces it instead of appending
-            page.locator('button[data-dir="SHORT"]').focus()
-            page.keyboard.press("Tab")
-            page.keyboard.type("8500")
-            typed = page.locator("#capital-input").input_value()
-            if typed != "8500":
-                raise AssertionError(f"Tab then type should replace the amount, got {typed!r}")
-            page.locator("#capital-input").fill("1000")
-            page.locator("#capital-input").blur()
-
-            updated_at_text = (
-                page.get_by_test_id("venues-updated-at").inner_text().strip()
-            )
-            disclaimer_text = (
-                page.get_by_test_id("bottom-source-disclaimer").inner_text().strip()
-            )
-            share_footer_text = (
-                page.get_by_test_id("share-card-footer-source").inner_text().strip()
-            )
-            if live_venues:
-                if not re.match(r"^Updated \d{2}:\d{2} KST$", updated_at_text):
-                    raise AssertionError(
-                        f"Expected 'Updated HH:MM KST' beside Refresh, got {updated_at_text!r}"
-                    )
-                if "RISEx snapshot 2026-12-18" not in disclaimer_text:
-                    raise AssertionError(
-                        f"Expected mixed live + RISEx snapshot disclaimer, got {disclaimer_text!r}"
-                    )
-                if "RISEx snapshot 2026-12-18" not in share_footer_text:
-                    raise AssertionError(
-                        f"Expected mixed live + RISEx snapshot ShareCard footer, got {share_footer_text!r}"
-                    )
-
-            # Verify ShareCard 60-day stress line replaced indigo monospace WASM line
-            share_stress_line = (
-                page.get_by_test_id("share-card-stress-line").inner_text().strip()
-            )
-            if not re.match(
-                r"^60-day stress test: \d+% liquidation$", share_stress_line
-            ):
-                raise AssertionError(
-                    f"Unexpected ShareCard stress line: {share_stress_line!r}"
-                )
-            share_stress_color = page.get_by_test_id("share-card-stress-line").evaluate(
-                "el => getComputedStyle(el).color"
-            )
-            if share_stress_color != "rgb(156, 163, 175)":
-                raise AssertionError(
-                    f"Expected muted gray #9CA3AF on ShareCard stress line, got {share_stress_color}"
-                )
-
-            # Verify Advanced options collapsed by default
-            adv_open = page.get_by_test_id("advanced-options").evaluate("el => el.open")
-            if adv_open:
-                raise AssertionError("Expected Advanced options collapsed by default")
-
-            desktop_out = ARTIFACTS / "stage1-v2-preview-1440.png"
-            page.screenshot(path=str(desktop_out), full_page=True)
-
-            # Download dark ShareCard BTC 5x 16:9 (2400x1350)
-            with page.expect_download(timeout=20000) as dl_btc_info:
-                page.get_by_test_id("save-png-btn").click()
-            dl_btc = dl_btc_info.value
-            if dl_btc.suggested_filename != "fable-desk-btc-5x.png":
-                raise AssertionError(
-                    f"Unexpected BTC 16:9 download filename: {dl_btc.suggested_filename}"
-                )
-            btc_card_path = ARTIFACTS / "stage1-v2-share-card-btc-5x.png"
-            dl_btc.save_as(str(btc_card_path))
-
-            # Expand ResultCard "How it's calculated" and inspect MC detail content
-            page.locator('[data-testid="mc-methodology-details"] > summary').click()
-            mc_badge_text = page.get_by_test_id("mc-elapsed-badge").inner_text().strip()
-            m_ms = re.search(r"10,000 paths in ([0-9.]+)ms · Rust WASM", mc_badge_text)
-            if not m_ms:
-                raise AssertionError(f"Unexpected MC badge text: {mc_badge_text!r}")
-            browser_mc_ms = float(m_ms.group(1))
-
-            mc_params_text = page.get_by_test_id("mc-params-line").inner_text().strip()
-            if "sigma 62%" not in mc_params_text or "nu=5.0" not in mc_params_text:
-                raise AssertionError(
-                    f"Expected transparent sigma & nu in MC params line: {mc_params_text!r}"
-                )
-
-            mc_5d = page.get_by_test_id("mc-liq-5d").inner_text().strip()
-            mc_20d = page.get_by_test_id("mc-liq-20d").inner_text().strip()
-            mc_60d = page.get_by_test_id("mc-liq-60d").inner_text().strip()
-            mc_tail = page.get_by_test_id("mc-tail-summary").inner_text().strip()
-            mc_note = page.get_by_test_id("mc-methodology-note").inner_text().strip()
-            if "different methods, so figures differ" not in mc_note:
-                raise AssertionError(f"Unexpected methodology note: {mc_note!r}")
-
-            # Verify MC detail tiles use Pretendard sans (not JetBrains Mono)
-            mc_tile_font = page.get_by_test_id("mc-liq-60d").evaluate(
-                "el => getComputedStyle(el).fontFamily"
-            )
-            if "JetBrains Mono" in mc_tile_font:
-                raise AssertionError(
-                    f"MC detail tiles should use Pretendard tabular, got {mc_tile_font!r}"
-                )
-
-            # Open Advanced options and verify Vol preset + SOXL transparent vol label
-            page.locator('[data-testid="advanced-options"] > summary').click()
-            assert (
-                page.get_by_test_id("funding-drag-switch").get_attribute("aria-checked")
-                == "true"
-            )
-
-            mc_20d_default = float(
-                page.get_by_test_id("mc-liq-20d").inner_text().strip().rstrip("%")
-            )
-            page.locator('button[data-vol-preset="high"]').click()
-            mc_20d_high = float(
-                page.get_by_test_id("mc-liq-20d").inner_text().strip().rstrip("%")
-            )
-            if mc_20d_high <= mc_20d_default:
-                raise AssertionError(
-                    f"Expected High vol preset to increase 20d MC liq prob: high={mc_20d_high}% vs default={mc_20d_default}%"
-                )
-
-            # Measure steady-state warm browser WASM execution time across asset switches + verify SOXL 1x base label
-            page.locator('button[data-vol-preset="default"]').click()
-            warm_ms_samples: list[float] = []
-            for asset in ("NVDA", "MU", "SOXL", "BTC"):
-                page.locator(f'button[data-asset="{asset}"]').click()
-                if asset == "SOXL":
-                    soxl_mc_params = (
-                        page.get_by_test_id("mc-params-line").inner_text().strip()
-                    )
-                    soxl_input_params = (
-                        page.get_by_test_id("vol-preset-params").inner_text().strip()
-                    )
-                    if "1x base, 3x daily reset" not in soxl_mc_params:
-                        raise AssertionError(
-                            f"SOXL MC params missing '1x base, 3x daily reset': {soxl_mc_params!r}"
-                        )
-                    if "1x base, 3x daily reset" not in soxl_input_params:
-                        raise AssertionError(
-                            f"SOXL input params missing '1x base, 3x daily reset': {soxl_input_params!r}"
-                        )
-                txt = page.get_by_test_id("mc-elapsed-badge").inner_text().strip()
-                m = re.search(r"10,000 paths in ([0-9.]+)ms · Rust WASM", txt)
-                if m:
-                    warm_ms_samples.append(float(m.group(1)))
-
-            # Verify Refresh button works cleanly
-            page.get_by_test_id("refresh-venues-btn").click()
-            page.wait_for_function(
-                "() => !document.querySelector('[data-testid=\"refresh-venues-btn\"]')?.disabled",
-                timeout=10000,
-            )
-
-            # Verify URL hydration for SOXL 7x trap -> 65% / 80% + Advanced options auto-open
-            page.goto(
-                f"{BASE_URL}/?asset=SOXL&dir=LONG&capital=2000&lev=7&risk=2&trap=1&lang=en",
-                wait_until="networkidle",
-            )
-            page.wait_for_selector('[data-testid="mc-60d-stress-line"]', timeout=15000)
-            assert page.get_by_test_id("risk-5d-value").inner_text().strip() == "65%"
-            assert page.get_by_test_id("risk-20d-value").inner_text().strip() == "80%"
-            assert page.get_by_test_id("advanced-options").evaluate("el => el.open") is True
-
-            desktop_ctx.close()
+            run(browser)
             browser.close()
-
-        if console_errors or page_errors:
-            raise AssertionError(
-                f"Browser errors detected: console={console_errors}, page={page_errors}"
-            )
-
-        dims_1440 = read_png_dimensions(desktop_out)
-        dims_390_en = read_png_dimensions(mobile_en_out)
-        dims_390_ko = read_png_dimensions(mobile_ko_out)
-        dims_btc = read_png_dimensions(btc_card_path)
-        dims_390_fb = read_png_dimensions(mobile_fallback_out)
-
-        if dims_btc != (2400, 1350):
-            raise AssertionError(
-                f"BTC 16:9 share card dimensions {dims_btc} != (2400, 1350)"
-            )
-
-        print(f"WASM_LOADED: url={wasm_url} status={wasm_status} bytes={wasm_bytes}")
-        print(f"BROWSER_MC_INIT_MS: {browser_mc_ms}ms | WARM_SAMPLES_MS: {warm_ms_samples}")
-        print(f"BTC_5X_MC: 5d={mc_5d} 20d={mc_20d} 60d={mc_60d} | {mc_tail}")
-        print(f"STRESS_EN: {stress_en}")
-        print(f"VENUE_BADGES: {venue_badges} | FALLBACK_BADGES: {fallback_badges}")
-        print(f"UPDATED_AT: {updated_at_text} | DISCLAIMER: {disclaimer_text}")
-        print(f"SHARE_STRESS: {share_stress_line} | SHARE_FOOTER: {share_footer_text}")
-        print(f"STICKY_STYLES: {sticky_styles}")
-        print(
-            f"scrollWidth@390_EN={scroll_width_en} scrollWidth@390_KO={scroll_width_ko} scrollWidth@390_FB={scroll_width_fb}"
-        )
-        print(f"CORS_AND_FALLBACK_NOTICES: {len(cors_notices)}")
-        print(f"stage1-v2-preview-1440.png: {dims_1440[0]}x{dims_1440[1]}")
-        print(f"stage1-v2-preview-390-en.png: {dims_390_en[0]}x{dims_390_en[1]}")
-        print(f"stage1-v2-preview-390-ko.png: {dims_390_ko[0]}x{dims_390_ko[1]}")
-        print(f"stage1-v2-share-card-btc-5x.png: {dims_btc[0]}x{dims_btc[1]}")
-        print(f"stage1-v2-preview-390-fallback.png: {dims_390_fb[0]}x{dims_390_fb[1]}")
         print("E2E_VERIFICATION_OK")
     finally:
         server.terminate()

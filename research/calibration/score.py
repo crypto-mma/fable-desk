@@ -123,9 +123,12 @@ def fixed_table(cls):
 
 
 def venue_check():
-    """Do Binance and Lighter mark prices give the same crypto outcomes over the same windows?"""
+    """Do Binance and Lighter mark prices give the same crypto outcomes, and the same BTC volatility, over the same windows?"""
     a, b = table("main"), table("lighter")
     key = ["market", "start", "days", "side", "lev"]
     j = a[a.cls == "crypto"][key + ["hit"]].merge(b[key + ["hit"]], on=key, suffixes=("_binance", "_lighter"))
+    btc = [x[x.market == "BTC"].drop_duplicates(key[:3]).set_index(key[:3]).vol_30d for x in (a, b)]
+    gap = (btc[1] / btc[0] - 1).abs().dropna()
     return dict(windows=len(j), first=j.start.min(), last=j.start.max(), agree=float((j.hit_binance == j.hit_lighter).mean()),
-                binance=int(j.hit_binance.sum()), lighter=int(j.hit_lighter.sum()))
+                binance=int(j.hit_binance.sum()), lighter=int(j.hit_lighter.sum()),
+                btcVolGap=dict(windows=len(gap), median=float(gap.median()), worst=float(gap.max())))

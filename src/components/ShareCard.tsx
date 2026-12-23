@@ -89,7 +89,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
             "'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
           fontVariantNumeric: 'tabular-nums',
           boxSizing: 'border-box',
-          padding: isLandscape ? '32px 42px 26px 42px' : '52px 52px 44px 52px',
+          padding: isLandscape ? '32px 42px 26px 42px' : '44px 52px 38px 52px',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
@@ -215,10 +215,10 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
           style={{
             display: 'flex',
             flexDirection: isLandscape ? 'row' : 'column',
-            gap: isLandscape ? '24px' : '28px',
+            gap: isLandscape ? '24px' : '22px',
             flex: 1,
-            marginTop: isLandscape ? '20px' : '32px',
-            marginBottom: isLandscape ? '18px' : '32px',
+            marginTop: isLandscape ? '20px' : '24px',
+            marginBottom: isLandscape ? '18px' : '22px',
           }}
         >
           {/* Left Column: Chances + Position Size Box */}
@@ -228,7 +228,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              gap: isLandscape ? '18px' : '24px',
+              gap: isLandscape ? '18px' : '22px',
             }}
           >
             {/* 24-hour and 7-day chances */}
@@ -246,7 +246,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                     backgroundColor: '#161A22',
                     border: '1px solid #252A35',
                     borderRadius: '20px',
-                    padding: isLandscape ? '20px 22px' : '30px',
+                    padding: isLandscape ? '20px 22px' : '22px 28px',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -265,8 +265,8 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   </span>
                   <div
                     style={{
-                      fontSize: `${(isLandscape ? 64 : 84) * (chance.isExact ? 1 : 0.62)}px`,
-                      height: isLandscape ? '64px' : '84px',
+                      fontSize: `${(isLandscape ? 64 : 76) * (chance.isExact ? 1 : 0.62)}px`,
+                      height: isLandscape ? '64px' : '76px',
                       display: 'flex',
                       alignItems: 'flex-end',
                       whiteSpace: 'nowrap',
@@ -304,11 +304,11 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                 backgroundColor: '#161A22',
                 border: '1px solid #252A35',
                 borderRadius: '20px',
-                padding: isLandscape ? '18px 24px' : '28px 32px',
+                padding: isLandscape ? '18px 24px' : '22px 28px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                gap: isLandscape ? '10px' : '18px',
+                gap: isLandscape ? '10px' : '14px',
                 flex: 1,
               }}
             >
@@ -426,7 +426,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
               backgroundColor: '#161A22',
               border: '1px solid #252A35',
               borderRadius: '20px',
-              padding: isLandscape ? '22px 26px' : '32px 34px',
+              padding: isLandscape ? '22px 26px' : '22px 28px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
@@ -491,7 +491,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                       gridTemplateColumns: '1.1fr 1.55fr 0.85fr',
                       alignItems: 'center',
                       flex: 1,
-                      padding: isLandscape ? '10px 0' : '16px 0',
+                      padding: '10px 0',
                       borderBottom:
                         idx < result.venues.length - 1
                           ? '1px solid #202530'

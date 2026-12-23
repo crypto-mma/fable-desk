@@ -84,7 +84,7 @@ export function ResultCard({ result, odds, engineError, copy }: ResultCardProps)
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-5">
       <h1
         data-testid="verdict-line"
-        className="text-[17px] leading-6 font-semibold tracking-tight text-ink"
+        className="text-[17px] leading-6 font-semibold tracking-tight text-ink break-keep"
       >
         {odds && weekTier
           ? copy.verdictLine(
