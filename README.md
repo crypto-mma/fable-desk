@@ -27,8 +27,8 @@ We replayed 183,232 past positions (3x, 5x, 10x and 20x, held for 1 or 7 days) u
 | Stocks, 10 stocks and ETFs, 13 months, closed markets counted as open | 4,307 | 3,240 | Failed, 7 of 10 groups missed |
 | Stocks with each weekday's own share of the risk, 32 later weeks | 2,771 | 2,692 | Passed |
 | Volatility typed in by hand, as this page used before | | | Failed for BTC and for stocks |
-| Crypto held for 20 days | | | Failed. Said 4%, 10% happened |
-| Crypto held for 60 days | | | Failed. Said 15%, 32% happened |
+| Crypto held for 20 days | | | Failed: slightly less accurate than the free formula. Its low chances were too low too (4% said, 10% happened) |
+| Crypto held for 60 days | | | Failed: groups of similar chances were more than 10 points off (15% said, 32% happened) |
 
 A pass means that every group of similar chances was within 10 points of what happened. That rule cannot see errors in low chances, and those were too low: crypto positions held for 7 days were liquidated 2.4% of the time where we said under 1%. The page uses the two methods that passed. The 20-day and 60-day numbers were removed. A free textbook formula given the same volatility and weekdays is about as accurate as this simulation. The full method, every table and the data are in [research/calibration](./research/calibration/REPORT.md).
 
@@ -65,9 +65,9 @@ On load, manual `Refresh`, and a 60-second auto-refresh interval, the client fet
 
 | Venue | Public Endpoint | Rate Normalization | Browser Behavior |
 | --- | --- | --- | --- |
-| **Pacifica** | `https://api.pacifica.fi/api/v1/info/prices` | 1h rate -> `rate * 8760 * 100` | Live in browser (`<2m` -> `Live`, `2-10m` -> `Stale`) |
-| **Arcus** | `https://api.arcus.xyz/v1/markets` | 1h rate -> `rate * 8760 * 100` | Live in browser (`<2m` -> `Live`, `2-10m` -> `Stale`) |
-| **Variational** | `https://omni-client-api.prod.ap-northeast-1.variational.io/metadata/v2/stats` | Interval-aware 8h/1h/annualized + spread bps | Live in browser (`<2m` -> `Live`, `2-10m` -> `Stale`) |
+| **Pacifica** | `https://api.pacifica.fi/api/v1/info/prices` | 1h rate -> `rate * 8760 * 100` | Live in browser (`<2m` -> `Live`, `2-10m` -> `Minutes old`) |
+| **Arcus** | `https://api.arcus.xyz/v1/markets` | 1h rate -> `rate * 8760 * 100` | Live in browser (`<2m` -> `Live`, `2-10m` -> `Minutes old`) |
+| **Variational** | `https://omni-client-api.prod.ap-northeast-1.variational.io/metadata/v2/stats` | Interval-aware 8h/1h/annualized + spread bps | Live in browser (`<2m` -> `Live`, `2-10m` -> `Minutes old`) |
 | **RISEx** | `https://api.rise.trade/v1/markets` | 8h rate -> `rate * 1095 * 100` | No third-party browser CORS headers; shown as an `Old reading` from `2026-12-18 KST` (never labeled `Live`, never ranked) |
 
 ### Dynamic Attribution & Fallback Snapshot Baseline (`2026-12-18 KST`)
@@ -78,7 +78,7 @@ Both the web footer disclaimer and the dark ShareCard footer dynamically reflect
 | --- | --- | --- | --- | --- |
 | **Pacifica** | BTC, NVDA, MU | BTC `10.95%`, NVDA `27.26%`, MU `0.00%` | BTC 50x (1.00%), NVDA 10x (5.00%), MU 10x (5.00%) | SOXL not listed |
 | **Arcus** | BTC, NVDA, MU | BTC `10.95%`, NVDA `35~49%`, MU `~30%` | BTC 40x (1.67%), NVDA 20x (3.33%), MU 10x (6.67%) | Live API overrides when reachable |
-| **Variational** | BTC, NVDA, MU, SOXL | BTC `10.95%`, NVDA `20.20%`, MU `0.00%`, SOXL `10.29%` | BTC 50x (1.00%), NVDA/MU/SOXL 20x (2.50%) | `0.5 / maxL` safe MM vs `0.5 / L` entry-leverage trap |
+| **Variational** | BTC, NVDA, MU, SOXL | BTC `10.95%`, NVDA `20.20%`, MU `0.00%`, SOXL `10.29%` | BTC 50x (1.00%), NVDA/MU/SOXL 20x (2.50%) | MM is `0.5 / maxL`. The half-margin rule in Advanced options uses `0.5 / L` instead |
 | **RISEx** | BTC, NVDA, MU, SOXL | BTC `1.30%`, NVDA `0.00%`, MU `0.00%`, SOXL `-135.43%` | BTC 50x (1.20%), NVDA/MU 20x (3.00%), SOXL 10x (6.00%) | Read on `2026-12-18 KST`. Rates have moved since: on 2026-12-23 BTC was about `16%` and SOXL was `0%` |
 
 ## Scope and Limitations
