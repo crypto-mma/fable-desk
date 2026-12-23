@@ -54,6 +54,15 @@ def usual(earliest):
             yield start, 7
 
 
+def trailing_vol(close):
+    """vol(i, days): yearly volatility known at the start of hour i, from the hourly closes before it. Missing hours are bridged."""
+    seen = close.dropna()
+    sq = pd.Series(0.0, index=close.index)
+    sq.loc[seen.index[1:]] = np.diff(np.log(seen.to_numpy())) ** 2
+    cum = np.concatenate([[0], np.cumsum(sq.to_numpy())])
+    return lambda i, days: np.sqrt((cum[i] - cum[i - 24 * days]) * 365 / days) if i >= 24 * days else np.nan
+
+
 def windows(name, source, m, plan=usual):
     first, grid, fund = load(source, name)
     size = len(grid)
@@ -65,10 +74,7 @@ def windows(name, source, m, plan=usual):
         np.add.at(fund_hour, at[ok], fund[ok, 1])
         has_fund[at[ok]] = True
     close = pd.Series(grid[:, 3])
-    seen = close.dropna()
-    sq = pd.Series(0.0, index=close.index)
-    sq.loc[seen.index[1:]] = np.diff(np.log(seen.to_numpy())) ** 2
-    cum = np.concatenate([[0], np.cumsum(sq.to_numpy())])
+    vol = trailing_vol(close)
     # Minutes per hour for Binance; sample count for Lighter, where zero means back-filled, not a live mark.
     live = np.isfinite(grid[:, 0]) & (grid[:, 4] > 0)
     full = np.where(live, np.minimum(grid[:, 4], 60) / 60, 0) if source == "binance" else live.astype(float)
@@ -78,7 +84,7 @@ def windows(name, source, m, plan=usual):
         i = start // HOUR - first
         if i < 720 or close[i - 720:i].notna().sum() < 100 or np.isnan(close[i - 720:i - 648]).all():
             continue
-        vols = {d: np.sqrt((cum[i] - cum[i - 24 * d]) * 365 / d) if i >= 24 * d else np.nan for d in (1, 7, 30, 90)}
+        vols = {d: vol(i, d) for d in (1, 7, 30, 90)}
         apr = fund_hour[i - 24:i].sum() * 365
         hours = 24 * days
         if start + hours * HOUR > END:

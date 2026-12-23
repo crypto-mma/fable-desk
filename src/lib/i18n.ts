@@ -1,5 +1,6 @@
 import type { AssetId, Direction, Lang } from '../data/markets';
 import type { RiskTier } from './calculator';
+import type { OddsBasis, VolatilityChoice } from './odds';
 
 export interface CopyDict {
   subtitle: string;
@@ -7,8 +8,6 @@ export interface CopyDict {
   openSourceBadge: string;
   assetLabel: string;
   directionLabel: string;
-  shortNotice: string;
-  shortModelBadge: string;
   capitalLabel: string;
   capitalZeroHint: string;
   tabLeverage: string;
@@ -24,38 +23,18 @@ export interface CopyDict {
   entryPriceLabel: string;
   entryPricePlaceholder: string;
   entryPriceHint: string;
-  volPresetLabel: string;
-  volPresetDefault: string;
-  volPresetNormal: string;
-  volPresetHigh: string;
-  volPresetActiveParams: (
-    sigmaPct: string,
-    nu: string,
-    isSoxl?: boolean,
-  ) => string;
   fundingDragLabel: string;
-  fundingDragDescOn: (aprPct: string, clamped: boolean) => string;
+  fundingDragDescOn: (
+    aprPct: string,
+    clamped: boolean,
+    direction: Direction,
+  ) => string;
   fundingDragDescOff: string;
   fundingDragDescNoLive: string;
-  stressTest60dLine: (pct: number) => string;
   mcEngineBadge: (ms: string) => string;
   mcLoading: string;
   mcError: string;
-  mcParamsLine: (
-    sigmaPct: string,
-    nu: string,
-    fundingActive: boolean,
-    aprPct: string,
-    isSoxl?: boolean,
-  ) => string;
-  mcLiq5d: string;
-  mcLiq20d: string;
-  mcLiq60d: string;
-  mcVar95: string;
-  mcCvar95: string;
-  mcMaxDd95: string;
   mcTailLossNote: string;
-  mcMethodologyNote: string;
   refreshBtn: string;
   refreshingBtn: string;
   updatedAtKst: (hhmm: string) => string;
@@ -66,32 +45,48 @@ export interface CopyDict {
   badgeOutlier: string;
   oldReadingAsOf: string;
   venueBasisNote: string;
-  pastModelNote: string;
   sizingBasisNote: string;
+  /** "3%", or "under 1%" where an exact number would be false. */
+  chance: (pct: number) => string;
   verdictLine: (
     leverage: number,
     asset: AssetId,
     direction: Direction,
-    risk20d: number,
+    chance: string,
     tierLabel: string,
   ) => string;
+  within24hLabel: string;
+  within7dLabel: string;
+  basisNote: Record<OddsBasis, string>;
+  basisLink: string;
+  volatilityLine: (volPct: string, dateKst: string) => string;
+  volatilityFresh: string;
+  volatilityOld: string;
+  volChoiceLabel: string;
+  volChoices: Record<VolatilityChoice, string>;
+  volChoiceMeasured: (volPct: string) => string;
+  volChoiceWhatIf: (volPct: string) => string;
+  methodVolatility: string;
+  methodStockCalendar: (sharePct: string) => string;
+  methodCryptoCalendar: string;
+  methodShape: string;
+  methodMargin: (mmPct: string) => string;
+  methodFunding: (aprPct: string, direction: Direction) => string;
+  methodNoFunding: string;
+  methodTiers: string;
   shareVerdictLine: (
     leverage: number,
     asset: AssetId,
     direction: Direction,
-    risk20d: number,
+    chance: string,
   ) => string;
-  backtestLine: (date: string, asset: AssetId) => string;
-  risk5dLabel: string;
-  risk20dLabel: string;
-  riskMeterLabel: string;
   tierLabels: Record<RiskTier, string>;
   tableTitle: string;
   colVenue: string;
   colFunding: string;
   colLiqDist: string;
   tagLowestFunding: string;
-  tagBestForShort: string;
+  tagHighestFunding: string;
   tagNotListed: string;
   tagExceedsMax: (maxLev: number) => string;
   tagMax: (maxLev: number) => string;
@@ -99,13 +94,15 @@ export interface CopyDict {
   negativeFundingLong: string;
   negativeFundingShort: string;
   variationalTrapCaption: (safePct: string, trapPct: string) => string;
-  safeSizingTitle: string;
+  stopSizingTitle: string;
   sizingVerdictLine: (
-    safeNotional: string,
+    stopPct: string,
+    notional: string,
+    lossUsd: string,
     plannedNotional: string,
     leverage: number,
   ) => string;
-  safeNotionalLabel: string;
+  stopSizeLabel: string;
   stopDistanceLabel: string;
   stopContextExample: (
     direction: Direction,
@@ -125,74 +122,88 @@ export interface CopyDict {
   savingPngBtn: string;
   copyLinkBtn: string;
   copiedLinkBtn: string;
-  aspect16x9: string;
-  aspect4x5: string;
-  snapshotLine: string;
   trustLineWithSource: (sourceLine: string) => string;
   footerSummary: string;
-  risexPreview: {
-    toggleLabel: string;
-    badgePreview: string;
-    badgeConfigured: string;
-    marketLabel: string;
-    safeSizingLabel: string;
-    feeManagerLabel: string;
-    builderFeeLabel: string;
-    builderFeeCapNote: string;
-    statusLabel: string;
-    statusNotRegistered: string;
-    statusConfigured: (slug: string, id: number) => string;
-    flowTitle: string;
-    flowStep1: string;
-    flowStep2: string;
-    disclaimer: string;
+  accuracy: {
+    title: string;
+    intro: (positions: string) => string;
+    cryptoHead: string;
+    crypto: (said: string, happened: string) => string;
+    stocksHead: string;
+    stocks: (
+      said: string,
+      happened: string,
+      fixedWeeks: number,
+      fixedSaid: string,
+      fixedHappened: string,
+    ) => string;
+    oldPageHead: string;
+    oldPage: (
+      btcMissed: number,
+      btcGroups: number,
+      stocksMissed: number,
+      stocksGroups: number,
+    ) => string;
+    lowHead: string;
+    low: (said: string, happened: string) => string;
+    longHead: string;
+    long: (
+      said20: string,
+      happened20: string,
+      said60: string,
+      happened60: string,
+    ) => string;
+    formulaHead: string;
+    formula: string;
+    tableCaption: string;
+    colGroup: string;
+    colCrypto: string;
+    colStocksBefore: string;
+    colStocksNow: string;
+    saidHappened: string;
+    missNote: string;
+    limits: string;
+    link: string;
   };
   shareCard: {
-    risk5d: string;
-    risk20d: string;
-    modelSizingLabel: string;
-    sizingVerdict: (
-      safeNotional: string,
-      plannedNotional: string,
-      leverage: number,
-    ) => string;
-    safeNotional: string;
+    volatilityLine: (volPct: string, dateKst: string, isOld: boolean) => string;
+    basis: Record<OddsBasis, string>;
+    sizingLabel: string;
+    stopSize: string;
     stopDistance: string;
     colVenue: string;
     colFunding: string;
     colLiqDist: string;
     lowestTag: string;
-    bestShortTag: string;
+    highestTag: string;
     notListed: string;
     maxPrefix: string;
     trapChip: string;
-    soxlProxyNotice: string;
-    shortBasisNotice: string;
-    disclaimer: string;
-    backtestPrefix: string;
-    stressTest60dLine: (pctText: string) => string;
     footerRightWithSource: (sourceLine: string) => string;
   };
 }
 
+function formatChance(pct: number, under1: string, over99: string): string {
+  if (pct < 1) return under1;
+  if (pct > 99) return over99;
+  return `${Math.round(pct)}%`;
+}
+
 export const COPY: Record<Lang, CopyDict> = {
   en: {
-    subtitle: 'Calculate liquidation risk in 3 seconds without connecting a wallet',
+    subtitle: 'See how often a leveraged position gets liquidated, without connecting a wallet',
     noWalletBadge: 'No wallet connect',
     openSourceBadge: 'Open source',
     assetLabel: 'Asset',
     directionLabel: 'Direction',
-    shortNotice:
-      '150-day backtest and liquidation model use a LONG basis; funding highlights flip to favor shorts (highest APR).',
-    shortModelBadge: 'LONG-basis model estimate',
     capitalLabel: 'Position Capital (USD)',
-    capitalZeroHint: 'Enter capital above $0 to compute model sizing.',
+    capitalZeroHint: 'Enter capital above $0 to compute a position size.',
     tabLeverage: 'Leverage',
     tabRisk: 'Risk %',
     selectedLeverage: 'Selected Leverage',
-    perTradeRisk: 'Per-Trade Risk Budget',
+    perTradeRisk: 'Loss Limit per Trade',
     riskBudgetCaption: (budgetUsd, impliedLev) =>
-      `Risk budget R = ${budgetUsd} (implied sizing leverage ${impliedLev}x)`,
+      `Loss limit R = ${budgetUsd} (position size ${impliedLev}x your capital)`,
     advancedOptionsLabel: 'Advanced options',
     advancedTrapActiveChip: '0.5/L trap ON',
     variationalMaxMmLabel: 'Calculate with max-leverage MM',
@@ -203,46 +214,17 @@ export const COPY: Record<Lang, CopyDict> = {
     entryPriceLabel: 'Entry Price (optional, USD)',
     entryPricePlaceholder: 'e.g. 100',
     entryPriceHint: 'Optional: computes an exact stop price from your entry.',
-    volPresetLabel: 'Volatility Regime (Rust WASM MC)',
-    volPresetDefault: 'Model default',
-    volPresetNormal: 'Normal',
-    volPresetHigh: 'High vol',
-    volPresetActiveParams: (sigmaPct, nu, isSoxl = false) =>
-      isSoxl
-        ? `Active MC params: sigma ${sigmaPct} (1x base, 3x daily reset), Student-t nu = ${nu}`
-        : `Active MC params: sigma ${sigmaPct}, Student-t nu = ${nu}`,
-    fundingDragLabel: 'Include funding drag',
-    fundingDragDescOn: (aprPct, clamped) =>
-      clamped
-        ? `ON (default): applies venue funding (${aprPct} APR, clamped to +-200%) per step.`
-        : `ON (default): applies reference venue funding (${aprPct} APR) per step.`,
-    fundingDragDescOff:
-      'OFF: price-only simulation with zero funding carry or drag.',
+    fundingDragLabel: 'Include funding',
+    fundingDragDescOn: (aprPct, clamped, direction) =>
+      `ON (default): includes the ${direction === 'LONG' ? 'lowest' : 'highest'} live rate (${aprPct} APR${clamped ? ', capped at +-200%' : ''}).`,
+    fundingDragDescOff: 'OFF: price moves only, no funding.',
     fundingDragDescNoLive:
-      'No live funding rate right now, so the simulation leaves funding out.',
-    stressTest60dLine: (pct) =>
-      `Over 60 days: ${pct}% liquidation risk (10,000 simulations)`,
-    mcEngineBadge: (ms) => `10,000 paths in ${ms}ms · Rust WASM`,
-    mcLoading: 'Running 60-day simulation...',
+      'No live funding rate right now, so funding is left out.',
+    mcEngineBadge: (ms) => `10,000 simulated paths in ${ms}ms · Rust WASM`,
+    mcLoading: 'Loading fresh prices...',
     mcError: 'Rust WASM module failed to initialize.',
-    mcParamsLine: (sigmaPct, nu, fundingActive, aprPct, isSoxl = false) => {
-      const volText = isSoxl
-        ? `fixed sigma ${sigmaPct} (1x base, 3x daily reset)`
-        : `fixed sigma ${sigmaPct}`;
-      return fundingActive
-        ? `Student-t (nu=${nu}) · ${volText} · Funding ${aprPct} APR`
-        : `Student-t (nu=${nu}) · ${volText} · Funding OFF`;
-    },
-    mcLiq5d: '5d MC',
-    mcLiq20d: '20d MC',
-    mcLiq60d: '60d MC',
-    mcVar95: '95% VaR',
-    mcCvar95: 'CVaR 95%',
-    mcMaxDd95: '95% Max DD',
     mcTailLossNote:
       'On liquidation, full isolated margin is lost (-100% return / 100% max drawdown).',
-    mcMethodologyNote:
-      'Past 150-day backtest and Monte Carlo simulation use different methods, so figures differ.',
     refreshBtn: 'Refresh',
     refreshingBtn: 'Refreshing...',
     updatedAtKst: (hhmm) => `Updated ${hhmm} KST`,
@@ -254,24 +236,55 @@ export const COPY: Record<Lang, CopyDict> = {
     oldReadingAsOf: 'old, from 2026-12-18',
     venueBasisNote:
       'Max leverage and liquidation distance use venue rules saved on 2026-12-18. Only live funding rates are compared.',
-    pastModelNote:
-      'These percentages are a past model result from 2026-12-18. They do not follow current prices.',
     sizingBasisNote:
-      'Based on price swings saved on 2026-12-18, not on the current market.',
-    verdictLine: (lev, asset, dir, risk20d, tierLabel) =>
-      `${lev}x ${asset} ${dir}: 20-day liquidation risk was ${risk20d}% (${tierLabel}) in our 2026-12-18 model`,
-    shareVerdictLine: (lev, asset, dir, risk20d) =>
-      `${lev}x ${asset} ${dir}: 20-day liquidation risk ${risk20d}% (2026-12-18 model)`,
-    backtestLine: (date, asset) =>
-      asset === 'SOXL'
-        ? `Past 150-trading-day test, run 2026-12-18 (SOXL 3x proxy): a 5x LONG would have been liquidated on ${date}`
-        : `Past 150-trading-day test, run 2026-12-18: a 5x LONG would have been liquidated on ${date}`,
-    risk5dLabel: '5-Day Risk',
-    risk20dLabel: '20-Day Risk',
-    riskMeterLabel: '20-Day Risk Meter',
+      'The stop distance uses price swings saved on 2026-12-18, not the current market. This is arithmetic, not a suggested size.',
+    chance: (pct) => formatChance(pct, 'under 1%', 'over 99%'),
+    verdictLine: (lev, asset, dir, chance, tierLabel) =>
+      `${lev}x ${asset} ${dir}: ${chance} chance of liquidation within 7 days (${tierLabel})`,
+    within24hLabel: 'Next 24 hours',
+    within7dLabel: 'Next 7 days',
+    basisNote: {
+      tested: 'This method was tested against real past prices.',
+      whatIf: 'What-if volatility. These chances were not tested.',
+      oldVolatility:
+        'Fresh prices could not be loaded. These chances use old volatility and may not fit the current market.',
+      entryMargin:
+        'Uses the 0.5/L margin, which was not part of the test.',
+      noFunding: 'Funding is left out here. The test included it.',
+    },
+    basisLink: 'How accurate is it?',
+    volatilityLine: (volPct, dateKst) =>
+      `30-day volatility ${volPct} a year, measured ${dateKst}`,
+    volatilityFresh: 'Fresh',
+    volatilityOld: 'Old value',
+    volChoiceLabel: 'Volatility',
+    volChoices: {
+      measured: 'Measured',
+      calmer: 'What if 0.8x',
+      wilder: 'What if 1.35x',
+    },
+    volChoiceMeasured: (volPct) =>
+      `Uses ${volPct} a year, measured from the last 30 days of prices.`,
+    volChoiceWhatIf: (volPct) =>
+      `What if volatility were ${volPct} a year? This setting was not tested.`,
+    methodVolatility:
+      "Volatility comes from the last 720 hourly mark prices on Lighter, a perp exchange with a free public price feed.",
+    methodStockCalendar: (sharePct) =>
+      `Closed markets move little. The next 24 hours carry ${sharePct} of a normal week's movement, measured by weekday. US holidays are not included.`,
+    methodCryptoCalendar: 'Crypto trades every day, so every day counts the same.',
+    methodShape:
+      'Daily moves follow a Student-t shape (nu = 5), so big moves are more common than in a bell curve.',
+    methodMargin: (mmPct) =>
+      `Maintenance margin ${mmPct}. Your venue may use another one, see the table below.`,
+    methodFunding: (aprPct, direction) =>
+      `Funding ${aprPct} APR, the ${direction === 'LONG' ? 'lowest' : 'highest'} live rate.`,
+    methodNoFunding: 'Funding is left out.',
+    methodTiers: 'Low is under 10%, Medium is 10% to 29%, High is 30% or more.',
+    shareVerdictLine: (lev, asset, dir, chance) =>
+      `${lev}x ${asset} ${dir}: ${chance} chance of liquidation within 7 days`,
     tierLabels: {
       low: 'Low',
-      caution: 'Caution',
+      medium: 'Medium',
       high: 'High',
     },
     tableTitle: '4-Venue Comparison',
@@ -279,7 +292,7 @@ export const COPY: Record<Lang, CopyDict> = {
     colFunding: 'Funding APR',
     colLiqDist: 'Liq. Dist',
     tagLowestFunding: 'Lowest live rate',
-    tagBestForShort: 'Best live for short',
+    tagHighestFunding: 'Highest live rate',
     tagNotListed: 'Not listed',
     tagExceedsMax: (maxLev) => `Max ${maxLev}x`,
     tagMax: (maxLev) => `${maxLev}x max`,
@@ -288,10 +301,10 @@ export const COPY: Record<Lang, CopyDict> = {
     negativeFundingShort: 'Shorts pay',
     variationalTrapCaption: (safePct, trapPct) =>
       `Variational trap impact: Liq. Dist drops from ${safePct} (max-leverage MM) to ${trapPct} (MM = 0.5/L).`,
-    safeSizingTitle: 'Model Sizing Estimate',
-    sizingVerdictLine: (safeNotional, plannedNotional, leverage) =>
-      `Up to ${safeNotional} vs ${plannedNotional} at ${leverage}x`,
-    safeNotionalLabel: 'Safe Notional',
+    stopSizingTitle: 'Position Size at Your Loss Limit',
+    sizingVerdictLine: (stopPct, notional, lossUsd, plannedNotional, leverage) =>
+      `A ${notional} position loses ${lossUsd} on a ${stopPct} move. Yours is ${plannedNotional} at ${leverage}x.`,
+    stopSizeLabel: 'Size at Loss Limit',
     stopDistanceLabel: 'Stop Distance',
     stopContextExample: (direction, stopPct, examplePrice) =>
       direction === 'LONG'
@@ -309,75 +322,83 @@ export const COPY: Record<Lang, CopyDict> = {
     savingPngBtn: 'Rendering PNG...',
     copyLinkBtn: 'Copy share link',
     copiedLinkBtn: 'Link copied',
-    aspect16x9: '16:9 (2400x1350)',
-    aspect4x5: '4:5 (2160x2700)',
-    snapshotLine: 'Snapshot 2026-12-18 KST · Public venue data',
     trustLineWithSource: (sourceLine) =>
-      `${sourceLine} · Fable 5.2 daily-bar model · Not financial advice. Backtest & model estimate only.`,
+      `${sourceLine} · Model estimate, not financial advice.`,
     footerSummary:
-      'Fable Desk · Rust WASM engine · Educational liquidation risk & model sizing calculator',
-    risexPreview: {
-      toggleLabel: 'RISEx Builder Routing (Preview)',
-      badgePreview: 'Preview',
-      badgeConfigured: 'Configured',
-      marketLabel: 'Selected Route',
-      safeSizingLabel: 'Model Safe Notional',
-      feeManagerLabel: 'FeeManager',
-      builderFeeLabel: 'Builder fee (example, not charged)',
-      builderFeeCapNote: 'Max protocol cap <= 10 bps (1,000 ppm)',
-      statusLabel: 'Status',
-      statusNotRegistered: 'Preview only · Builder code not registered',
-      statusConfigured: (slug, id) => `Configured · ${slug} (#${id})`,
-      flowTitle: 'How it would work if a builder code were registered',
-      flowStep1:
-        '1. External user independently approves the builder max fee on RISEx FeeManager.',
-      flowStep2:
-        '2. External user routes orders directly from their own wallet with builderId + feePpm (no wallet auto-connect or key custody in Fable Desk).',
-      disclaimer: 'Not financial advice · External user routing only',
+      'Fable Desk · Rust WASM engine · Educational liquidation chance and position size calculator',
+    accuracy: {
+      title: 'How accurate is this?',
+      intro: (positions) =>
+        `We replayed ${positions} past positions using only what was known when each one opened, then counted how many were really liquidated.`,
+      cryptoHead: 'Crypto passed.',
+      crypto: (said, happened) =>
+        `10 coins, 2020 to 2026. We said ${said} liquidations and ${happened} happened.`,
+      stocksHead: 'Stocks failed, then passed after one fix.',
+      stocks: (said, happened, fixedWeeks, fixedSaid, fixedHappened) =>
+        `10 stocks and ETFs, 13 months. We said ${said} and ${happened} happened, because closed markets counted as open. Each weekday now carries its own share of the risk. On ${fixedWeeks} later weeks we said ${fixedSaid} and ${fixedHappened} happened. The first scoring of that fix failed too, because we had read a stock split as a crash.`,
+      oldPageHead: 'The old version of this page failed.',
+      oldPage: (btcMissed, btcGroups, stocksMissed, stocksGroups) =>
+        `Its volatility was typed in by hand. ${btcMissed} of ${btcGroups} groups missed for BTC, and ${stocksMissed} of ${stocksGroups} for stocks. Volatility is now measured from prices every hour.`,
+      lowHead: 'Low chances were too low.',
+      low: (said, happened) =>
+        `Where we said under 1% for crypto (${said} on average), ${happened} were liquidated. So the page no longer prints an exact number under 1%.`,
+      longHead: '20 and 60 days are gone.',
+      long: (said20, happened20, said60, happened60) =>
+        `Both failed on crypto. When we said ${said20} for 20 days, ${happened20} happened. When we said ${said60} for 60 days, ${happened60} happened. Stocks were not tested that far, their history is too short.`,
+      formulaHead: 'A free formula does about as well.',
+      formula:
+        'A textbook formula given the same volatility and the same weekdays is about as accurate as this simulation.',
+      tableCaption: 'What we said, and what happened',
+      colGroup: 'We said',
+      colCrypto: 'Crypto',
+      colStocksBefore: 'Stocks before',
+      colStocksNow: 'Stocks now',
+      saidHappened: 'average said → happened, %',
+      missNote:
+        '✕ marks a miss: more than 10 points off. * marks a group with too few weeks to judge.',
+      limits:
+        'Tested at 3x, 5x, 10x and 20x for holds of 1 and 7 days. Stocks now were tested on 32 weeks only, which is short. US holidays, fees and exchange outages are not included.',
+      link: 'Full method, every table and the data',
     },
     shareCard: {
-      risk5d: '5-Day Risk',
-      risk20d: '20-Day Risk',
-      modelSizingLabel: 'Model Sizing (price swings saved 2026-12-18)',
-      sizingVerdict: (safeNotional, plannedNotional, leverage) =>
-        `Up to ${safeNotional} vs ${plannedNotional} at ${leverage}x`,
-      safeNotional: 'Safe Notional',
+      volatilityLine: (volPct, dateKst, isOld) =>
+        `30-day volatility ${volPct}, measured ${dateKst}${isOld ? ' (old value)' : ''}`,
+      basis: {
+        tested: 'Method tested against real past prices',
+        whatIf: 'What-if volatility, not tested',
+        oldVolatility: 'Old volatility, may not fit the current market',
+        entryMargin: '0.5/L margin, not part of the test',
+        noFunding: 'Funding left out, unlike the test',
+      },
+      sizingLabel: 'Position size (price swings saved 2026-12-18)',
+      stopSize: 'Size at Loss Limit',
       stopDistance: 'Stop Distance',
       colVenue: 'Venue',
       colFunding: 'Funding APR',
       colLiqDist: 'Liq. Dist',
       lowestTag: 'Lowest live rate',
-      bestShortTag: 'Best live for short',
+      highestTag: 'Highest live rate',
       notListed: 'Not listed',
       maxPrefix: 'Max',
       trapChip: '0.5/L Trap',
-      soxlProxyNotice: 'SOXL proxy (3-stock 3x basket, upper-bound estimate)',
-      shortBasisNotice: 'LONG-basis model estimate',
-      disclaimer: 'Not financial advice · Model estimate',
-      backtestPrefix: '2026-12-18 test (150d), 5x LONG liq',
-      stressTest60dLine: (pctText) =>
-        `60-day stress test: ${pctText} liquidation`,
       footerRightWithSource: (sourceLine) =>
         `${sourceLine} · Not financial advice · Model estimate`,
     },
   },
   ko: {
-    subtitle: '지갑 없이, 3초 만에 청산 위험 계산',
+    subtitle: '지갑 연결 없이, 레버리지 포지션이 청산될 확률을 확인하세요',
     noWalletBadge: '지갑 연결 없음',
     openSourceBadge: '오픈소스',
     assetLabel: '자산',
     directionLabel: '방향',
-    shortNotice:
-      '150거래일 백테스트와 청산 모델은 LONG 기준이며, 펀딩 비교는 숏 유리(최고 APR) 기준으로 전환됩니다.',
-    shortModelBadge: '롱 기준 모델 추정치',
     capitalLabel: '포지션 원금 (USD)',
-    capitalZeroHint: '모델 사이징을 계산하려면 $0보다 큰 원금을 입력하세요.',
+    capitalZeroHint: '포지션 크기를 계산하려면 $0보다 큰 원금을 입력하세요.',
     tabLeverage: '레버리지',
     tabRisk: '리스크 %',
     selectedLeverage: '선택 레버리지',
     perTradeRisk: '트레이드당 손실 한도',
     riskBudgetCaption: (budgetUsd, impliedLev) =>
-      `허용 손실 R = ${budgetUsd} (모델 실효 레버리지 ${impliedLev}x)`,
+      `손실 한도 R = ${budgetUsd} (포지션 크기는 원금의 ${impliedLev}배)`,
     advancedOptionsLabel: '고급 옵션',
     advancedTrapActiveChip: '0.5/L 함정 적용',
     variationalMaxMmLabel: '최대 레버리지 기준으로 계산',
@@ -388,46 +409,17 @@ export const COPY: Record<Lang, CopyDict> = {
     entryPriceLabel: '진입가 (선택, USD)',
     entryPricePlaceholder: '예: 100',
     entryPriceHint: '입력 시 진입가 기준 예상 손절가를 계산합니다.',
-    volPresetLabel: '변동성 프리셋 (Rust WASM MC)',
-    volPresetDefault: '모델 기본값',
-    volPresetNormal: '보통',
-    volPresetHigh: '고변동성',
-    volPresetActiveParams: (sigmaPct, nu, isSoxl = false) =>
-      isSoxl
-        ? `적용 파라미터: sigma ${sigmaPct} (기초 1x, 일일 3x 리셋), Student-t nu = ${nu}`
-        : `적용 파라미터: sigma ${sigmaPct}, Student-t nu = ${nu}`,
-    fundingDragLabel: '펀딩 드래그 반영',
-    fundingDragDescOn: (aprPct, clamped) =>
-      clamped
-        ? `켜짐 (기본값): 거래소 펀딩(${aprPct} APR, +-200% 상한)을 스텝마다 반영합니다.`
-        : `켜짐 (기본값): 기준 거래소 펀딩(${aprPct} APR)을 스텝마다 반영합니다.`,
-    fundingDragDescOff:
-      '꺼짐: 펀딩 손익을 제외하고 가격 변동만 시뮬레이션합니다.',
+    fundingDragLabel: '펀딩 반영',
+    fundingDragDescOn: (aprPct, clamped, direction) =>
+      `켜짐 (기본값): 실시간 펀딩 중 가장 ${direction === 'LONG' ? '낮은' : '높은'} 값(${aprPct} APR${clamped ? ', +-200% 상한' : ''})을 반영합니다.`,
+    fundingDragDescOff: '꺼짐: 펀딩 없이 가격 변동만 계산합니다.',
     fundingDragDescNoLive:
-      '지금은 실시간 펀딩 값이 없어 시뮬레이션에서 펀딩을 제외했습니다.',
-    stressTest60dLine: (pct) =>
-      `60일까지 보면 청산 확률 ${pct}% (10,000번 시뮬레이션)`,
-    mcEngineBadge: (ms) => `10,000 paths in ${ms}ms · Rust WASM`,
-    mcLoading: '60일 시뮬레이션 계산 중...',
+      '지금은 실시간 펀딩 값이 없어 펀딩을 빼고 계산합니다.',
+    mcEngineBadge: (ms) => `가격 경로 10,000개를 ${ms}ms에 계산 · Rust WASM`,
+    mcLoading: '최신 가격을 불러오는 중...',
     mcError: 'Rust WASM 모듈을 불러오지 못했습니다.',
-    mcParamsLine: (sigmaPct, nu, fundingActive, aprPct, isSoxl = false) => {
-      const volText = isSoxl
-        ? `고정 sigma ${sigmaPct} (기초 1x, 일일 3x 리셋)`
-        : `고정 sigma ${sigmaPct}`;
-      return fundingActive
-        ? `Student-t (nu=${nu}) · ${volText} · 펀딩 ${aprPct} APR`
-        : `Student-t (nu=${nu}) · ${volText} · 펀딩 꺼짐`;
-    },
-    mcLiq5d: '5일 MC',
-    mcLiq20d: '20일 MC',
-    mcLiq60d: '60일 MC',
-    mcVar95: '95% VaR',
-    mcCvar95: 'CVaR 95%',
-    mcMaxDd95: '95% Max DD',
     mcTailLossNote:
       '청산 시 증거금 전액 손실(-100% 수익률 / 최대 낙폭 100%)이 발생합니다.',
-    mcMethodologyNote:
-      '과거 150거래일 백테스트와 몬테카를로 시뮬레이션은 방법이 달라 숫자가 다릅니다.',
     refreshBtn: '새로고침',
     refreshingBtn: '갱신 중...',
     updatedAtKst: (hhmm) => `업데이트 ${hhmm} KST`,
@@ -439,32 +431,62 @@ export const COPY: Record<Lang, CopyDict> = {
     oldReadingAsOf: '2026-12-18 지난 값',
     venueBasisNote:
       '최대 레버리지와 청산 거리는 2026-12-18에 저장한 거래소 규칙 기준입니다. 펀딩은 실시간 값만 비교합니다.',
-    pastModelNote:
-      '이 확률은 2026-12-18에 계산한 과거 모델 결과이며, 현재 가격을 따라 바뀌지 않습니다.',
     sizingBasisNote:
-      '현재 시장이 아니라 2026-12-18에 저장한 가격 변동폭 기준입니다.',
-    verdictLine: (lev, asset, dir, risk20d, tierLabel) =>
-      `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 2026-12-18 모델 기준 20일 청산 위험 ${risk20d}% (${tierLabel})`,
-    shareVerdictLine: (lev, asset, dir, risk20d) =>
-      `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 20일 청산 위험 ${risk20d}% (2026-12-18 모델)`,
-    backtestLine: (date, asset) =>
-      asset === 'SOXL'
-        ? `2026-12-18에 돌린 과거 150거래일 테스트(SOXL 3x 대용): 5x LONG 보유 시 ${date} 청산`
-        : `2026-12-18에 돌린 과거 150거래일 테스트: 5x LONG 보유 시 ${date} 청산`,
-    risk5dLabel: '5일 청산 위험',
-    risk20dLabel: '20일 청산 위험',
-    riskMeterLabel: '20일 위험 게이지',
+      '손절 거리는 현재 시장이 아니라 2026-12-18에 저장한 가격 변동폭 기준입니다. 단순 계산값이며 권장 크기가 아닙니다.',
+    chance: (pct) => formatChance(pct, '1% 미만', '99% 초과'),
+    verdictLine: (lev, asset, dir, chance, tierLabel) =>
+      `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 7일 안에 청산될 확률 ${chance} (${tierLabel})`,
+    within24hLabel: '24시간 안',
+    within7dLabel: '7일 안',
+    basisNote: {
+      tested: '이 계산 방법은 실제 과거 가격으로 검증했습니다.',
+      whatIf: '가정한 변동성입니다. 이 확률은 검증하지 않았습니다.',
+      oldVolatility:
+        '최신 가격을 불러오지 못했습니다. 지난 변동성으로 계산한 값이라 지금 시장과 다를 수 있습니다.',
+      entryMargin: '0.5/L 유지증거금 기준입니다. 이 설정은 검증에 넣지 않았습니다.',
+      noFunding: '펀딩을 뺀 값입니다. 검증은 펀딩을 넣고 했습니다.',
+    },
+    basisLink: '얼마나 정확한가요?',
+    volatilityLine: (volPct, dateKst) =>
+      `30일 변동성 연 ${volPct}, ${dateKst} 측정`,
+    volatilityFresh: '최신',
+    volatilityOld: '지난 값',
+    volChoiceLabel: '변동성',
+    volChoices: {
+      measured: '측정값',
+      calmer: '0.8배 가정',
+      wilder: '1.35배 가정',
+    },
+    volChoiceMeasured: (volPct) =>
+      `최근 30일 가격으로 측정한 연 ${volPct}를 씁니다.`,
+    volChoiceWhatIf: (volPct) =>
+      `변동성이 연 ${volPct}라고 가정합니다. 이 설정은 검증하지 않았습니다.`,
+    methodVolatility:
+      '변동성은 무료 공개 시세를 제공하는 선물 거래소 Lighter의 최근 720시간 마크 가격으로 측정합니다.',
+    methodStockCalendar: (sharePct) =>
+      `휴장 중에는 가격이 거의 움직이지 않습니다. 앞으로 24시간은 평소 일주일 변동의 ${sharePct}를 차지합니다(요일별 측정값). 미국 공휴일은 반영하지 않았습니다.`,
+    methodCryptoCalendar: '코인은 매일 거래되므로 모든 날을 똑같이 계산합니다.',
+    methodShape:
+      '하루 변동은 Student-t 분포(nu = 5)를 따릅니다. 정규분포보다 큰 변동이 자주 나옵니다.',
+    methodMargin: (mmPct) =>
+      `유지증거금 ${mmPct} 기준입니다. 거래소마다 다르니 아래 표를 확인하세요.`,
+    methodFunding: (aprPct, direction) =>
+      `펀딩은 실시간 값 중 가장 ${direction === 'LONG' ? '낮은' : '높은'} ${aprPct} APR입니다.`,
+    methodNoFunding: '펀딩은 뺐습니다.',
+    methodTiers: '낮음은 10% 미만, 중간은 10~29%, 높음은 30% 이상입니다.',
+    shareVerdictLine: (lev, asset, dir, chance) =>
+      `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 7일 안에 청산될 확률 ${chance}`,
     tierLabels: {
       low: '낮음',
-      caution: '주의',
+      medium: '중간',
       high: '높음',
     },
     tableTitle: '4개 거래소 비교',
     colVenue: '거래소',
     colFunding: '펀딩 APR',
     colLiqDist: '청산 거리',
-    tagLowestFunding: '실시간 중 최저',
-    tagBestForShort: '실시간 중 숏 유리',
+    tagLowestFunding: '실시간 최저',
+    tagHighestFunding: '실시간 최고',
     tagNotListed: '미상장',
     tagExceedsMax: (maxLev) => `최대 ${maxLev}x`,
     tagMax: (maxLev) => `최대 ${maxLev}x`,
@@ -473,10 +495,10 @@ export const COPY: Record<Lang, CopyDict> = {
     negativeFundingShort: '숏이 지불',
     variationalTrapCaption: (safePct, trapPct) =>
       `Variational 함정 영향: 청산 거리가 ${safePct}(최대 레버리지 MM)에서 ${trapPct}(MM = 0.5/L)로 축소됩니다.`,
-    safeSizingTitle: '모델 기준 안전 사이징',
-    sizingVerdictLine: (safeNotional, plannedNotional, leverage) =>
-      `${leverage}x에서 ${plannedNotional} 대신 ${safeNotional} 이하`,
-    safeNotionalLabel: '안전 포지션 규모',
+    stopSizingTitle: '손실 한도에 맞춘 포지션 크기',
+    sizingVerdictLine: (stopPct, notional, lossUsd, plannedNotional, leverage) =>
+      `${stopPct} 움직이면 ${notional} 포지션이 ${lossUsd}를 잃습니다. 입력한 포지션은 ${leverage}배, ${plannedNotional}입니다.`,
+    stopSizeLabel: '손실 한도 기준 크기',
     stopDistanceLabel: '손절 거리',
     stopContextExample: (direction, stopPct, examplePrice) =>
       direction === 'LONG'
@@ -494,54 +516,65 @@ export const COPY: Record<Lang, CopyDict> = {
     savingPngBtn: 'PNG 생성 중...',
     copyLinkBtn: '공유 링크 복사',
     copiedLinkBtn: '링크 복사됨',
-    aspect16x9: '16:9 (2400x1350)',
-    aspect4x5: '4:5 (2160x2700)',
-    snapshotLine: '스냅샷 2026-12-18 KST · 거래소 공개 데이터',
     trustLineWithSource: (sourceLine) =>
-      `${sourceLine} · Fable 5.2 일봉 모델 · 투자 조언이 아닙니다. 백테스트 및 모델 추정치입니다.`,
+      `${sourceLine} · 모델 추정치이며 투자 조언이 아닙니다.`,
     footerSummary:
-      'Fable Desk · Rust WASM 엔진 · 교육용 청산 위험 및 모델 사이징 계산기',
-    risexPreview: {
-      toggleLabel: 'RISEx 빌더 라우팅 (프리뷰)',
-      badgePreview: '프리뷰',
-      badgeConfigured: '설정됨',
-      marketLabel: '선택 라우팅',
-      safeSizingLabel: '모델 안전 포지션',
-      feeManagerLabel: 'FeeManager',
-      builderFeeLabel: '빌더 수수료 (예시, 부과 안 함)',
-      builderFeeCapNote: '최대 상한 <= 10 bps (1,000 ppm)',
-      statusLabel: '상태',
-      statusNotRegistered: '프리뷰 전용 · 빌더 코드 미등록',
-      statusConfigured: (slug, id) => `설정됨 · ${slug} (#${id})`,
-      flowTitle: '빌더 코드를 등록할 경우의 절차',
-      flowStep1:
-        '1. 외부 사용자가 RISEx FeeManager에서 빌더 최대 수수료를 직접 승인합니다.',
-      flowStep2:
-        '2. 외부 사용자가 본인 지갑에서 builderId + feePpm을 붙여 주문합니다 (Fable Desk는 지갑 자동 연결 및 키 보관을 하지 않습니다).',
-      disclaimer: '투자 조언 아님 · 외부 사용자 라우팅 전용',
+      'Fable Desk · Rust WASM 엔진 · 교육용 청산 확률 및 포지션 크기 계산기',
+    accuracy: {
+      title: '얼마나 정확한가요?',
+      intro: (positions) =>
+        `과거 포지션 ${positions}개를 진입 시점에 알 수 있던 정보만으로 계산한 뒤, 실제로 몇 개가 청산됐는지 세어 봤습니다.`,
+      cryptoHead: '코인은 통과했습니다.',
+      crypto: (said, happened) =>
+        `코인 10종, 2020~2026년. 청산 ${said}건을 예상했고 실제로 ${happened}건이 일어났습니다.`,
+      stocksHead: '주식은 실패했고, 한 번 고친 뒤 통과했습니다.',
+      stocks: (said, happened, fixedWeeks, fixedSaid, fixedHappened) =>
+        `주식과 ETF 10종, 13개월. ${said}건을 예상했지만 실제는 ${happened}건이었습니다. 휴장일도 거래일처럼 계산했기 때문입니다. 이제 요일마다 위험을 다르게 나눕니다. 이후 ${fixedWeeks}주에서는 ${fixedSaid}건을 예상했고 ${fixedHappened}건이 일어났습니다. 고친 방법도 첫 채점에서는 실패했습니다. 주식 분할을 폭락으로 잘못 읽었기 때문입니다.`,
+      oldPageHead: '이 페이지의 이전 버전은 실패했습니다.',
+      oldPage: (btcMissed, btcGroups, stocksMissed, stocksGroups) =>
+        `변동성을 손으로 입력해 썼습니다. BTC는 ${btcGroups}개 구간 중 ${btcMissed}개, 주식은 ${stocksGroups}개 중 ${stocksMissed}개가 빗나갔습니다. 지금은 매시간 가격에서 측정합니다.`,
+      lowHead: '낮은 확률은 실제보다 낮게 나왔습니다.',
+      low: (said, happened) =>
+        `코인에서 1% 미만(평균 ${said})이라고 한 포지션은 실제로 ${happened}가 청산됐습니다. 그래서 1% 미만은 정확한 숫자를 표시하지 않습니다.`,
+      longHead: '20일과 60일 확률은 뺐습니다.',
+      long: (said20, happened20, said60, happened60) =>
+        `코인에서 둘 다 실패했습니다. 20일은 ${said20}라고 했을 때 ${happened20}, 60일은 ${said60}라고 했을 때 ${happened60}가 청산됐습니다. 주식은 기록이 짧아 이 기간을 검증하지 못했습니다.`,
+      formulaHead: '무료 공식도 비슷하게 맞힙니다.',
+      formula:
+        '같은 변동성과 요일 정보를 넣으면 교과서 공식도 이 시뮬레이션과 정확도가 비슷합니다.',
+      tableCaption: '예상한 확률과 실제 결과',
+      colGroup: '예상 구간',
+      colCrypto: '코인',
+      colStocksBefore: '주식(이전)',
+      colStocksNow: '주식(현재)',
+      saidHappened: '평균 예상 → 실제, %',
+      missNote:
+        '✕는 10%p 넘게 빗나간 구간입니다. *는 주 수가 적어 판정하지 않은 구간입니다.',
+      limits:
+        '3배, 5배, 10배, 20배로 1일과 7일 보유를 검증했습니다. 주식(현재)은 32주만 검증해 기간이 짧습니다. 미국 공휴일, 수수료, 거래소 장애는 반영하지 않았습니다.',
+      link: '전체 방법과 모든 표, 데이터 보기',
     },
     shareCard: {
-      risk5d: '5일 청산 위험',
-      risk20d: '20일 청산 위험',
-      modelSizingLabel: '모델 기준 안전 사이징 (2026-12-18 변동폭)',
-      sizingVerdict: (safeNotional, plannedNotional, leverage) =>
-        `${leverage}x에서 ${plannedNotional} 대신 ${safeNotional} 이하`,
-      safeNotional: '안전 포지션 규모',
+      volatilityLine: (volPct, dateKst, isOld) =>
+        `30일 변동성 ${volPct}, ${dateKst} 측정${isOld ? ' (지난 값)' : ''}`,
+      basis: {
+        tested: '실제 과거 가격으로 검증한 방법',
+        whatIf: '가정한 변동성, 검증 안 함',
+        oldVolatility: '지난 변동성, 지금 시장과 다를 수 있음',
+        entryMargin: '0.5/L 유지증거금, 검증에 없던 설정',
+        noFunding: '펀딩 제외, 검증 조건과 다름',
+      },
+      sizingLabel: '포지션 크기 (2026-12-18 변동폭)',
+      stopSize: '손실 한도 기준 크기',
       stopDistance: '손절 거리',
       colVenue: '거래소',
       colFunding: '펀딩 APR',
       colLiqDist: '청산 거리',
-      lowestTag: '실시간 중 최저',
-      bestShortTag: '실시간 중 숏 유리',
+      lowestTag: '실시간 최저',
+      highestTag: '실시간 최고',
       notListed: '미상장',
       maxPrefix: '최대',
       trapChip: '0.5/L 함정',
-      soxlProxyNotice: 'SOXL 대용 (3종목 3x 바스켓, 상한 추정)',
-      shortBasisNotice: '롱 기준 모델 추정치',
-      disclaimer: '투자 조언 아님 · 모델 추정치',
-      backtestPrefix: '2026-12-18 테스트(150일), 5x LONG 청산',
-      stressTest60dLine: (pctText) =>
-        `60일 스트레스 테스트: 청산 확률 ${pctText}`,
       footerRightWithSource: (sourceLine) =>
         `${sourceLine} · 투자 조언 아님 · 모델 추정치`,
     },

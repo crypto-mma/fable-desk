@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ASSETS, MARKET_DATA } from '../data/markets';
 import {
   calcLiquidationDistance,
-  calcLiquidationProbabilities,
-  calcSafeSizing,
+  calcStopSizing,
   calculateDeskResult,
   evaluateVenues,
   getRiskTier,
@@ -50,8 +49,6 @@ describe('liquidation distance & venue evaluation', () => {
     expect(byVenue.RISEx.listed).toBe(true);
     expect(byVenue.RISEx.fundingAprPct).toBeCloseTo(-135.43, 6);
     expect(byVenue.RISEx.funding8hPct).toBeCloseTo(-135.43 / 1095, 6);
-    expect(byVenue.RISEx.isLowestFunding).toBe(false);
-    expect(byVenue.RISEx.isBestFunding).toBe(false);
     expect(byVenue.RISEx.fundingTag).toBeNull();
   });
 
@@ -60,26 +57,19 @@ describe('liquidation distance & venue evaluation', () => {
       for (const direction of ['LONG', 'SHORT'] as const) {
         const rows = evaluateVenues(asset, 5, false, direction);
         expect(rows.every((r) => r.freshness === 'snapshot')).toBe(true);
-        expect(rows.some((r) => r.isBestFunding || r.isLowestFunding)).toBe(false);
         expect(rows.every((r) => r.fundingTag === null)).toBe(true);
       }
     }
   });
 
-  it('dates every past model result and saved value in EN and KO', () => {
+  it('dates every saved value in EN and KO', () => {
     for (const lang of ['en', 'ko'] as const) {
       const c = COPY[lang];
       for (const text of [
-        c.verdictLine(5, 'BTC', 'LONG', 20, c.tierLabels.caution),
-        c.shareVerdictLine(5, 'BTC', 'LONG', 20),
-        c.backtestLine('2026-12-03', 'BTC'),
-        c.backtestLine('2026-06-23', 'SOXL'),
-        c.pastModelNote,
         c.sizingBasisNote,
         c.venueBasisNote,
         c.oldReadingAsOf,
-        c.shareCard.modelSizingLabel,
-        c.shareCard.backtestPrefix,
+        c.shareCard.sizingLabel,
       ]) {
         expect(text).toContain('2026-12-18');
       }
@@ -94,7 +84,7 @@ describe('liquidation distance & venue evaluation', () => {
     const arcusNvdaLong = nvdaLong.find((r) => r.venue === 'Arcus')!;
     expect(arcusNvdaLong.fundingRangeLabel).toBe('35~49%');
     expect(arcusNvdaLong.funding8hPct).toBeNull();
-    expect(arcusNvdaLong.isBestFunding).toBe(false);
+    expect(arcusNvdaLong.fundingTag).toBeNull();
 
     const muLong = evaluateVenues('MU', 5, false, 'LONG');
     const arcusMu = muLong.find((r) => r.venue === 'Arcus')!;
@@ -124,7 +114,7 @@ describe('liquidation distance & venue evaluation', () => {
     expect(calcLiquidationDistance(25, 0.05)).toBeNull();
   });
 
-  it('Variational entry-leverage trap MM = 0.5/L cuts margin buffer in half and shifts SOXL 5x from 34%/59% to 53%/72%', () => {
+  it('Variational entry-leverage trap MM = 0.5/L cuts margin buffer in half', () => {
     const safeMm = getVariationalMm(0.025, 5, false);
     const trapMm = getVariationalMm(0.025, 5, true);
     expect(safeMm).toBeCloseTo(0.025, 6);
@@ -143,92 +133,21 @@ describe('liquidation distance & venue evaluation', () => {
     expect(safeSoxlRow.liqDistancePct!).toBeCloseTo(17.9487, 3);
     expect(trapSoxlRow.liqDistancePct!).toBeCloseTo(11.1111, 3);
     expect(trapSoxlRow.liqDistancePct!).toBeLessThan(safeSoxlRow.liqDistancePct!);
-
-    const safeProbs = calcLiquidationProbabilities('SOXL', 5, false);
-    const trapProbs = calcLiquidationProbabilities('SOXL', 5, true);
-    expect(safeProbs.risk5d).toBe(34);
-    expect(safeProbs.risk20d).toBe(59);
-    expect(trapProbs.risk5d).toBe(53);
-    expect(trapProbs.risk20d).toBe(72);
   });
 });
 
-describe('exact anchor probabilities & monotonicity', () => {
-  const expectedAnchors: Array<{
-    asset: 'BTC' | 'NVDA' | 'MU' | 'SOXL';
-    leverage: number;
-    trap: boolean;
-    risk5d: number;
-    risk20d: number;
-  }> = [
-    { asset: 'BTC', leverage: 5, trap: false, risk5d: 3, risk20d: 20 },
-    { asset: 'BTC', leverage: 7, trap: false, risk5d: 7, risk20d: 23 },
-    { asset: 'NVDA', leverage: 5, trap: false, risk5d: 3, risk20d: 10 },
-    { asset: 'NVDA', leverage: 7, trap: false, risk5d: 7, risk20d: 16 },
-    { asset: 'MU', leverage: 5, trap: false, risk5d: 17, risk20d: 38 },
-    { asset: 'MU', leverage: 7, trap: false, risk5d: 31, risk20d: 50 },
-    { asset: 'SOXL', leverage: 2, trap: false, risk5d: 14, risk20d: 37 },
-    { asset: 'SOXL', leverage: 3, trap: false, risk5d: 15, risk20d: 40 },
-    { asset: 'SOXL', leverage: 5, trap: false, risk5d: 34, risk20d: 59 },
-    { asset: 'SOXL', leverage: 7, trap: false, risk5d: 50, risk20d: 71 },
-    { asset: 'SOXL', leverage: 5, trap: true, risk5d: 53, risk20d: 72 },
-    { asset: 'SOXL', leverage: 7, trap: true, risk5d: 65, risk20d: 80 },
-  ];
-
-  it('matches all 12 confirmed anchor probability points exactly including SOXL 7x trap (65% / 80%)', () => {
-    for (const anchor of expectedAnchors) {
-      const res = calcLiquidationProbabilities(
-        anchor.asset,
-        anchor.leverage,
-        anchor.trap,
-      );
-      expect(res.risk5d).toBe(anchor.risk5d);
-      expect(res.risk20d).toBe(anchor.risk20d);
-    }
-  });
-
-  it('reverse verification (b): SOXL 7x trapMode hits exact 65% / 80% and proxy notes declare upper-bound estimate', () => {
-    const res = calcLiquidationProbabilities('SOXL', 7, true);
-    expect(res.risk5d).toBe(65);
-    expect(res.risk20d).toBe(80);
-    expect(MARKET_DATA.SOXL.proxyNoteEn).toContain('upper-bound estimate');
-    expect(MARKET_DATA.SOXL.proxyNoteKo).toContain('상한 추정');
-  });
-
-  it('is monotonically non-decreasing across 1x..20x for every asset in safe and trap modes', () => {
-    for (const asset of ASSETS) {
-      for (const trap of [false, true]) {
-        let prev5 = -1;
-        let prev20 = -1;
-        for (let lev = 1; lev <= 20; lev += 1) {
-          const { risk5d, risk20d } = calcLiquidationProbabilities(
-            asset,
-            lev,
-            trap,
-          );
-          expect(risk5d).toBeGreaterThanOrEqual(0);
-          expect(risk20d).toBeLessThanOrEqual(100);
-          expect(risk20d).toBeGreaterThanOrEqual(risk5d);
-          expect(risk5d).toBeGreaterThanOrEqual(prev5);
-          expect(risk20d).toBeGreaterThanOrEqual(prev20);
-          prev5 = risk5d;
-          prev20 = risk20d;
-        }
-      }
-    }
-  });
-
-  it('classifies risk tiers strictly: <10% low, 10%-29% caution, >=30% high', () => {
+describe('risk tiers', () => {
+  it('classifies risk tiers strictly: <10% low, 10%-29% medium, >=30% high', () => {
     expect(getRiskTier(0)).toBe('low');
     expect(getRiskTier(9)).toBe('low');
-    expect(getRiskTier(10)).toBe('caution');
-    expect(getRiskTier(29)).toBe('caution');
+    expect(getRiskTier(10)).toBe('medium');
+    expect(getRiskTier(29)).toBe('medium');
     expect(getRiskTier(30)).toBe('high');
     expect(getRiskTier(72)).toBe('high');
   });
 });
 
-describe('Fable 5.2 safe sizing & reverse verification guard', () => {
+describe('position size at the loss limit & stop guard', () => {
   it('computes Notional = R / s cleanly for BTC 5x default ($1,000, 2% risk)', () => {
     const res = calculateDeskResult({
       asset: 'BTC',
@@ -239,10 +158,10 @@ describe('Fable 5.2 safe sizing & reverse verification guard', () => {
       variationalTrap: false,
     });
 
-    expect(res.safeSizing.guardTriggered).toBe(false);
-    expect(res.safeSizing.stopDistancePct).toBeCloseTo(3.3, 4);
-    expect(res.safeSizing.riskBudgetUsd).toBeCloseTo(20, 4);
-    expect(res.safeSizing.safeNotionalUsd).toBeCloseTo(20 / 0.033, 4);
+    expect(res.stopSizing.guardTriggered).toBe(false);
+    expect(res.stopSizing.stopDistancePct).toBeCloseTo(3.3, 4);
+    expect(res.stopSizing.riskBudgetUsd).toBeCloseTo(20, 4);
+    expect(res.stopSizing.notionalUsd).toBeCloseTo(20 / 0.033, 4);
   });
 
   it('reverse verification (d): Fable 5.2 guard s <= 0.4 * d fires at BTC 15x and clamps stop distance', () => {
@@ -259,9 +178,9 @@ describe('Fable 5.2 safe sizing & reverse verification guard', () => {
     const expectedGuardStop = 0.4 * expectedLiqDistPct;
 
     expect(expectedGuardStop).toBeLessThan(3.3);
-    expect(res.safeSizing.guardTriggered).toBe(true);
-    expect(res.safeSizing.stopDistancePct).toBeCloseTo(expectedGuardStop, 6);
-    expect(res.safeSizing.safeNotionalUsd).toBeCloseTo(
+    expect(res.stopSizing.guardTriggered).toBe(true);
+    expect(res.stopSizing.stopDistancePct).toBeCloseTo(expectedGuardStop, 6);
+    expect(res.stopSizing.notionalUsd).toBeCloseTo(
       20 / (expectedGuardStop / 100),
       4,
     );
@@ -269,11 +188,11 @@ describe('Fable 5.2 safe sizing & reverse verification guard', () => {
 
   it('handles zero, negative, NaN, and extreme capital without NaN or Infinity', () => {
     for (const capital of [0, -500, Number.NaN, Number.POSITIVE_INFINITY, 100_000_000]) {
-      const sizing = calcSafeSizing('BTC', capital, 2, 19.19);
-      expect(Number.isFinite(sizing.safeNotionalUsd)).toBe(true);
+      const sizing = calcStopSizing('BTC', capital, 2, 19.19);
+      expect(Number.isFinite(sizing.notionalUsd)).toBe(true);
       expect(Number.isFinite(sizing.stopDistancePct)).toBe(true);
       expect(Number.isFinite(sizing.impliedLeverage)).toBe(true);
-      expect(sizing.safeNotionalUsd).toBeGreaterThanOrEqual(0);
+      expect(sizing.notionalUsd).toBeGreaterThanOrEqual(0);
     }
   });
 });
@@ -290,18 +209,12 @@ describe('i18n helpers & copy polish', () => {
     expect(getNegativeFundingLabel(null, 'LONG', 'ko')).toBeNull();
   });
 
-  it('uses polished sizing verdict and KO stop price example copy without code operators', () => {
-    expect(COPY.en.sizingVerdictLine('$606', '$5,000', 5)).toBe(
-      'Up to $606 vs $5,000 at 5x',
+  it('describes the position size and the stop price without telling the reader what to do', () => {
+    expect(COPY.en.sizingVerdictLine('3.3%', '$606', '$20', '$5,000', 5)).toBe(
+      'A $606 position loses $20 on a 3.3% move. Yours is $5,000 at 5x.',
     );
-    expect(COPY.en.shareCard.sizingVerdict('$606', '$5,000', 5)).toBe(
-      'Up to $606 vs $5,000 at 5x',
-    );
-    expect(COPY.ko.sizingVerdictLine('$606', '$5,000', 5)).toBe(
-      '5x에서 $5,000 대신 $606 이하',
-    );
-    expect(COPY.ko.shareCard.sizingVerdict('$606', '$5,000', 5)).toBe(
-      '5x에서 $5,000 대신 $606 이하',
+    expect(COPY.ko.sizingVerdictLine('3.3%', '$606', '$20', '$5,000', 5)).toBe(
+      '3.3% 움직이면 $606 포지션이 $20를 잃습니다. 입력한 포지션은 5배, $5,000입니다.',
     );
     expect(COPY.ko.stopContextExample('LONG', '3.3%', '96.70')).toBe(
       '손절 -3.3% (예: $100 진입 시 $96.70)',
@@ -311,27 +224,6 @@ describe('i18n helpers & copy polish', () => {
     );
     expect(COPY.en.stopContextExample('LONG', '3.3%', '96.70')).toBe(
       'Stop -3.3% (e.g. $96.70 per $100 entry)',
-    );
-    expect(COPY.en.stressTest60dLine(34)).toBe(
-      'Over 60 days: 34% liquidation risk (10,000 simulations)',
-    );
-    expect(COPY.ko.stressTest60dLine(34)).toBe(
-      '60일까지 보면 청산 확률 34% (10,000번 시뮬레이션)',
-    );
-    expect(COPY.en.mcParamsLine('45%', '5.0', true, '+10.3%', true)).toContain(
-      '1x base, 3x daily reset',
-    );
-    expect(COPY.ko.mcParamsLine('45%', '5.0', true, '+10.3%', true)).toContain(
-      '기초 1x, 일일 3x 리셋',
-    );
-    expect(COPY.en.risexPreview.statusNotRegistered).toBe(
-      'Preview only · Builder code not registered',
-    );
-    expect(COPY.ko.risexPreview.statusNotRegistered).toBe(
-      '프리뷰 전용 · 빌더 코드 미등록',
-    );
-    expect(COPY.en.shareCard.stressTest60dLine('34%')).toBe(
-      '60-day stress test: 34% liquidation',
     );
   });
 });

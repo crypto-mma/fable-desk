@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { evaluateVenues, selectRefFundingAprPct } from '../lib/calculator';
 import {
@@ -19,11 +20,7 @@ import {
   resolveVenueFreshness,
   summarizeVenueSources,
 } from '../lib/liveVenues';
-import {
-  getDefaultWasmSeed,
-  initWasmFromBytes,
-  runWasmMonteCarlo,
-} from '../lib/wasmRisk';
+import { initWasmFromBytes, runLiquidationOdds } from '../lib/wasmRisk';
 
 describe('liveVenues funding annualization, outlier detection, and freshness', () => {
   it('annualizes 8h funding via * 1095 and 1h funding via * 8760', () => {
@@ -247,7 +244,7 @@ describe('liveVenues funding annualization, outlier detection, and freshness', (
     expect(byVenue.Arcus.freshness).toBe('snapshot');
   });
 
-  it('excludes isOutlier venues from isBestFunding and selectRefFundingAprPct whenever non-outlier venues exist', () => {
+  it('excludes isOutlier venues from the rate tag and selectRefFundingAprPct whenever non-outlier venues exist', () => {
     const t0 = Date.UTC(2026, 11, 18, 5, 15, 0); // 14:15 KST
     const feeds = createSnapshotVenuesState();
     feeds.Pacifica = {
@@ -296,7 +293,7 @@ describe('liveVenues funding annualization, outlier detection, and freshness', (
 
     // Only one trusted live reading: nothing is ranked, but it still feeds the simulation.
     const single = evaluateVenues('BTC', 5, false, 'LONG', feeds, t0);
-    expect(single.some((r) => r.isBestFunding)).toBe(false);
+    expect(single.every((r) => r.fundingTag === null)).toBe(true);
     expect(selectRefFundingAprPct(single)).toBeCloseTo(10.95, 4);
 
     feeds.RISEx = {
@@ -320,26 +317,21 @@ describe('liveVenues funding annualization, outlier detection, and freshness', (
     const longRows = evaluateVenues('BTC', 5, false, 'LONG', feeds, t0);
     const longByVenue = Object.fromEntries(longRows.map((r) => [r.venue, r]));
     expect(longByVenue.Variational.isOutlier).toBe(true);
-    expect(longByVenue.Variational.isBestFunding).toBe(false);
-    expect(longByVenue.Variational.isLowestFunding).toBe(false);
     expect(longByVenue.Variational.fundingTag).toBeNull();
-    expect(longByVenue.RISEx.isBestFunding).toBe(true);
     expect(longByVenue.RISEx.fundingTag).toBe('lowest');
     expect(selectRefFundingAprPct(longRows)).toBeCloseTo(1.3, 4);
 
     // Every reading expired: no ranking and no reference rate.
     const expired = evaluateVenues('BTC', 5, false, 'LONG', feeds, t0 + 11 * 60_000);
-    expect(expired.some((r) => r.isBestFunding)).toBe(false);
+    expect(expired.every((r) => r.fundingTag === null)).toBe(true);
     expect(selectRefFundingAprPct(expired)).toBeNull();
 
-    // SHORT: Arcus (+438%, outlier funding) must NOT win best_short; Pacifica (10.95%, non-outlier) wins.
+    // SHORT: Arcus (+438%, outlier funding) must NOT be tagged highest; Pacifica (10.95%, non-outlier) is.
     const shortRows = evaluateVenues('BTC', 5, false, 'SHORT', feeds, t0);
     const shortByVenue = Object.fromEntries(shortRows.map((r) => [r.venue, r]));
     expect(shortByVenue.Arcus.isOutlier).toBe(true);
-    expect(shortByVenue.Arcus.isBestFunding).toBe(false);
     expect(shortByVenue.Arcus.fundingTag).toBeNull();
-    expect(shortByVenue.Pacifica.isBestFunding).toBe(true);
-    expect(shortByVenue.Pacifica.fundingTag).toBe('best_short');
+    expect(shortByVenue.Pacifica.fundingTag).toBe('highest');
     expect(selectRefFundingAprPct(shortRows)).toBeCloseTo(10.95, 4);
   });
 
@@ -392,108 +384,30 @@ describe('liveVenues funding annualization, outlier detection, and freshness', (
 });
 
 describe('real Rust WASM binary integration', () => {
-  it('loads compiled fable_risk_core_bg.wasm, matches deterministic seed, clamps outliers, and respects SHORT negative funding', async () => {
-    const fsSpecifier = 'node:fs';
-    const nodeFs = (await import(/* @vite-ignore */ fsSpecifier)) as {
-      readFileSync: (fileUrl: URL) => Uint8Array<ArrayBuffer>;
-    };
-    const wasmBytes = nodeFs.readFileSync(
-      new URL('../wasm/fable_risk_core_bg.wasm', import.meta.url),
+  it('loads the compiled engine, repeats exactly, clamps outliers, and charges funding to the side that pays', () => {
+    initWasmFromBytes(
+      readFileSync(new URL('../wasm/fable_risk_core_bg.wasm', import.meta.url)),
     );
-    initWasmFromBytes(wasmBytes);
+    const week = (
+      asset: 'BTC' | 'SOXL',
+      direction: 'LONG' | 'SHORT',
+      fundingAprPct: number,
+    ) =>
+      runLiquidationOdds({
+        asset,
+        direction,
+        leverage: 10,
+        mm: 0.03,
+        annualVol: 0.9,
+        fundingAprPct,
+        startMs: Date.UTC(2026, 11, 21),
+      }).within7dPct;
 
-    const seed = getDefaultWasmSeed();
-    expect(seed).toBe(0xfab1e52020261218n);
-
-    const btcA = runWasmMonteCarlo({
-      asset: 'BTC',
-      direction: 'LONG',
-      leverage: 5,
-      mm: 0.01,
-      volPreset: 'default',
-      fundingAprPct: 0,
-      includeFunding: false,
-    });
-    const btcB = runWasmMonteCarlo({
-      asset: 'BTC',
-      direction: 'LONG',
-      leverage: 5,
-      mm: 0.01,
-      volPreset: 'default',
-      fundingAprPct: 0,
-      includeFunding: false,
-    });
-
-    // Bit-exact deterministic seed
-    expect(btcA.liqProb5d).toBe(btcB.liqProb5d);
-    expect(btcA.liqProb20d).toBe(btcB.liqProb20d);
-    expect(btcA.liqProb60d).toBe(btcB.liqProb60d);
-    expect(btcA.p95MaxDdPct).toBe(btcB.p95MaxDdPct);
-    expect(btcA.liqProb5d).toBeLessThanOrEqual(btcA.liqProb20d);
-    expect(btcA.liqProb20d).toBeLessThanOrEqual(btcA.liqProb60d);
-
-    // Outlier +500% APR clamps identically to +200% APR in Rust WASM
-    const clamped200 = runWasmMonteCarlo({
-      asset: 'BTC',
-      direction: 'LONG',
-      leverage: 5,
-      mm: 0.01,
-      volPreset: 'default',
-      fundingAprPct: 200,
-      includeFunding: true,
-    });
-    const outlier500 = runWasmMonteCarlo({
-      asset: 'BTC',
-      direction: 'LONG',
-      leverage: 5,
-      mm: 0.01,
-      volPreset: 'default',
-      fundingAprPct: 500,
-      includeFunding: true,
-    });
-    expect(outlier500.fundingAprDecimal).toBe(2.0);
-    expect(outlier500.liqProb60d).toBe(clamped200.liqProb60d);
-
-    // SHORT + negative funding increases liquidation probability
-    const soxlShortZero = runWasmMonteCarlo({
-      asset: 'SOXL',
-      direction: 'SHORT',
-      leverage: 5,
-      mm: 0.025,
-      volPreset: 'default',
-      fundingAprPct: 0,
-      includeFunding: true,
-    });
-    const soxlShortNeg = runWasmMonteCarlo({
-      asset: 'SOXL',
-      direction: 'SHORT',
-      leverage: 5,
-      mm: 0.025,
-      volPreset: 'default',
-      fundingAprPct: -135.43,
-      includeFunding: true,
-    });
-    expect(soxlShortNeg.liqProb20d).toBeGreaterThan(soxlShortZero.liqProb20d);
-
-    // High vol preset raises liquidation risk above normal preset
-    const nvdaNormal = runWasmMonteCarlo({
-      asset: 'NVDA',
-      direction: 'LONG',
-      leverage: 5,
-      mm: 0.025,
-      volPreset: 'normal',
-      fundingAprPct: 0,
-      includeFunding: false,
-    });
-    const nvdaHigh = runWasmMonteCarlo({
-      asset: 'NVDA',
-      direction: 'LONG',
-      leverage: 5,
-      mm: 0.025,
-      volPreset: 'high',
-      fundingAprPct: 0,
-      includeFunding: false,
-    });
-    expect(nvdaHigh.liqProb20d).toBeGreaterThan(nvdaNormal.liqProb20d);
+    expect(week('BTC', 'LONG', 0)).toBe(week('BTC', 'LONG', 0));
+    // Outlier +500% APR clamps identically to +200% APR
+    expect(week('BTC', 'LONG', 500)).toBe(week('BTC', 'LONG', 200));
+    expect(week('BTC', 'LONG', 200)).toBeGreaterThan(week('BTC', 'LONG', 0));
+    // SHORT pays when funding is negative
+    expect(week('SOXL', 'SHORT', -135.43)).toBeGreaterThan(week('SOXL', 'SHORT', 0));
   });
 });

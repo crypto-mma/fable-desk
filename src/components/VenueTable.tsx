@@ -111,9 +111,9 @@ export function VenueTable({
               }
 
               const isOldReading = row.freshness === 'snapshot';
-              const bestTagText =
-                row.fundingTag === 'best_short'
-                  ? copy.tagBestForShort
+              const rateTagText =
+                row.fundingTag === 'highest'
+                  ? copy.tagHighestFunding
                   : row.fundingTag === 'lowest'
                     ? copy.tagLowestFunding
                     : null;
@@ -193,21 +193,21 @@ export function VenueTable({
                     </div>
                   </td>
 
-                  {/* Column 2: Funding APR + inline best/lowest pill + >=12px AA 8h sub-number */}
+                  {/* Column 2: Funding APR + inline lowest/highest pill + >=12px AA 8h sub-number */}
                   <td className="py-3 px-2 sm:px-3 text-right align-top">
                     <div className="flex flex-col items-end gap-0.5">
                       <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                        {bestTagText && (
+                        {rateTagText && (
                           <span
                             data-testid={`funding-tag-${row.venue.toLowerCase()}`}
                             className="inline-flex px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[11px] font-semibold leading-4 whitespace-nowrap"
                           >
-                            {bestTagText}
+                            {rateTagText}
                           </span>
                         )}
                         <span
                           className={
-                            row.isBestFunding
+                            row.fundingTag
                               ? 'font-mono text-[14px] font-semibold text-accent tabular-nums whitespace-nowrap'
                               : isOldReading
                                 ? 'font-mono text-[14px] font-medium text-[#4E5968] tabular-nums whitespace-nowrap'

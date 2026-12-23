@@ -1,13 +1,8 @@
 import { useEffect, useState } from 'react';
-import {
-  ASSETS,
-  type AssetId,
-  type Direction,
-  MARKET_DATA,
-} from '../data/markets';
+import { ASSETS, type AssetId, type Direction } from '../data/markets';
 import type { CopyDict } from '../lib/i18n';
+import { VOLATILITY_CHOICES, type VolatilityChoice } from '../lib/odds';
 import { sanitizeCapital } from '../lib/urlState';
-import { resolveVolPresetParams, type VolPreset } from '../lib/wasmRisk';
 
 interface InputCardProps {
   asset: AssetId;
@@ -21,10 +16,11 @@ interface InputCardProps {
   entryPriceUsd: number | null;
   riskBudgetUsd: number;
   impliedLeverage: number;
-  volPreset: VolPreset;
+  volChoice: VolatilityChoice;
+  /** Measured yearly volatility as a decimal, null while it loads. */
+  annualVol: number | null;
   includeFunding: boolean;
   refFundingAprPct: number | null;
-  lang: 'en' | 'ko';
   copy: CopyDict;
   onAssetChange: (asset: AssetId) => void;
   onDirectionChange: (dir: Direction) => void;
@@ -33,7 +29,7 @@ interface InputCardProps {
   onRiskPctChange: (risk: number) => void;
   onVariationalTrapToggle: () => void;
   onEntryPriceChange: (price: number | null) => void;
-  onVolPresetChange: (preset: VolPreset) => void;
+  onVolChoiceChange: (choice: VolatilityChoice) => void;
   onIncludeFundingToggle: () => void;
 }
 
@@ -49,10 +45,10 @@ export function InputCard({
   entryPriceUsd,
   riskBudgetUsd,
   impliedLeverage,
-  volPreset,
+  volChoice,
+  annualVol,
   includeFunding,
   refFundingAprPct,
-  lang,
   copy,
   onAssetChange,
   onDirectionChange,
@@ -61,7 +57,7 @@ export function InputCard({
   onRiskPctChange,
   onVariationalTrapToggle,
   onEntryPriceChange,
-  onVolPresetChange,
+  onVolChoiceChange,
   onIncludeFundingToggle,
 }: InputCardProps) {
   const [activeTab, setActiveTab] = useState<'leverage' | 'risk'>('leverage');
@@ -86,12 +82,9 @@ export function InputCard({
     }
   }, [variationalTrap]);
 
-  const spec = MARKET_DATA[asset];
-  const activeMcParams = resolveVolPresetParams(asset, volPreset);
   const fundingApr = refFundingAprPct ?? 0;
   const clampedFunding = Math.abs(fundingApr) > 200;
   const formattedFundingApr = `${fundingApr >= 0 ? '+' : ''}${Math.min(200, Math.max(-200, fundingApr)).toFixed(1)}%`;
-  const proxyNote = lang === 'ko' ? spec.proxyNoteKo : spec.proxyNoteEn;
   const maxLeverageMmEnabled = !variationalTrap;
   const showTrapDelta =
     variationalSafeLiqDistancePct !== null &&
@@ -103,14 +96,9 @@ export function InputCard({
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-6">
       {/* 1. 4-Asset Segmented Chips */}
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <span className="text-[13px] font-semibold text-secondary">
-            {copy.assetLabel}
-          </span>
-          {proxyNote && (
-            <span className="text-[12px] text-[#4E5968]">{proxyNote}</span>
-          )}
-        </div>
+        <span className="text-[13px] font-semibold text-secondary">
+          {copy.assetLabel}
+        </span>
         <div
           role="group"
           aria-label={copy.assetLabel}
@@ -168,11 +156,6 @@ export function InputCard({
             );
           })}
         </div>
-        {direction === 'SHORT' && (
-          <p className="text-[12px] leading-4 text-[#4E5968]">
-            {copy.shortNotice}
-          </p>
-        )}
       </div>
 
       {/* 3. Position Capital (USD) */}
@@ -406,52 +389,48 @@ export function InputCard({
             </p>
           )}
 
-          {/* Vol Preset (Model default / Normal / High vol) */}
+          {/* Measured volatility, or a what-if multiple of it */}
           <div className="flex flex-col gap-2 pt-3 border-t border-divider/70">
             <span className="text-[12px] font-semibold text-secondary">
-              {copy.volPresetLabel}
+              {copy.volChoiceLabel}
             </span>
             <div
               role="group"
-              aria-label={copy.volPresetLabel}
+              aria-label={copy.volChoiceLabel}
               className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-canvas"
             >
-              {(
-                [
-                  { id: 'default', label: copy.volPresetDefault },
-                  { id: 'normal', label: copy.volPresetNormal },
-                  { id: 'high', label: copy.volPresetHigh },
-                ] as const
-              ).map((item) => {
-                const active = volPreset === item.id;
+              {(Object.keys(VOLATILITY_CHOICES) as VolatilityChoice[]).map((id) => {
+                const active = volChoice === id;
                 return (
                   <button
-                    key={item.id}
+                    key={id}
                     type="button"
-                    data-vol-preset={item.id}
+                    data-vol-choice={id}
                     aria-pressed={active}
-                    onClick={() => onVolPresetChange(item.id)}
+                    onClick={() => onVolChoiceChange(id)}
                     className={
                       active
                         ? 'py-1.5 px-2 rounded-lg text-[12px] font-semibold bg-accent text-white transition-colors whitespace-nowrap'
                         : 'py-1.5 px-2 rounded-lg text-[12px] font-semibold text-secondary hover:text-ink transition-colors whitespace-nowrap'
                     }
                   >
-                    {item.label}
+                    {copy.volChoices[id]}
                   </button>
                 );
               })}
             </div>
-            <p
-              data-testid="vol-preset-params"
-              className="text-[12px] leading-4 text-[#4E5968] tabular-nums"
-            >
-              {copy.volPresetActiveParams(
-                `${Math.round(activeMcParams.annualVol * 100)}%`,
-                activeMcParams.nu.toFixed(1),
-                activeMcParams.isSoxl,
-              )}
-            </p>
+            {annualVol !== null && (
+              <p
+                data-testid="vol-choice-note"
+                className="text-[12px] leading-[18px] text-[#4E5968] tabular-nums"
+              >
+                {(volChoice === 'measured'
+                  ? copy.volChoiceMeasured
+                  : copy.volChoiceWhatIf)(
+                  `${Math.round(annualVol * VOLATILITY_CHOICES[volChoice] * 100)}%`,
+                )}
+              </p>
+            )}
           </div>
 
           {/* Include Funding Drag (default ON) */}
@@ -464,7 +443,11 @@ export function InputCard({
                 {includeFunding
                   ? refFundingAprPct === null
                     ? copy.fundingDragDescNoLive
-                    : copy.fundingDragDescOn(formattedFundingApr, clampedFunding)
+                    : copy.fundingDragDescOn(
+                        formattedFundingApr,
+                        clampedFunding,
+                        direction,
+                      )
                   : copy.fundingDragDescOff}
               </p>
             </div>

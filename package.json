@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build:wasm": "RUSTFLAGS=\"--remap-path-prefix=$HOME=/home --remap-path-prefix=$PWD=/work\" wasm-pack build crates/fable-risk-core --target web --release --out-dir ../../src/wasm && rm -f src/wasm/.gitignore",
+    "save:volatility": "node --experimental-strip-types scripts/save-volatility.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",

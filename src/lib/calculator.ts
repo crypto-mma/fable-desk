@@ -12,7 +12,7 @@ import {
   type VenueFreshness,
 } from './liveVenues';
 
-export type RiskTier = 'low' | 'caution' | 'high';
+export type RiskTier = 'low' | 'medium' | 'high';
 
 export interface CalculatorInput {
   asset: AssetId;
@@ -25,7 +25,7 @@ export interface CalculatorInput {
   nowMs?: number;
 }
 
-export type FundingTag = 'lowest' | 'best_short' | null;
+export type FundingTag = 'lowest' | 'highest' | null;
 
 export interface VenueComparisonRow {
   venue: VenueId;
@@ -40,10 +40,7 @@ export interface VenueComparisonRow {
   /** For Variational: comparison safe vs trap liquidation distance in percent. */
   variationalSafeLiqDistancePct?: number | null;
   variationalTrapLiqDistancePct?: number | null;
-  /** True when venue is most favorable for the active direction (lowest APR for LONG, highest APR for SHORT). */
-  isBestFunding: boolean;
-  /** Backwards-compatible alias: true only when LONG and lowest funding. */
-  isLowestFunding: boolean;
+  /** Marks the lowest live rate for LONG and the highest for SHORT. */
   fundingTag: FundingTag;
   freshness: VenueFreshness;
   fetchedAtMs: number | null;
@@ -55,13 +52,13 @@ export interface VenueComparisonRow {
   noteKo?: string;
 }
 
-export interface SafeSizingResult {
+export interface StopSizingResult {
   riskBudgetUsd: number;
   baseStopPct: number;
   guardLimitPct: number;
   stopDistancePct: number;
   guardTriggered: boolean;
-  safeNotionalUsd: number;
+  notionalUsd: number;
   impliedLeverage: number;
 }
 
@@ -72,53 +69,14 @@ export interface DeskCalculation {
   leverage: number;
   riskPct: number;
   variationalTrap: boolean;
-  risk5d: number;
-  risk20d: number;
-  tier5d: RiskTier;
-  tier20d: RiskTier;
+  /** Maintenance margin behind the chances, as a decimal. */
+  refMm: number;
   refLiqDistancePct: number;
   venues: VenueComparisonRow[];
-  safeSizing: SafeSizingResult;
-  dailyAtr14Pct: number;
-  backtest5xLiqDate: string;
+  stopSizing: StopSizingResult;
 }
 
 const EPSILON = 1e-9;
-
-/**
- * Complementary error function erfc(x) for x >= 0 (Abramowitz & Stegun 7.1.26).
- * Strictly decreasing on [0, +infinity) with erfc(0) = 1.
- */
-export function erfc(x: number): number {
-  if (x <= 0) return 1;
-  const t = 1 / (1 + 0.3275911 * x);
-  const poly =
-    t *
-    (0.254829592 +
-      t *
-        (-0.284496736 +
-          t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
-  return poly * Math.exp(-x * x);
-}
-
-/**
- * Inverse of erfc(u) = p for p in (0, 1].
- */
-export function invErfc(p: number): number {
-  if (p >= 1) return 0;
-  if (p <= 1e-12) return 6;
-  let lo = 0;
-  let hi = 6;
-  for (let i = 0; i < 64; i += 1) {
-    const mid = (lo + hi) * 0.5;
-    if (erfc(mid) > p) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
-  }
-  return (lo + hi) * 0.5;
-}
 
 /**
  * Exact liquidation distance formula: d = (1 / L - MM) / (1 - MM), as decimal (0..1).
@@ -152,99 +110,17 @@ export function getVariationalMm(
 
 /**
  * Risk tier mapping per spec:
- * Low: < 10%, Caution: 10% - 29%, High: >= 30%.
+ * Low: < 10%, Medium: 10% - 29%, High: >= 30%.
  */
 export function getRiskTier(probabilityPct: number): RiskTier {
   if (probabilityPct < 10) return 'low';
-  if (probabilityPct < 30) return 'caution';
+  if (probabilityPct < 30) return 'medium';
   return 'high';
-}
-
-function logBarrierDistance(d: number): number {
-  if (d >= 0.999999) return 12;
-  if (d <= 0) return 0;
-  return -Math.log(1 - d);
-}
-
-interface Knot {
-  b: number;
-  u: number;
-}
-
-function buildBarrierKnots(
-  points: ReadonlyArray<{ b: number; prob: number }>,
-): Knot[] {
-  const sorted = [...points].sort((a, b) => a.b - b.b);
-  const knots: Knot[] = [{ b: 0, u: 0 }];
-  for (const pt of sorted) {
-    knots.push({ b: pt.b, u: invErfc(pt.prob) });
-  }
-  return knots;
-}
-
-function evalBarrierProb(b: number, knots: readonly Knot[]): number {
-  if (b <= 0) return 1;
-  for (let i = 0; i < knots.length - 1; i += 1) {
-    const k0 = knots[i];
-    const k1 = knots[i + 1];
-    if (b <= k1.b) {
-      const span = k1.b - k0.b;
-      const t = span > EPSILON ? (b - k0.b) / span : 0;
-      const u = k0.u + t * (k1.u - k0.u);
-      return erfc(u);
-    }
-  }
-  const last = knots[knots.length - 1];
-  const tailSlope = last.b > EPSILON ? last.u / last.b : 1;
-  const u = last.u + tailSlope * (b - last.b);
-  return erfc(u);
-}
-
-/**
- * Computes 5-day and 20-day liquidation probabilities (%) using a barrier/log-distance
- * model calibrated to exact asset anchors. Strictly monotonic across 1x..20x.
- */
-export function calcLiquidationProbabilities(
-  asset: AssetId,
-  leverage: number,
-  variationalTrap: boolean,
-): { risk5d: number; risk20d: number; refLiqDistancePct: number } {
-  const spec = MARKET_DATA[asset];
-  const clampedLev = Math.min(50, Math.max(1, leverage));
-  const effMm = getVariationalMm(spec.refMm, clampedLev, variationalTrap);
-  const rawD = calcLiquidationDistance(clampedLev, effMm) ?? 0;
-  const b = logBarrierDistance(rawD);
-
-  const pts5: Array<{ b: number; prob: number }> = [];
-  const pts20: Array<{ b: number; prob: number }> = [];
-
-  for (const anchor of spec.anchors) {
-    const anchorMm = getVariationalMm(spec.refMm, anchor.leverage, anchor.trapMode);
-    const anchorD = calcLiquidationDistance(anchor.leverage, anchorMm) ?? 0;
-    const anchorB = logBarrierDistance(anchorD);
-    pts5.push({ b: anchorB, prob: anchor.risk5d / 100 });
-    pts20.push({ b: anchorB, prob: anchor.risk20d / 100 });
-  }
-
-  const knots5 = buildBarrierKnots(pts5);
-  const knots20 = buildBarrierKnots(pts20);
-
-  const risk5d = Math.min(100, Math.max(0, Math.round(evalBarrierProb(b, knots5) * 100)));
-  const risk20d = Math.min(
-    100,
-    Math.max(risk5d, Math.round(evalBarrierProb(b, knots20) * 100)),
-  );
-
-  return {
-    risk5d,
-    risk20d,
-    refLiqDistancePct: rawD * 100,
-  };
 }
 
 /**
  * Evaluates all 4 venues for the selected asset, leverage, Variational trap mode, and direction.
- * LONG highlights lowest funding APR; SHORT highlights highest funding APR (shorts receive most / pay least).
+ * LONG marks the lowest funding APR; SHORT marks the highest.
  * Only live, non-outlier readings are ranked, and only when at least two exist. Saved snapshot rates never are.
  */
 export function evaluateVenues(
@@ -307,7 +183,7 @@ export function evaluateVenues(
   const rankedAprs = resolvedPerVenue
     .filter(isRankable)
     .map((item) => item.liveQuote!.fundingAprPct);
-  const bestFundingApr =
+  const taggedFundingApr =
     rankedAprs.length < 2
       ? null
       : direction === 'LONG'
@@ -332,8 +208,6 @@ export function evaluateVenues(
         maxLeverage: null,
         exceedsMaxLeverage: false,
         liqDistancePct: null,
-        isBestFunding: false,
-        isLowestFunding: false,
         fundingTag: null,
         freshness,
         fetchedAtMs: null,
@@ -368,14 +242,14 @@ export function evaluateVenues(
           )
         : null;
 
-    const isBest =
+    const isTagged =
       isRankable(item) &&
-      bestFundingApr !== null &&
-      Math.abs(fundingAprPct - bestFundingApr) < EPSILON;
+      taggedFundingApr !== null &&
+      Math.abs(fundingAprPct - taggedFundingApr) < EPSILON;
 
-    const fundingTag: FundingTag = isBest
+    const fundingTag: FundingTag = isTagged
       ? direction === 'SHORT'
-        ? 'best_short'
+        ? 'highest'
         : 'lowest'
       : null;
 
@@ -395,8 +269,6 @@ export function evaluateVenues(
       liqDistancePct: liqDist === null ? null : liqDist * 100,
       variationalSafeLiqDistancePct: safeDist === null ? null : safeDist * 100,
       variationalTrapLiqDistancePct: trapDist === null ? null : trapDist * 100,
-      isBestFunding: isBest,
-      isLowestFunding: fundingTag === 'lowest',
       fundingTag,
       freshness,
       fetchedAtMs,
@@ -420,22 +292,22 @@ export function selectRefFundingAprPct(
   const live = venues.filter((v) => v.listed && v.freshness !== 'snapshot');
   const nonOutlier = live.filter((v) => !v.isOutlier);
   const pool = nonOutlier.length > 0 ? nonOutlier : live;
-  const ref = pool.find((v) => v.isBestFunding) ?? pool[0];
+  const ref = pool.find((v) => v.fundingTag !== null) ?? pool[0];
   return ref?.fundingAprPct ?? null;
 }
 
 /**
- * Fable 5.2 safe sizing:
+ * Position size whose loss at the stop equals the entered loss limit:
  *   R = capital * (riskPct / 100)
  *   s = min(baseStopPct, 0.4 * refLiqDistancePct)
- *   Safe Notional = R / (s / 100)
+ *   Size = R / (s / 100)
  */
-export function calcSafeSizing(
+export function calcStopSizing(
   asset: AssetId,
   capitalUsd: number,
   riskPct: number,
   refLiqDistancePct: number,
-): SafeSizingResult {
+): StopSizingResult {
   const spec = MARKET_DATA[asset];
   const safeCapital =
     Number.isFinite(capitalUsd) && capitalUsd > 0 ? capitalUsd : 0;
@@ -451,12 +323,12 @@ export function calcSafeSizing(
   const stopDistancePct = guardTriggered ? guardLimitPct : baseStopPct;
 
   const riskBudgetUsd = safeCapital * (safeRiskPct / 100);
-  const safeNotionalUsd =
+  const notionalUsd =
     stopDistancePct > 0 && riskBudgetUsd > 0
       ? riskBudgetUsd / (stopDistancePct / 100)
       : 0;
   const impliedLeverage =
-    safeCapital > 0 && safeNotionalUsd > 0 ? safeNotionalUsd / safeCapital : 0;
+    safeCapital > 0 && notionalUsd > 0 ? notionalUsd / safeCapital : 0;
 
   return {
     riskBudgetUsd,
@@ -464,7 +336,7 @@ export function calcSafeSizing(
     guardLimitPct,
     stopDistancePct,
     guardTriggered,
-    safeNotionalUsd,
+    notionalUsd,
     impliedLeverage,
   };
 }
@@ -484,11 +356,8 @@ export function calculateDeskResult(input: CalculatorInput): DeskCalculation {
     Math.max(1, Number.isFinite(input.riskPct) ? input.riskPct : 2),
   );
 
-  const probs = calcLiquidationProbabilities(
-    input.asset,
-    leverage,
-    input.variationalTrap,
-  );
+  const refMm = getVariationalMm(spec.refMm, leverage, input.variationalTrap);
+  const refLiqDistancePct = (calcLiquidationDistance(leverage, refMm) ?? 0) * 100;
   const venues = evaluateVenues(
     input.asset,
     leverage,
@@ -497,11 +366,11 @@ export function calculateDeskResult(input: CalculatorInput): DeskCalculation {
     input.liveFeeds,
     input.nowMs,
   );
-  const safeSizing = calcSafeSizing(
+  const stopSizing = calcStopSizing(
     input.asset,
     capitalUsd,
     riskPct,
-    probs.refLiqDistancePct,
+    refLiqDistancePct,
   );
 
   return {
@@ -511,14 +380,9 @@ export function calculateDeskResult(input: CalculatorInput): DeskCalculation {
     leverage,
     riskPct,
     variationalTrap: input.variationalTrap,
-    risk5d: probs.risk5d,
-    risk20d: probs.risk20d,
-    tier5d: getRiskTier(probs.risk5d),
-    tier20d: getRiskTier(probs.risk20d),
-    refLiqDistancePct: probs.refLiqDistancePct,
+    refMm,
+    refLiqDistancePct,
     venues,
-    safeSizing,
-    dailyAtr14Pct: spec.dailyAtr14Pct,
-    backtest5xLiqDate: spec.backtest5xLiqDate,
+    stopSizing,
   };
 }

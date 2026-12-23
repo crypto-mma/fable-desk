@@ -1,22 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccuracyCard } from './components/AccuracyCard';
 import { InputCard } from './components/InputCard';
 import { ResultCard } from './components/ResultCard';
-import { RisexBuilderPreview } from './components/RisexBuilderPreview';
-import { SafeSizingCard } from './components/SafeSizingCard';
 import { ShareCard } from './components/ShareCard';
+import { StopSizingCard } from './components/StopSizingCard';
 import { TopTrustBar } from './components/TopTrustBar';
 import { VenueTable } from './components/VenueTable';
-import {
-  type AssetId,
-  type CardAspect,
-  type Direction,
-  MARKET_DATA,
-} from './data/markets';
-import {
-  calculateDeskResult,
-  getVariationalMm,
-  selectRefFundingAprPct,
-} from './lib/calculator';
+import type { AssetId, CardAspect, Direction } from './data/markets';
+import { calculateDeskResult, selectRefFundingAprPct } from './lib/calculator';
 import { exportShareCardPng } from './lib/exportCard';
 import { COPY } from './lib/i18n';
 import {
@@ -28,18 +19,21 @@ import {
   type LiveVenuesState,
   summarizeVenueSources,
 } from './lib/liveVenues';
-import { resolveRisexBuilderConfig } from './lib/risexBuilder';
+import {
+  type OddsView,
+  resolveOddsBasis,
+  VOLATILITY_CHOICES,
+  type VolatilityChoice,
+} from './lib/odds';
 import {
   parseUrlState,
   serializeUrlState,
   type UrlDeskState,
 } from './lib/urlState';
-import {
-  ensureWasmReady,
-  runWasmMonteCarlo,
-  type VolPreset,
-  type WasmMonteCarloResult,
-} from './lib/wasmRisk';
+import { useVolatility } from './lib/useVolatility';
+import { ensureWasmReady, runLiquidationOdds } from './lib/wasmRisk';
+
+const HOUR_MS = 3_600_000;
 
 export function App() {
   const [state, setState] = useState<UrlDeskState>(() =>
@@ -51,10 +45,10 @@ export function App() {
   const [copied, setCopied] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  // Stage 1: Real Rust WASM state + Vol preset + Include funding drag (ON by default)
+  // Rust WASM engine state, what-if volatility and funding switch (ON by default)
   const [wasmReady, setWasmReady] = useState(false);
   const [wasmError, setWasmError] = useState<string | null>(null);
-  const [volPreset, setVolPreset] = useState<VolPreset>('default');
+  const [volChoice, setVolChoice] = useState<VolatilityChoice>('measured');
   const [includeFunding, setIncludeFunding] = useState(true);
 
   // Stage 1: Live 4-venue feeds (fetch on load + manual Refresh + 60s auto-refresh)
@@ -120,7 +114,8 @@ export function App() {
   }, [refreshLiveVenues]);
 
   const copy = COPY[state.lang];
-  const risexBuilderConfig = useMemo(() => resolveRisexBuilderConfig(), []);
+  const volatility = useVolatility(state.asset, nowMs);
+  const hourMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS;
 
   const result = useMemo(
     () =>
@@ -146,7 +141,7 @@ export function App() {
     ],
   );
 
-  // Reference funding APR% for WASM MC: best live non-outlier venue, or null when none is live
+  // Funding APR% for the chances: the marked live rate, or null when no venue is live
   const refFundingAprPct = useMemo(
     () => selectRefFundingAprPct(result.venues),
     [result.venues],
@@ -161,36 +156,44 @@ export function App() {
     [sourceSummary, state.lang],
   );
 
-  const mcResult: WasmMonteCarloResult | null = useMemo(() => {
-    if (!wasmReady) return null;
-    const spec = MARKET_DATA[result.asset];
-    const effMm = getVariationalMm(
-      spec.refMm,
-      result.leverage,
-      result.variationalTrap,
-    );
-    try {
-      return runWasmMonteCarlo({
+  const odds: OddsView | null = useMemo(() => {
+    if (!wasmReady || !volatility) return null;
+    const fundingAprPct = includeFunding ? refFundingAprPct : null;
+    return {
+      ...runLiquidationOdds({
         asset: result.asset,
         direction: result.direction,
         leverage: result.leverage,
-        mm: effMm,
-        volPreset,
-        fundingAprPct: refFundingAprPct ?? 0,
-        includeFunding: includeFunding && refFundingAprPct !== null,
-      });
-    } catch {
-      return null;
-    }
+        mm: result.refMm,
+        annualVol: volatility.annualVol * VOLATILITY_CHOICES[volChoice],
+        fundingAprPct: fundingAprPct ?? 0,
+        startMs: hourMs,
+      }),
+      volatility,
+      startMs: hourMs,
+      choice: volChoice,
+      fundingAprPct,
+      basis: resolveOddsBasis({
+        choice: volChoice,
+        volatilityIsOld: volatility.isOld,
+        entryMargin: result.variationalTrap,
+        fundingIncluded: fundingAprPct !== null,
+      }),
+    };
   }, [
     wasmReady,
+    volatility?.annualVol,
+    volatility?.asOfMs,
+    volatility?.isOld,
     result.asset,
     result.direction,
     result.leverage,
+    result.refMm,
     result.variationalTrap,
-    volPreset,
+    volChoice,
     refFundingAprPct,
     includeFunding,
+    hourMs,
   ]);
 
   const variationalRow = result.venues.find(
@@ -296,12 +299,12 @@ export function App() {
                 variationalRow?.variationalTrapLiqDistancePct ?? null
               }
               entryPriceUsd={entryPriceUsd}
-              riskBudgetUsd={result.safeSizing.riskBudgetUsd}
-              impliedLeverage={result.safeSizing.impliedLeverage}
-              volPreset={volPreset}
+              riskBudgetUsd={result.stopSizing.riskBudgetUsd}
+              impliedLeverage={result.stopSizing.impliedLeverage}
+              volChoice={volChoice}
+              annualVol={volatility?.annualVol ?? null}
               includeFunding={includeFunding}
               refFundingAprPct={refFundingAprPct}
-              lang={state.lang}
               copy={copy}
               onAssetChange={handleAssetChange}
               onDirectionChange={handleDirectionChange}
@@ -310,21 +313,23 @@ export function App() {
               onRiskPctChange={handleRiskPctChange}
               onVariationalTrapToggle={handleVariationalTrapToggle}
               onEntryPriceChange={setEntryPriceUsd}
-              onVolPresetChange={setVolPreset}
+              onVolChoiceChange={setVolChoice}
               onIncludeFundingToggle={() =>
                 setIncludeFunding((prev) => !prev)
               }
             />
           </div>
 
-          {/* Right Column: Result (with integrated 60d MC) + 4-Venue Table + Model Sizing + Actions */}
+          {/* Right Column: Result + Accuracy + 4-Venue Table + Position Size + Actions */}
           <div className="lg:col-span-7 flex flex-col gap-5">
             <ResultCard
               result={result}
-              mc={mcResult}
-              mcError={wasmError}
+              odds={odds}
+              engineError={wasmError}
               copy={copy}
             />
+
+            <AccuracyCard copy={copy} />
 
             <VenueTable
               venues={result.venues}
@@ -339,8 +344,8 @@ export function App() {
               }}
             />
 
-            <SafeSizingCard
-              safeSizing={result.safeSizing}
+            <StopSizingCard
+              stopSizing={result.stopSizing}
               capitalUsd={result.capitalUsd}
               leverage={result.leverage}
               direction={result.direction}
@@ -355,7 +360,7 @@ export function App() {
                 <button
                   type="button"
                   data-testid="save-png-btn"
-                  disabled={isExporting}
+                  disabled={isExporting || !odds}
                   onClick={handleSavePng}
                   className="w-full lg:flex-1 h-12 min-h-[48px] shrink-0 px-5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-60 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors"
                 >
@@ -457,13 +462,6 @@ export function App() {
                 <span>{copied ? copy.copiedLinkBtn : copy.copyLinkBtn}</span>
               </button>
 
-              {/* Calm opt-in RISEx Builder Routing (Preview) below download actions */}
-              <RisexBuilderPreview
-                result={result}
-                config={risexBuilderConfig}
-                copy={copy}
-              />
-
               {/* Single dynamic disclaimer location in result footer area */}
               <p
                 data-testid="bottom-source-disclaimer"
@@ -499,7 +497,7 @@ export function App() {
         <ShareCard
           ref={shareCardRef}
           result={result}
-          mc={mcResult}
+          odds={odds}
           aspect={aspect}
           lang={state.lang}
           copy={copy}
