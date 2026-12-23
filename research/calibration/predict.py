@@ -1,8 +1,9 @@
-"""Ask the unmodified engine for every saved window. Writes data/predictions*.csv.gz.
+"""Ask the engine for every saved window. Writes data/predictions*.csv.gz.
 
   python3 predict.py            all rows, main test (about an hour of CPU, 10 minutes on a busy 16-core Mac)
   python3 predict.py --fix stocks|crypto   held-back rows only, with the weekday fix described in FIX.md
   python3 predict.py --only SNDK   refresh one market in every saved file, same seeds
+  python3 predict.py --short       refresh the shorts in every saved file, same seeds; longs stay as saved
   python3 predict.py --verify   re-ask 400 saved rows and fail unless they are identical
 """
 import gzip, json, os, pathlib, subprocess, sys
@@ -79,6 +80,17 @@ if __name__ == "__main__":
         q = fix_requests(cls)
         q["engineF"] = ask(q.ask.tolist())[:, 0]
         save(q, f"predictions_fix_{cls}.csv.gz")
+    elif "--short" in sys.argv:
+        jobs = [(requests(), "predictions.csv.gz", ["p1", "p7"], slice(None))]
+        jobs += [(fix_requests(cls), f"predictions_fix_{cls}.csv.gz", ["engineF"], slice(1)) for cls in HELD_BACK]
+        for q, file, cols, pick in jobs:
+            old = pd.read_csv(HERE / "data" / file)
+            keys = [c for c in q.columns if c != "ask"]
+            assert (old[keys].astype(str) == q[keys].astype(str)).all().all(), "window list changed; rerun everything"
+            short = (q.side == "short").to_numpy()
+            old.loc[short, cols] = ask(q.ask.where(short, "skip").tolist())[short][:, pick]
+            q[cols] = old[cols]
+            save(q, file)
     elif "--only" in sys.argv:
         name = sys.argv[-1]
         jobs = [(requests(), "predictions.csv.gz", ["p1", "p7"], slice(None)),

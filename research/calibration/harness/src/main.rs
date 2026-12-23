@@ -1,10 +1,10 @@
-//! Asks the unmodified Fable Desk engine for the chance of liquidation by a given step.
+//! Asks the Fable Desk engine for the chance of liquidation by a given step.
 //!
 //! The engine reports only steps 5, 20 and 60. Called with `paths = 1` it reports the exact step at
 //! which that one path was liquidated, so 10,000 seeded calls give the chance at any step.
 //!
 //! stdin:  steps_per_year,vol,nu,leverage,mm,is_short,is_soxl,funding_apr,step_a,step_b  (one per line)
-//! stdout: p_by_step_a,p_by_step_b  (same order)
+//! stdout: p_by_step_a,p_by_step_b  (same order). A line that says `skip` answers NaN and keeps the seeds of later rows.
 //! `calibration-harness batch` answers the same lines from one normal 10,000-path run each, one seed per row.
 //! `calibration-harness check` compares this reading with the engine's normal batch answer, 400,000 paths each.
 //! `calibration-harness time`  times normal 10,000-path answers.
@@ -42,6 +42,9 @@ fn parse(line: &str) -> (SimulationParams, [f64; 2]) {
 }
 
 fn predict(line: &str, row: usize) -> [f64; 2] {
+    if line == "skip" {
+        return [f64::NAN; 2];
+    }
     let (params, by) = parse(line);
     let mut hits = [0usize; 2];
     for step in liquidation_steps(params, row, DEFAULT_PATHS) {
@@ -53,6 +56,9 @@ fn predict(line: &str, row: usize) -> [f64; 2] {
 }
 
 fn predict_batch(line: &str, row: usize) -> [f64; 2] {
+    if line == "skip" {
+        return [f64::NAN; 2];
+    }
     let (params, by) = parse(line);
     let out = run_monte_carlo(SimulationParams { seed: DEFAULT_SEED.wrapping_add(row as u64), ..params });
     by.map(|step| out.liq_prob_at(step as usize) / 100.0)
