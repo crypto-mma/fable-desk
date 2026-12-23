@@ -67,6 +67,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
       fontWeight: 500,
       lineHeight: 1.3,
       wordBreak: 'keep-all',
+      textWrap: 'balance',
     } as const;
 
     const formattedNotional = `$${Math.round(
@@ -124,8 +125,9 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
         {/* Verdict, whether it was tested, and the margin behind it */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div
+            data-testid="share-card-headline"
             style={{
-              fontSize: isLandscape ? '30px' : '35px',
+              fontSize: isLandscape ? '30px' : '32px',
               fontWeight: 700,
               letterSpacing: '-0.025em',
               color: '#FFFFFF',

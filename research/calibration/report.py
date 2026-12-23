@@ -379,7 +379,7 @@ Other starting hours, 24-hour holds near the same 5 holidays ({off_n} positions 
 |---|---|---|
 {holiday_rows}
 
-The number is too high when no trading session lies inside the 24 hours. That is a start between 21:00 UTC the day before and 13:00 UTC on the holiday, and the page says "too high" only then. A start on the trading day before holds most of a normal session, and there the number was about right.
+The number is too high when no trading session lies inside the 24 hours. That is always so for a start between 21:00 UTC the day before and 13:00 UTC on the holiday, and the page says "too high" only then. When the holiday is next to a weekend the closed stretch is longer, and the page does not use that: it only says that the number is not tested. A start on the trading day before holds most of a normal session, and there the number was about right.
 The page marks every 24-hour stock hold that touches the holiday's UTC day and does not call it tested. For 7 days it names every holiday inside. Early closes are not marked. Holiday dates (sourced): [NYSE](https://www.nyse.com/trade/hours-calendars).
 
 ## Prices used, and what they can miss

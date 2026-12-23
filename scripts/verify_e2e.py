@@ -1,7 +1,8 @@
 """Drives the built page in a real browser and fails on anything a reader would notice.
 
 Runs phone and desktop widths, English and Korean, with the price source reachable and blocked, a phone with
-dark mode on, and pages on set dates: an ordinary Tuesday, Christmas Day and a Sunday evening. On a set date the
+dark mode on, narrow phones, and pages on set dates: an ordinary Tuesday, Christmas Day, New Year's Eve, two Sunday
+evenings and a Friday evening. On a set date the
 price source still answers with real prices, moved in time. Screenshots go to artifacts/. Run `npm run build` first.
 """
 from __future__ import annotations
@@ -33,6 +34,9 @@ ORDINARY_TUESDAY = "2026-12-08T10:20"
 CHRISTMAS_DAY = "2026-12-25T03:20"
 NEW_YEARS_EVE = "2026-12-31T12:20"
 SUNDAY_EVENING = "2026-12-13T18:20"
+SUNDAY_BEFORE_NEW_YEAR = "2026-12-27T16:20"
+FRIDAY_EVENING = "2026-12-11T17:20"
+NARROW_WIDTHS = (360, 375, 390)
 
 # A plain number from 10 to 89, or one of the printed ranges
 CHANCE = {
@@ -151,6 +155,18 @@ class Visit:
             ".map(el => el.dataset.testid || el.tagName)"
         )
         check(not cut, f"{self.name}: clipped {cut}")
+        self.check_tables()
+
+    def check_tables(self) -> None:
+        """A table can run past the padding of its own box, or scroll inside it, while the page still fits."""
+        wide = self.page.evaluate(
+            "() => [...document.querySelectorAll('main table')].map(table => {"
+            " const box = table.parentElement, style = getComputedStyle(box);"
+            " const room = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);"
+            " return [table.closest('section').dataset.testid ?? 'venues', table.getBoundingClientRect().width, room, box.scrollWidth, box.clientWidth];"
+            "}).filter(([, width, room, scroll, client]) => width > room + 0.5 || scroll > client)"
+        )
+        check(not wide, f"{self.name}: table, width, room, scroll width, box width: {wide} on a {self.width}px screen")
 
     def shot(self) -> None:
         path = ARTIFACTS / f"{self.name}.png"
@@ -283,17 +299,22 @@ def check_controls(visit: Visit) -> None:
 
 def check_dates(browser: Browser) -> None:
     """Holding times that the engine's weekday calendar gets wrong are marked beside the number."""
+    marked = "A number with an orange note under it does not count as tested."
     cases = {
-        "christmas": (CHRISTMAS_DAY, "holiday", "US market holiday (Dec 25): this number is too high.", "(Dec 25 and Jan 1): this number may be too high."),
-        "new-years-eve": (NEW_YEARS_EVE, "holiday", "US market holiday (Jan 1) in this time: this number is not tested.", "may be slightly high"),
-        "sunday": (SUNDAY_EVENING, "weekendHours", "this number came out too low in our test.", "positions in 10 stocks and ETFs were liquidated."),
+        "christmas": (CHRISTMAS_DAY, "US market holiday (Dec 25): this number is too high.", "(Dec 25 and Jan 1): this number may be too high."),
+        "new-years-eve": (NEW_YEARS_EVE, "US market holiday (Jan 1) in this time: this number is not tested.", "may be slightly high"),
+        "sunday": (SUNDAY_EVENING, "this number came out too low in our test.", "positions in 10 stocks and ETFs were liquidated."),
+        "sunday-before-new-year": (SUNDAY_BEFORE_NEW_YEAR, "this number came out too low in our test.", "US market holiday inside (Jan 1)"),
     }
-    for name, (at, basis, day_note, week_note) in cases.items():
+    for name, (at, day_note, week_note) in cases.items():
         visit = Visit(browser, f"phone-en-{name}", "phone", at=at)
         visit.open("?asset=NVDA&lev=10&lang=en")
-        check(visit.basis() == basis, f"{name}: basis {visit.basis()!r}")
+        check(visit.basis() == "marked", f"{name}: basis {visit.basis()!r}")
         check(day_note in visit.text("chance-24h-value-note"), f"{name}: {visit.text('chance-24h-value-note')!r}")
         check(week_note in visit.text("chance-7d-value-note"), f"{name}: {visit.text('chance-7d-value-note')!r}")
+        check(visit.text("odds-basis").startswith(marked), f"{name}: summary {visit.text('odds-basis')!r}")
+        gap_note = visit.text("venue-gap-note")
+        check(gap_note.startswith("The 24-hour chances here were not tested."), f"{name}: venue note {gap_note!r}")
         check("not count as tested" in visit.text("share-card-basis"), f"{name}: the share card calls it tested")
         visit.check_fit()
         visit.shot()
@@ -302,15 +323,45 @@ def check_dates(browser: Browser) -> None:
         check(visit.basis() == "tested", f"{name}: BTC has no market hours, got {visit.basis()!r}")
         visit.close()
 
+    # A setting that was never tested must not be described with a test result, whatever the hour
+    untested = {"en": ("Not tested with these settings.", r"in our test"), "ko": ("이 설정은 검증하지 않았습니다.", r"나오는 숫자|나온 숫자")}
+    for lang, (first, claim) in untested.items():
+        visit = Visit(browser, f"phone-{lang}-friday-calmer", "phone", at=FRIDAY_EVENING)
+        visit.open(f"?asset=SOXL&lev=10&vol=calmer&lang={lang}")
+        for tile in ("chance-24h-value-note", "chance-7d-value-note"):
+            check(visit.text(tile).startswith(first), f"{visit.name}: {tile} {visit.text(tile)!r}")
+        for place in ("chance-24h-value-note", "chance-7d-value-note", "odds-basis", "venue-gap-note"):
+            check(not re.search(claim, visit.text(place), re.I), f"{visit.name}: {place} {visit.text(place)!r}")
+        card = visit.page.get_by_test_id("share-card-root").text_content()
+        check(first in card and not re.search(claim, card, re.I), f"{visit.name}: share card {card!r}")
+        visit.check_fit()
+        visit.shot()
+        visit.close()
+
+
+def check_narrow(browser: Browser) -> None:
+    """On small phones every column of both tables must be on screen, without scrolling inside the table."""
+    for lang in ("en", "ko"):
+        for blocked in ((), VENUE_HOSTS):
+            visit = Visit(browser, f"narrow-{lang}{'-old-rates' if blocked else ''}", "phone", blocked)
+            visit.open(f"?lev=10&lang={lang}")
+            for asset in ("BTC", "NVDA", "MU", "SOXL"):
+                visit.page.locator(f'button[data-asset="{asset}"]').click()
+                visit.page.wait_for_function(f"() => document.querySelector('[data-testid=\"verdict-line\"]').textContent.includes('{asset}')")
+                for visit.width in NARROW_WIDTHS:
+                    visit.page.set_viewport_size({"width": visit.width, "height": 800})
+                    visit.check_tables()
+            visit.close()
+
 
 def check_share_cards(browser: Browser) -> None:
     """The saved picture must hold everything, down to the last line, for every asset, side and language.
 
-    On Christmas Day, because the stock cards then carry the longest notes.
+    On Christmas Day with an untested margin, because the stock cards then carry the longest notes.
     """
     for lang in ("en", "ko"):
         visit = Visit(browser, f"share-cards-{lang}", "desktop", at=CHRISTMAS_DAY)
-        page = visit.open(f"?asset=BTC&dir=LONG&lev=10&trap=1&lang={lang}")
+        page = visit.open(f"?asset=BTC&dir=LONG&lev=20&trap=1&lang={lang}")
         for aspect in ("16:9", "4:5"):
             page.get_by_role("button", name=aspect).click()
             for asset in ("BTC", "NVDA", "MU", "SOXL"):
@@ -326,6 +377,8 @@ def check_share_cards(browser: Browser) -> None:
                         }"""
                     )
                     check(room >= 20, f"{lang} {aspect} {asset} {direction}: share card is cut off ({room:.0f}px left)")
+                    lines = page.get_by_test_id("share-card-headline").evaluate("el => el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)")
+                    check(lines < 1.5, f"{lang} {aspect} {asset} {direction}: the headline of the share card wraps")
         visit.close()
 
 
@@ -348,6 +401,7 @@ def run(browser: Browser) -> None:
     check_controls(controls)
     controls.close()
     check_dates(browser)
+    check_narrow(browser)
 
     offline = Visit(browser, "phone-en-all-blocked", "phone", (PRICE_HOST, *VENUE_HOSTS))
     offline.open()
