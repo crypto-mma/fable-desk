@@ -1,6 +1,6 @@
 # Fable Desk
 
-See how often a leveraged position gets liquidated within 24 hours and within 7 days, for BTC, NVDA, MU and SOXL. The method was tested against real past prices, and every miss is listed. No wallet connection and no backend server.
+See how often a leveraged position gets liquidated within 24 hours and within 7 days, for BTC, NVDA, MU and SOXL. The method was tested against real past prices, and the page says how often it was right and where it was not. No wallet connection and no backend server.
 
 - **Live App:** https://crypto-mma.github.io/fable-desk/
 - **Repository:** https://github.com/crypto-mma/fable-desk
@@ -10,9 +10,10 @@ See how often a leveraged position gets liquidated within 24 hours and within 7 
 
 ## What It Shows
 
-- **Liquidation chance:** the next 24 hours and the next 7 days, from 10,000 simulated price paths, at 1x to 20x leverage, long or short. A chance under 1% is shown as "under 1%", because the test showed that an exact number there was too low.
+- **Liquidation chance:** the next 24 hours and the next 7 days, from 10,000 simulated price paths, at 1x to 20x leverage, long or short. Where the test showed that an exact number would be wrong, the page prints a range instead (see [Printed Ranges](#printed-ranges)). Under each chance it says how often similar positions were liquidated in the test.
 - **Measured volatility:** the last 30 days of hourly mark prices, measured again every hour, shown with its value and date.
-- **Funding and liquidation distance:** live funding from Pacifica, Arcus and Variational next to a RISEx reading dated 2026-12-18 (`d = (1/L - MM) / (1 - MM)`), with a freshness label on every venue.
+- **Venue table:** live funding from Pacifica, Arcus and Variational next to a RISEx reading dated 2026-12-18, with a freshness label on every venue. Each venue shows its own maintenance margin, its distance to liquidation and its own 24-hour and 7-day chance. The order is fixed and is not a ranking.
+- **Distance to liquidation:** `(1/L - MM) / (1 - MM)` for a long and `(1/L - MM) / (1 + MM)` for a short, in the table and in the engine.
 - **Position size at your loss limit:** the size that loses your chosen amount at the stop distance (`R / s`, `s = min(2.0 x 1h ATR, 0.4 x liquidation distance)`). It uses price swings saved on 2026-12-18. It is arithmetic, not a suggested size.
 - **Share:** PNG cards in `16:9` (`2400x1350`) and `4:5` (`2160x2700`), a link that restores the position, English and Korean.
 
@@ -22,14 +23,26 @@ We replayed 183,232 past positions (3x, 5x, 10x and 20x, held for 1 or 7 days) u
 
 | Test | We said | Happened | Result |
 | --- | --- | --- | --- |
-| Crypto, 10 coins, 2020 to 2026 | 24,975 | 24,219 | Passed |
-| Stocks, 10 stocks and ETFs, 13 months, closed markets counted as open | 4,171 | 3,240 | Failed, 7 of 10 groups missed |
-| Stocks with each weekday's own share of the risk, 32 later weeks | 2,685 | 2,692 | Passed |
+| Crypto, 10 coins, 2020 to 2026 | 25,846 | 24,219 | Passed |
+| Stocks, 10 stocks and ETFs, 13 months, closed markets counted as open | 4,307 | 3,240 | Failed, 7 of 10 groups missed |
+| Stocks with each weekday's own share of the risk, 32 later weeks | 2,771 | 2,692 | Passed |
 | Volatility typed in by hand, as this page used before | | | Failed for BTC and for stocks |
-| Crypto held for 20 days | | | Failed. Said 4%, 11% happened |
-| Crypto held for 60 days | | | Failed. Said 15%, 35% happened |
+| Crypto held for 20 days | | | Failed. Said 4%, 10% happened |
+| Crypto held for 60 days | | | Failed. Said 15%, 32% happened |
 
-The page uses the two methods that passed. The 20-day and 60-day numbers were removed. A free textbook formula given the same volatility and weekdays is about as accurate as this simulation. The full method, every miss and the data are in [research/calibration](./research/calibration/REPORT.md).
+A pass means that every group of similar chances was within 10 points of what happened. That rule cannot see errors in low chances, and those were too low: crypto positions held for 7 days were liquidated 2.4% of the time where we said under 1%. The page uses the two methods that passed. The 20-day and 60-day numbers were removed. A free textbook formula given the same volatility and weekdays is about as accurate as this simulation. The full method, every table and the data are in [research/calibration](./research/calibration/REPORT.md).
+
+### Printed Ranges
+
+Each range holds what happened in the test, for BTC, for the three stocks on the page and for all ten stocks together, wherever there were enough positions to judge. The exception is a 24-hour stock hold that starts on Sunday evening UTC: 21% happened where the page prints "5 to 20%" and 29% where it prints "10 to 25%", so the page says beside the number that it is too low. The ranges were chosen after seeing the results, so they have not passed a test of their own. They are in `src/data/printedRanges.json`, and `npm test` and the report both stop if a range misses a tested rate.
+
+| The engine says | BTC | Stocks |
+| --- | --- | --- |
+| under 5% | under 10% | under 10% |
+| 5 to 9% | 5 to 15% | 5 to 20% |
+| 10 to 19% | the whole number | 10 to 25% |
+| 20 to 89% | the whole number | the whole number |
+| 90% or more | over 80% | over 80% |
 
 ## How the Chance Is Calculated
 
@@ -37,12 +50,12 @@ The page uses the two methods that passed. The 20-day and 60-day numbers were re
 
 | Input | Where it comes from | If it cannot be loaded |
 | --- | --- | --- |
-| Volatility | 30 days of hourly mark prices from Lighter's public API (`markPriceCandles`), one reading per asset, every hour | The last value, with its date and an `Old value` label. The values in `src/data/savedVolatility.json` are used on a first visit |
+| Volatility | 30 days of hourly mark prices from Lighter's public API (`markPriceCandles`), one reading per asset, every hour | The last value, with its date and an `Old value` label. The values in `src/data/savedVolatility.json` are used on a first visit. A reading outside 5% to 500% a year is refused |
 | Stock calendar | Each weekday's share of a week's movement, measured only on prices before 2026-05-11 (`research/calibration/data/weekday_share.json`) | Stored in the repository |
 | Maintenance margin | The margins used in the test: BTC 1.2%, stocks and SOXL 3% | Stored in the repository |
-| Funding | The marked live rate in the table below | Left out, and the page says so |
+| Funding | The marked live rate in the venue table. The test used the average of the 24 hours before | Left out, and the page says so |
 
-A chance is called tested only when it uses the measured volatility, funding and the tested margin. Any other choice on the page is labeled as not tested.
+A chance is called tested only when it uses the measured volatility, funding and the tested margin. Any other choice on the page is labeled as not tested. For stocks the 24-hour number is also not called tested when a US market holiday falls in it (too high), from Friday 16:00 UTC (too high) and from Sunday 15:00 UTC (too low), each until the end of that UTC day. The holidays of 2026 and 2027 are in `src/data/usMarketHolidays.ts`, from the [exchange's own page](https://www.nyse.com/trade/hours-calendars). Later dates are not called tested until someone adds them.
 
 To refresh the saved volatility, run `npm run save:volatility` and commit the result.
 
@@ -70,8 +83,10 @@ Both the web footer disclaimer and the dark ShareCard footer dynamically reflect
 
 ## Scope and Limitations
 
-- **Not a forecast of one trade:** a 20% chance means that about 20 of 100 such positions were liquidated in the test, not that yours will or will not be.
-- **Stocks have a short history:** 13 months of prices, and only 32 weeks after the fix. US holidays are not included.
+- **Not a forecast of one trade:** a 20% chance means that about 20 of 100 such positions would be liquidated, not that yours will or will not be.
+- **Stocks have a short history:** 13 months of prices, and only 32 weeks after the fix. US holidays are not in the model, so the page marks the numbers they touch.
+- **BTC days are all counted the same:** in the test, Saturdays were quieter than that.
+- **Only Lighter's margins were tested:** the chances in the venue table use other margins.
 - **Not in the model:** fees, slippage, exchange outages, auto-deleveraging and cross-margin offsets.
 - **Browser access:** `api.rise.trade` cannot be read from a browser, so RISEx is an old reading with its date. If a price or venue API refuses a visitor's browser, the page shows the last saved value with its date.
 - **No custody or execution:** Fable Desk never asks for a wallet, holds keys or places trades. This is an estimate, not financial advice.
@@ -81,20 +96,21 @@ Both the web footer disclaimer and the dark ShareCard footer dynamically reflect
 ```bash
 npm install
 
-# Engine tests (12)
+# Engine tests (13)
 cargo test --release --manifest-path crates/fable-risk-core/Cargo.toml
 
 # Rebuild the engine into src/wasm/
 npm run build:wasm
 
-# Web tests (42). calibrationGate checks that the page's own code gives the
-# tested chances on 736 past positions, and takes about 40 seconds
+# Web tests (84). calibrationGate checks that the page's own code gives the
+# tested chances for 736 past positions, on an artificial price path, and takes about 30 seconds
 npm test
 
 # Type-check and production build
 npm run build
 
-# Browser check: phone and desktop, English and Korean, price source reachable and blocked
+# Browser check: phone and desktop, English and Korean, price source reachable and blocked,
+# Christmas Day and a Sunday evening
 python3 scripts/verify_e2e.py
 
 # Rebuild the accuracy report from the saved test data
@@ -103,4 +119,6 @@ sh research/calibration/rebuild.sh
 
 ## License
 
-MIT License. See [LICENSE](./LICENSE).
+The code is under the MIT License. See [LICENSE](./LICENSE).
+
+The test data and tables are calculated from Binance Vision and Lighter prices and are shared under CC BY-NC-SA 4.0. See [DATA-NOTICE.md](./research/calibration/DATA-NOTICE.md).

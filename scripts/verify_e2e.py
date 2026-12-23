@@ -1,19 +1,23 @@
 """Drives the built page in a real browser and fails on anything a reader would notice.
 
-Runs phone and desktop widths, English and Korean, with the price source reachable and blocked,
-and a phone with dark mode on. Screenshots go to artifacts/. Run `npm run build` first.
+Runs phone and desktop widths, English and Korean, with the price source reachable and blocked, a phone with
+dark mode on, and pages on set dates: an ordinary Tuesday, Christmas Day and a Sunday evening. On a set date the
+price source still answers with real prices, moved in time. Screenshots go to artifacts/. Run `npm run build` first.
 """
 from __future__ import annotations
 
+import json
 import re
 import struct
 import subprocess
 import sys
 import time
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from playwright.sync_api import Browser, Page, sync_playwright
+from playwright.sync_api import Browser, Page, Route, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 ARTIFACTS = ROOT / "artifacts"
@@ -25,17 +29,28 @@ VENUE_HOSTS = ("api.pacifica.fi", "api.arcus.xyz", "variational.io", "api.rise.t
 VENUES = ("pacifica", "arcus", "variational", "risex")
 SIZES = {"phone": (390, 844, 2), "desktop": (1440, 900, 1)}
 
-CHANCE = {"en": r"(\d{1,2}%|under 1%|over 99%)", "ko": r"(\d{1,2}%|1% 미만|99% 초과)"}
+ORDINARY_TUESDAY = "2026-12-08T10:20"
+CHRISTMAS_DAY = "2026-12-25T03:20"
+SUNDAY_EVENING = "2026-12-13T18:20"
+
+# A plain number from 10 to 89, or one of the printed ranges
+CHANCE = {
+    "en": r"([1-8]\d%|90%|under 10%|5 to 15%|5 to 20%|10 to 25%|over 80%)",
+    "ko": r"([1-8]\d%|90%|10% 미만|5~15%|5~20%|10~25%|80% 이상)",
+}
 VERDICT = {
-    "en": rf"5x BTC LONG: {CHANCE['en']} chance of liquidation within 7 days \((Low|Medium|High)\)",
-    "ko": rf"BTC 5배 롱: 7일 안에 청산될 확률 {CHANCE['ko']} \((낮음|중간|높음)\)",
+    "en": rf"5x BTC LONG: {CHANCE['en']} chance of liquidation within 7 days",
+    "ko": rf"BTC 5배 롱: 7일 안에 청산될 확률 {CHANCE['ko']}",
 }
 VOLATILITY = {
     "en": r"30-day volatility \d+% a year, measured (\d{4}-\d\d-\d\d \d\d:\d\d) KST",
     "ko": r"30일 변동성 연 \d+%, (\d{4}-\d\d-\d\d \d\d:\d\d) KST 측정",
 }
 FRESHNESS = {"en": ("Fresh", "Old value"), "ko": ("최신", "지난 값")}
-BANNED = re.compile(r"\bsafe|\bbest\b|builder|60-day|20-day|backtest|안전|유리|빌더|60일까지", re.I)
+BANNED = re.compile(
+    r"\bsafe|\bbest\b|builder|60-day|20-day|backtest|every miss|\((low|medium|high)\)|안전|유리|빌더|60일까지|\((낮음|중간|높음)\)", re.I
+)
+PAGE_DATA = json.loads((ROOT / "src/data/calibration.json").read_text())
 
 
 def check(ok: object, message: str) -> None:
@@ -65,7 +80,9 @@ def wait_for_server(url: str, timeout_s: float = 15.0) -> None:
 class Visit:
     """One browser tab. Collects errors, apart from blocked price and venue requests."""
 
-    def __init__(self, browser: Browser, name: str, size: str, blocked: tuple[str, ...] = (), scheme: str = "light"):
+    def __init__(
+        self, browser: Browser, name: str, size: str, blocked: tuple[str, ...] = (), scheme: str = "light", at: str | None = None
+    ):
         width, height, scale = SIZES[size]
         self.name, self.width = name, width
         self.errors: list[str] = []
@@ -82,6 +99,25 @@ class Visit:
                 "**/*",
                 lambda route: route.abort("failed") if any(h in route.request.url for h in blocked) else route.continue_(),
             )
+        if at:
+            self._set_date(datetime.fromisoformat(at).replace(tzinfo=timezone.utc))
+
+    def _set_date(self, when: datetime) -> None:
+        """Opens the page at `when`, with real prices moved by a whole number of hours to end there."""
+        shift_ms = (int(when.timestamp()) // 3600 - int(time.time()) // 3600) * 3_600_000
+
+        def answer(route: Route) -> None:
+            url = urlsplit(route.request.url)
+            query = {k: str(int(v) - shift_ms) if k.endswith("_timestamp") else v for k, v in parse_qsl(url.query)}
+            response = route.fetch(url=f"{url.scheme}://{url.netloc}{url.path}?{urlencode(query)}")
+            body = response.json()
+            for candle in body.get("c", []):
+                candle["t"] += shift_ms
+            route.fulfill(status=response.status, json=body)
+
+        self.answer = answer
+        self.page.clock.set_fixed_time(when)
+        self.page.route("**/markPriceCandles*", answer)
 
     def _console(self, msg) -> None:
         text = msg.text.lower()
@@ -137,10 +173,22 @@ def check_reading(visit: Visit, lang: str, prices_blocked: bool, venues_blocked:
     expected = "oldVolatility" if prices_blocked else "noFunding" if venues_blocked else "tested"
     check(visit.basis() == expected, f"{visit.name}: basis {visit.basis()!r}, expected {expected!r}")
 
+    note = {"en": r"In our test, [\d.]+% of similar positions|too few similar|Not tested", "ko": r"비슷한 포지션의 [\d.]+%|너무 적어|검증하지 않"}
+    for tile in ("chance-24h-value-note", "chance-7d-value-note"):
+        check(re.search(note[lang], visit.text(tile)), f"{visit.name}: {tile} {visit.text(tile)!r}")
+    check("1.2%" in visit.text("margin-line"), f"{visit.name}: the headline must name its margin: {visit.text('margin-line')!r}")
+    for venue in VENUES:
+        odds = visit.text(f"venue-odds-{venue}")
+        check(len(re.findall(CHANCE[lang], odds)) == 2, f"{visit.name}: {venue} must show its own two chances, got {odds!r}")
+
     accuracy = visit.text("accuracy-card")
-    for number in ("183,232", "24,975", "24,219", "4,171", "3,240", "2,685", "2,692", "0.16%", "0.70%", "11%", "35%"):
-        check(number in accuracy, f"{visit.name}: accuracy section lacks {number}")
-    check(accuracy.count("✕") == 7 + 1, f"{visit.name}: expected 7 misses in the table plus the legend")
+    groups = [PAGE_DATA[key] for key in ("crypto", "stocksBefore", "stocksNow")]
+    counts = [n for g in groups for n in (g["said"], g["happened"])] + [groups[0]["positions"] + groups[1]["positions"]]
+    for number in counts:
+        check(f"{number:,}" in accuracy, f"{visit.name}: accuracy section lacks {number:,}")
+    misses = sum(g["miss"] for group in groups for g in group["groups"])
+    check(misses == 7 and accuracy.count("✕") == misses + 1, f"{visit.name}: expected {misses} misses in the table plus the legend")
+    check(page.locator("[data-low-row]").count() == 6, f"{visit.name}: the low chances must be split by group and holding time")
 
     body = page.locator("body").inner_text()
     found = BANNED.findall(body)
@@ -155,7 +203,7 @@ def check_reading(visit: Visit, lang: str, prices_blocked: bool, venues_blocked:
 
 
 def check_controls(visit: Visit) -> None:
-    """Everything a reader can change, on the desktop page with live prices."""
+    """Everything a reader can change, on the desktop page on an ordinary Tuesday."""
     page = visit.page
     check(visit.wasm and visit.wasm[0][0] == 200 and visit.wasm[0][1] > 10_000, f"Compiled engine not loaded: {visit.wasm}")
     sticky = page.get_by_test_id("desktop-sticky-input").evaluate(
@@ -169,6 +217,8 @@ def check_controls(visit: Visit) -> None:
     page.keyboard.press("Tab")
     page.keyboard.type("8500")
     check(page.locator("#capital-input").input_value() == "8500", "Tab then type should replace the amount")
+    page.locator("#capital-input").fill("1.2.3")
+    check(page.get_by_test_id("capital-hint").is_visible(), "An unreadable amount must be pointed out")
     page.locator("#capital-input").fill("1000")
     page.locator("#capital-input").blur()
 
@@ -179,18 +229,31 @@ def check_controls(visit: Visit) -> None:
     download.value.save_as(str(card))
     check(read_png_dimensions(card) == (2400, 1350), "Share card is not 2400x1350")
     check("tested against real past prices" in visit.text("share-card-basis"), "Share card does not say it was tested")
+    check("1.2%" in visit.text("share-card-margin"), "Share card does not name its margin")
     check("measured 20" in visit.text("share-card-volatility"), "Share card does not date its volatility")
 
-    # What-if volatility and missing funding are never called tested
+    # What-if volatility and missing funding are never called tested. At 10x, where whole numbers are printed
+    visit.open("?asset=NVDA&lev=10&lang=en")
     for summary in ("mc-methodology-details", "advanced-options"):
         check(not page.get_by_test_id(summary).evaluate("el => el.open"), f"{summary} should start closed")
         page.locator(f'[data-testid="{summary}"] > summary').click()
-    page.locator('button[data-asset="NVDA"]').click()
-    page.wait_for_selector('[data-testid="volatility-line"]')
-    meter = lambda: float(page.get_by_test_id("risk-meter-fill").evaluate("el => el.style.width").rstrip("%"))
+    meter = lambda: float(page.get_by_test_id("risk-meter-to").evaluate("el => el.style.width").rstrip("%"))
     measured = meter()
     page.locator('button[data-vol-choice="wilder"]').click()
     check(meter() > measured and visit.basis() == "whatIf", "A wilder market must raise the chance and say it was not tested")
+
+    # The page, the saved picture and the copied link show the same what-if number
+    page.get_by_test_id("copy-link-btn").click()
+    page.wait_for_function("() => navigator.clipboard.readText().then(t => t.includes('vol=wilder'))")
+    headline = visit.text("verdict-line")
+    check(headline.rsplit(": ", 1)[1].split(" chance")[0] in visit.text("share-card-root"), "The picture shows another number")
+    copied = page.context.new_page()
+    copied.clock.set_fixed_time(datetime.fromisoformat(ORDINARY_TUESDAY).replace(tzinfo=timezone.utc))
+    copied.route("**/markPriceCandles*", visit.answer)
+    copied.goto(page.evaluate("() => navigator.clipboard.readText()"), wait_until="networkidle")
+    copied.wait_for_selector('[data-testid="volatility-line"]', timeout=20000)
+    check(" ".join(copied.get_by_test_id("verdict-line").inner_text().split()) == headline, "The copied link shows another number")
+    copied.close()
     page.locator('button[data-vol-choice="calmer"]').click()
     check(meter() < measured and visit.basis() == "whatIf", "A calmer market must lower the chance and say it was not tested")
     page.locator('button[data-vol-choice="measured"]').click()
@@ -217,10 +280,34 @@ def check_controls(visit: Visit) -> None:
     page.wait_for_function("() => !document.querySelector('[data-testid=\"refresh-venues-btn\"]').disabled", timeout=10000)
 
 
+def check_dates(browser: Browser) -> None:
+    """Holding times that the engine's weekday calendar gets wrong are marked beside the number."""
+    cases = {
+        "christmas": (CHRISTMAS_DAY, "holiday", "US market holiday (Dec 25): this number is too high.", "may be slightly high"),
+        "sunday": (SUNDAY_EVENING, "weekendHours", "this number came out too low in our test.", "of similar positions were liquidated."),
+    }
+    for name, (at, basis, day_note, week_note) in cases.items():
+        visit = Visit(browser, f"phone-en-{name}", "phone", at=at)
+        visit.open("?asset=NVDA&lev=10&lang=en")
+        check(visit.basis() == basis, f"{name}: basis {visit.basis()!r}")
+        check(day_note in visit.text("chance-24h-value-note"), f"{name}: {visit.text('chance-24h-value-note')!r}")
+        check(week_note in visit.text("chance-7d-value-note"), f"{name}: {visit.text('chance-7d-value-note')!r}")
+        check("not count as tested" in visit.text("share-card-basis"), f"{name}: the share card calls it tested")
+        visit.check_fit()
+        visit.shot()
+        visit.page.locator('button[data-asset="BTC"]').click()
+        visit.page.wait_for_function("() => document.querySelector('[data-testid=\"verdict-line\"]').textContent.includes('BTC')")
+        check(visit.basis() == "tested", f"{name}: BTC has no market hours, got {visit.basis()!r}")
+        visit.close()
+
+
 def check_share_cards(browser: Browser) -> None:
-    """The saved picture must hold everything, down to the last line, for every asset, side and language."""
+    """The saved picture must hold everything, down to the last line, for every asset, side and language.
+
+    On Christmas Day, because the stock cards then carry the longest notes.
+    """
     for lang in ("en", "ko"):
-        visit = Visit(browser, f"share-cards-{lang}", "desktop")
+        visit = Visit(browser, f"share-cards-{lang}", "desktop", at=CHRISTMAS_DAY)
         page = visit.open(f"?asset=BTC&dir=LONG&lev=10&trap=1&lang={lang}")
         for aspect in ("16:9", "4:5"):
             page.get_by_role("button", name=aspect).click()
@@ -251,9 +338,14 @@ def run(browser: Browser) -> None:
                     visit.page.get_by_test_id("lang-toggle-btn").click()
                 check_reading(visit, lang, prices_blocked=blocked, venues_blocked=False)
                 visit.shot()
-                if name == "desktop-en-live":
-                    check_controls(visit)
                 visit.close()
+
+    controls = Visit(browser, "controls", "desktop", at=ORDINARY_TUESDAY)
+    controls.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    controls.open()
+    check_controls(controls)
+    controls.close()
+    check_dates(browser)
 
     offline = Visit(browser, "phone-en-all-blocked", "phone", (PRICE_HOST, *VENUE_HOSTS))
     offline.open()
@@ -272,12 +364,12 @@ def run(browser: Browser) -> None:
     dark.close()
 
     # A shared link restores the position, and a very low chance is never an exact number
-    linked = Visit(browser, "linked", "desktop")
+    linked = Visit(browser, "linked", "desktop", at=ORDINARY_TUESDAY)
     linked.open("?asset=SOXL&dir=SHORT&capital=2000&lev=7&risk=2&trap=1&lang=en")
     check(linked.text("verdict-line").startswith("7x SOXL SHORT: "), "Shared link did not restore the position")
     check(linked.basis() == "entryMargin", "Shared link did not restore the entry margin")
     linked.open("?asset=BTC&dir=LONG&lev=2&lang=en")
-    check(linked.text("chance-24h-value") == "under 1%", f"2x BTC in 24 hours: {linked.text('chance-24h-value')!r}")
+    check(linked.text("chance-24h-value") == "under 10%", f"2x BTC in 24 hours: {linked.text('chance-24h-value')!r}")
     linked.close()
 
     check_share_cards(browser)
