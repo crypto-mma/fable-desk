@@ -1,23 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccuracyCard } from './components/AccuracyCard';
 import { InputCard } from './components/InputCard';
 import { ResultCard } from './components/ResultCard';
-import { RisexBuilderPreview } from './components/RisexBuilderPreview';
-import { SafeSizingCard } from './components/SafeSizingCard';
 import { ShareCard } from './components/ShareCard';
+import { StopSizingCard } from './components/StopSizingCard';
 import { TopTrustBar } from './components/TopTrustBar';
 import { VenueTable } from './components/VenueTable';
-import {
-  type AssetId,
-  type CardAspect,
-  type Direction,
-  MARKET_DATA,
-} from './data/markets';
-import {
-  calculateDeskResult,
-  getVariationalMm,
-  selectRefFundingAprPct,
-} from './lib/calculator';
-import { exportShareCardPng } from './lib/exportCard';
+import type { CardAspect } from './data/markets';
+import { calculateDeskResult, selectRefFundingAprPct } from './lib/calculator';
+import { buildCardFilename, exportShareCardPng } from './lib/exportCard';
 import { COPY } from './lib/i18n';
 import {
   AUTO_REFRESH_INTERVAL_MS,
@@ -28,18 +19,26 @@ import {
   type LiveVenuesState,
   summarizeVenueSources,
 } from './lib/liveVenues';
-import { resolveRisexBuilderConfig } from './lib/risexBuilder';
+import {
+  calendarGap,
+  type OddsView,
+  resolveOddsBasis,
+  usedVolatility,
+} from './lib/odds';
 import {
   parseUrlState,
   serializeUrlState,
   type UrlDeskState,
 } from './lib/urlState';
+import { useVolatility } from './lib/useVolatility';
 import {
   ensureWasmReady,
-  runWasmMonteCarlo,
-  type VolPreset,
-  type WasmMonteCarloResult,
+  type LiquidationOdds,
+  type OddsRequest,
+  runLiquidationOdds,
 } from './lib/wasmRisk';
+
+const HOUR_MS = 3_600_000;
 
 export function App() {
   const [state, setState] = useState<UrlDeskState>(() =>
@@ -49,13 +48,11 @@ export function App() {
   const [aspect, setAspect] = useState<CardAspect>('16:9');
   const [isExporting, setIsExporting] = useState(false);
   const [copied, setCopied] = useState(false);
+  /** The browser refused to copy, so the link is shown for copying by hand. */
+  const [copyFailed, setCopyFailed] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  // Stage 1: Real Rust WASM state + Vol preset + Include funding drag (ON by default)
-  const [wasmReady, setWasmReady] = useState(false);
-  const [wasmError, setWasmError] = useState<string | null>(null);
-  const [volPreset, setVolPreset] = useState<VolPreset>('default');
-  const [includeFunding, setIncludeFunding] = useState(true);
+  const [wasmState, setWasmState] = useState<'loading' | 'ready' | 'failed'>('loading');
 
   // Stage 1: Live 4-venue feeds (fetch on load + manual Refresh + 60s auto-refresh)
   const [liveFeeds, setLiveFeeds] = useState<LiveVenuesState>(() =>
@@ -63,6 +60,8 @@ export function App() {
   );
   const [isRefreshingVenues, setIsRefreshingVenues] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  /** Presses of Refresh. Each one also asks again for the prices behind the volatility. */
+  const [refreshes, setRefreshes] = useState(0);
 
   const shareCardRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -73,17 +72,11 @@ export function App() {
     let cancelled = false;
     ensureWasmReady()
       .then(() => {
-        if (!cancelled) {
-          setWasmReady(true);
-          setWasmError(null);
-        }
+        if (!cancelled) setWasmState('ready');
       })
       .catch((err) => {
-        if (!cancelled) {
-          setWasmError(
-            err instanceof Error ? err.message : 'WASM initialization failed',
-          );
-        }
+        console.error(err);
+        if (!cancelled) setWasmState('failed');
       });
     return () => {
       cancelled = true;
@@ -119,8 +112,16 @@ export function App() {
     };
   }, [refreshLiveVenues]);
 
+  const patch = useCallback((change: Partial<UrlDeskState>) => {
+    setState((prev) => ({ ...prev, ...change }));
+  }, []);
+
   const copy = COPY[state.lang];
-  const risexBuilderConfig = useMemo(() => resolveRisexBuilderConfig(), []);
+  useEffect(() => {
+    document.documentElement.lang = state.lang;
+  }, [state.lang]);
+  const volatility = useVolatility(state.asset, nowMs, refreshes);
+  const hourMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS;
 
   const result = useMemo(
     () =>
@@ -146,7 +147,7 @@ export function App() {
     ],
   );
 
-  // Reference funding APR% for WASM MC: best live non-outlier venue, or null when none is live
+  // Funding APR% for the chances: the marked live rate, or null when no venue is live
   const refFundingAprPct = useMemo(
     () => selectRefFundingAprPct(result.venues),
     [result.venues],
@@ -161,81 +162,85 @@ export function App() {
     [sourceSummary, state.lang],
   );
 
-  const mcResult: WasmMonteCarloResult | null = useMemo(() => {
-    if (!wasmReady) return null;
-    const spec = MARKET_DATA[result.asset];
-    const effMm = getVariationalMm(
-      spec.refMm,
+  const fundingAprPct = state.includeFunding ? refFundingAprPct : null;
+  const request: OddsRequest | null = useMemo(
+    () =>
+      wasmState === 'ready' && volatility
+        ? {
+            asset: result.asset,
+            direction: result.direction,
+            leverage: result.leverage,
+            mm: result.refMm,
+            annualVol: usedVolatility({ volatility, choice: state.volChoice }),
+            fundingAprPct: fundingAprPct ?? 0,
+            startMs: hourMs,
+          }
+        : null,
+    [
+      wasmState,
+      volatility?.annualVol,
+      result.asset,
+      result.direction,
       result.leverage,
-      result.variationalTrap,
-    );
+      result.refMm,
+      state.volChoice,
+      fundingAprPct,
+      hourMs,
+    ],
+  );
+  const chances: LiquidationOdds | 'failed' | null = useMemo(() => {
+    if (!request) return null;
     try {
-      return runWasmMonteCarlo({
-        asset: result.asset,
-        direction: result.direction,
-        leverage: result.leverage,
-        mm: effMm,
-        volPreset,
-        fundingAprPct: refFundingAprPct ?? 0,
-        includeFunding: includeFunding && refFundingAprPct !== null,
-      });
-    } catch {
-      return null;
+      return runLiquidationOdds(request);
+    } catch (err) {
+      console.error(err);
+      return 'failed';
     }
-  }, [
-    wasmReady,
-    result.asset,
-    result.direction,
-    result.leverage,
-    result.variationalTrap,
-    volPreset,
-    refFundingAprPct,
-    includeFunding,
-  ]);
+  }, [request]);
+
+  const gaps = useMemo(
+    () => ({
+      1: calendarGap(result.asset, hourMs, 1),
+      7: calendarGap(result.asset, hourMs, 7),
+    }),
+    [result.asset, hourMs],
+  );
+  const odds: OddsView | null =
+    chances && chances !== 'failed' && volatility
+      ? {
+          ...chances,
+          volatility,
+          startMs: hourMs,
+          choice: state.volChoice,
+          fundingAprPct,
+          gaps,
+          basis: resolveOddsBasis({
+            choice: state.volChoice,
+            volatilityIsOld: volatility.isOld,
+            entryMargin: result.variationalTrap,
+            fundingIncluded: fundingAprPct !== null,
+            gaps,
+          }),
+        }
+      : null;
 
   const variationalRow = result.venues.find(
     (venue) => venue.venue === 'Variational',
   );
 
-  const handleAssetChange = useCallback((asset: AssetId) => {
-    setState((prev) => ({ ...prev, asset }));
-  }, []);
-
-  const handleDirectionChange = useCallback((direction: Direction) => {
-    setState((prev) => ({ ...prev, direction }));
-  }, []);
-
-  const handleCapitalChange = useCallback((capitalUsd: number) => {
-    setState((prev) => ({ ...prev, capitalUsd }));
-  }, []);
-
-  const handleLeverageChange = useCallback((leverage: number) => {
-    setState((prev) => ({ ...prev, leverage }));
-  }, []);
-
-  const handleRiskPctChange = useCallback((riskPct: number) => {
-    setState((prev) => ({ ...prev, riskPct }));
-  }, []);
-
-  const handleVariationalTrapToggle = useCallback(() => {
-    setState((prev) => ({ ...prev, variationalTrap: !prev.variationalTrap }));
-  }, []);
-
-  const handleToggleLang = useCallback(() => {
-    setState((prev) => ({ ...prev, lang: prev.lang === 'en' ? 'ko' : 'en' }));
-  }, []);
-
+  const shareQuery = serializeUrlState(state);
+  const shareUrl = `${window.location.origin}${window.location.pathname}${shareQuery}`;
   const handleCopyShareLink = useCallback(async () => {
-    const query = serializeUrlState(state);
-    const fullUrl = `${window.location.origin}${window.location.pathname}${query}`;
-    window.history.replaceState(null, '', query);
+    window.history.replaceState(null, '', shareQuery);
 
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(fullUrl);
-      }
+      await navigator.clipboard.writeText(shareUrl);
+      setCopyFailed(false);
     } catch {
-      // Clipboard API may be unavailable on non-HTTPS previews; URL bar is already synced.
+      // No clipboard on this page, or the browser refused.
+      setCopied(false);
+      setCopyFailed(true);
+      return;
     }
 
     setCopied(true);
@@ -245,17 +250,16 @@ export function App() {
     copyTimerRef.current = window.setTimeout(() => {
       setCopied(false);
     }, 2000);
-  }, [state]);
+  }, [shareQuery, shareUrl]);
 
   const handleSavePng = useCallback(async () => {
-    if (!shareCardRef.current || isExporting) return;
+    if (!shareCardRef.current || isExporting || !odds) return;
     setIsExporting(true);
     setExportError(null);
     try {
       await exportShareCardPng(
         shareCardRef.current,
-        result.asset,
-        result.leverage,
+        buildCardFilename(result.asset, result.leverage, aspect),
         aspect,
       );
     } catch (err) {
@@ -265,13 +269,13 @@ export function App() {
     } finally {
       setIsExporting(false);
     }
-  }, [aspect, isExporting, result.asset, result.leverage]);
+  }, [aspect, isExporting, odds, result.asset, result.leverage]);
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-ink">
       <TopTrustBar
         lang={state.lang}
-        onToggleLang={handleToggleLang}
+        onToggleLang={() => patch({ lang: state.lang === 'en' ? 'ko' : 'en' })}
         copy={copy}
       />
 
@@ -296,35 +300,40 @@ export function App() {
                 variationalRow?.variationalTrapLiqDistancePct ?? null
               }
               entryPriceUsd={entryPriceUsd}
-              riskBudgetUsd={result.safeSizing.riskBudgetUsd}
-              impliedLeverage={result.safeSizing.impliedLeverage}
-              volPreset={volPreset}
-              includeFunding={includeFunding}
+              riskBudgetUsd={result.stopSizing.riskBudgetUsd}
+              impliedLeverage={result.stopSizing.impliedLeverage}
+              refMm={result.refMm}
+              volChoice={state.volChoice}
+              annualVol={volatility?.annualVol ?? null}
+              includeFunding={state.includeFunding}
               refFundingAprPct={refFundingAprPct}
-              lang={state.lang}
               copy={copy}
-              onAssetChange={handleAssetChange}
-              onDirectionChange={handleDirectionChange}
-              onCapitalChange={handleCapitalChange}
-              onLeverageChange={handleLeverageChange}
-              onRiskPctChange={handleRiskPctChange}
-              onVariationalTrapToggle={handleVariationalTrapToggle}
+              onAssetChange={(asset) => patch({ asset })}
+              onDirectionChange={(direction) => patch({ direction })}
+              onCapitalChange={(capitalUsd) => patch({ capitalUsd })}
+              onLeverageChange={(leverage) => patch({ leverage })}
+              onRiskPctChange={(riskPct) => patch({ riskPct })}
+              onVariationalTrapToggle={() =>
+                patch({ variationalTrap: !state.variationalTrap })
+              }
               onEntryPriceChange={setEntryPriceUsd}
-              onVolPresetChange={setVolPreset}
+              onVolChoiceChange={(volChoice) => patch({ volChoice })}
               onIncludeFundingToggle={() =>
-                setIncludeFunding((prev) => !prev)
+                patch({ includeFunding: !state.includeFunding })
               }
             />
           </div>
 
-          {/* Right Column: Result (with integrated 60d MC) + 4-Venue Table + Model Sizing + Actions */}
+          {/* Right Column: Result + Accuracy + 4-Venue Table + Position Size + Actions */}
           <div className="lg:col-span-7 flex flex-col gap-5">
             <ResultCard
               result={result}
-              mc={mcResult}
-              mcError={wasmError}
+              odds={odds}
+              engineFailed={wasmState === 'failed' || chances === 'failed'}
               copy={copy}
             />
+
+            <AccuracyCard copy={copy} />
 
             <VenueTable
               venues={result.venues}
@@ -333,14 +342,18 @@ export function App() {
               lang={state.lang}
               copy={copy}
               sourceSummary={sourceSummary}
+              headline={chances === 'failed' ? null : request}
+              includeFunding={state.includeFunding}
+              dayGap={gaps[1]}
               isRefreshing={isRefreshingVenues}
               onRefresh={() => {
+                setRefreshes((count) => count + 1);
                 void refreshLiveVenues();
               }}
             />
 
-            <SafeSizingCard
-              safeSizing={result.safeSizing}
+            <StopSizingCard
+              stopSizing={result.stopSizing}
               capitalUsd={result.capitalUsd}
               leverage={result.leverage}
               direction={result.direction}
@@ -355,7 +368,7 @@ export function App() {
                 <button
                   type="button"
                   data-testid="save-png-btn"
-                  disabled={isExporting}
+                  disabled={isExporting || !odds}
                   onClick={handleSavePng}
                   className="w-full lg:flex-1 h-12 min-h-[48px] shrink-0 px-5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-60 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors"
                 >
@@ -457,12 +470,18 @@ export function App() {
                 <span>{copied ? copy.copiedLinkBtn : copy.copyLinkBtn}</span>
               </button>
 
-              {/* Calm opt-in RISEx Builder Routing (Preview) below download actions */}
-              <RisexBuilderPreview
-                result={result}
-                config={risexBuilderConfig}
-                copy={copy}
-              />
+              {copyFailed && (
+                <label className="w-full flex flex-col gap-1.5 text-[13px] leading-5 text-[#4E5968]">
+                  {copy.copyFailedLabel}
+                  <input
+                    readOnly
+                    data-testid="copy-link-fallback"
+                    value={shareUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="w-full px-3 py-2 rounded-lg border border-divider bg-card text-[13px] text-ink"
+                  />
+                </label>
+              )}
 
               {/* Single dynamic disclaimer location in result footer area */}
               <p
@@ -499,7 +518,7 @@ export function App() {
         <ShareCard
           ref={shareCardRef}
           result={result}
-          mc={mcResult}
+          odds={odds}
           aspect={aspect}
           lang={state.lang}
           copy={copy}

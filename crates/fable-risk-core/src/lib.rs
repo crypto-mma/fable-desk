@@ -136,6 +136,20 @@ pub struct SimulationOutput {
     pub median_days_to_liq: Option<f64>,
     pub elapsed_ms: f64,
     pub seed: u64,
+    /// Percent of paths liquidated by the end of step 1, 2, ... HORIZON_STEPS.
+    #[wasm_bindgen(skip)]
+    pub liq_prob_by_step: [f64; HORIZON_STEPS],
+}
+
+#[wasm_bindgen]
+impl SimulationOutput {
+    /// Percent of paths liquidated by the end of `step`. NaN outside 1..=HORIZON_STEPS.
+    pub fn liq_prob_at(&self, step: usize) -> f64 {
+        match step {
+            1..=HORIZON_STEPS => self.liq_prob_by_step[step - 1],
+            _ => f64::NAN,
+        }
+    }
 }
 
 #[inline]
@@ -228,7 +242,10 @@ pub fn run_monte_carlo(params: SimulationParams) -> SimulationOutput {
         params.paths
     };
 
-    let d_liq = ((1.0 / leverage - mm) / (1.0 - mm)).max(0.0);
+    // Liquidation when equity = MM * position value. The value rises against a short and falls against a long,
+    // so the distance is (1/L - MM) / (1 - MM) for a long and (1/L - MM) / (1 + MM) for a short.
+    let mm_scale = if params.is_short { 1.0 + mm } else { 1.0 - mm };
+    let d_liq = ((1.0 / leverage - mm) / mm_scale).max(0.0);
     let dt = 1.0 / steps_per_year;
     let sigma_dt = annual_vol * dt.sqrt();
     let sigma_dt_sq = sigma_dt * sigma_dt;
@@ -253,10 +270,10 @@ pub fn run_monte_carlo(params: SimulationParams) -> SimulationOutput {
     } else {
         0.0
     };
-    // Isolated margin liq: 1 + L*(S - 1) - cf <= MM * L * S
-    // Price-drop-basis funding deduction: (cf / L) / (1 - MM) = ((step + 1) * signed_funding / steps_per_year) / (1 - MM).
+    // Isolated margin liq: 1 + L*(S - 1) - cf <= MM * L * S for a long, 1 - L*(S - 1) - cf <= MM * L * S for a short.
+    // Funding paid shortens the distance by (cf / L) / (1 -+ MM) = ((step + 1) * signed_funding / steps_per_year) / (1 -+ MM).
     let funding_d_step = if params.include_funding {
-        (signed_funding / steps_per_year) / (1.0 - mm)
+        (signed_funding / steps_per_year) / mm_scale
     } else {
         0.0
     };
@@ -615,6 +632,11 @@ pub fn run_monte_carlo(params: SimulationParams) -> SimulationOutput {
     final_returns.sort_unstable_by(f64::total_cmp);
     max_dds.sort_unstable_by(f64::total_cmp);
     liq_days.sort_unstable_by(f64::total_cmp);
+    let mut liq_prob_by_step = [0.0_f64; HORIZON_STEPS];
+    for (step, prob) in liq_prob_by_step.iter_mut().enumerate() {
+        let hit = liq_days.partition_point(|day| *day <= (step + 1) as f64);
+        *prob = (hit as f64) * 100.0 / (paths as f64);
+    }
 
     let inv_paths_pct = 100.0 / (paths as f64);
     let liq_prob_5d = (liq_5d as f64) * inv_paths_pct;
@@ -652,6 +674,7 @@ pub fn run_monte_carlo(params: SimulationParams) -> SimulationOutput {
         median_days_to_liq,
         elapsed_ms,
         seed: params.seed,
+        liq_prob_by_step,
     }
 }
 
@@ -794,6 +817,49 @@ mod tests {
             "SOXL 20d {:.2}% out of 59%+-7%p",
             out.liq_prob_20d
         );
+    }
+
+    #[test]
+    fn liq_prob_by_step_matches_the_fixed_horizons() {
+        for (is_short, is_soxl) in [(false, false), (true, false), (false, true)] {
+            let mut params = calibrated_params(252.0, 0.85, 5.0, 0.03, is_soxl);
+            params.is_short = is_short;
+            let out = run_monte_carlo(params);
+            assert!((out.liq_prob_at(5) - out.liq_prob_5d).abs() < 1e-9);
+            assert!((out.liq_prob_at(20) - out.liq_prob_20d).abs() < 1e-9);
+            assert!((out.liq_prob_at(60) - out.liq_prob_60d).abs() < 1e-9);
+            assert!(out.liq_prob_by_step.windows(2).all(|w| w[0] <= w[1]));
+            assert!(out.liq_prob_at(1) < out.liq_prob_at(5));
+            assert!(out.liq_prob_at(0).is_nan() && out.liq_prob_at(61).is_nan());
+        }
+    }
+
+    /// With near-normal steps, the chance of touching a level within one step has a closed form.
+    /// It only matches when the level sits at each side's own liquidation distance.
+    #[test]
+    fn distance_uses_each_sides_own_formula() {
+        for (is_short, expected) in [(false, 0.05 / 0.95), (true, 0.05 / 1.05)] {
+            let mut params = calibrated_params(365.0, 0.5, 200.0, 0.05, false);
+            params.leverage = 10.0;
+            params.is_short = is_short;
+            params.paths = 400_000;
+            let sigma = 0.5 / 365f64.sqrt();
+            let level = if is_short { 1.0 + expected } else { 1.0 - expected };
+            let b = f64::ln(level).abs();
+            let drift = if is_short { -0.5 } else { 0.5 } * sigma * sigma;
+            let phi = |x: f64| {
+                // Zelen and Severo 26.2.17, error below 1e-7
+                let t = 1.0 / (1.0 + 0.2316419 * x.abs());
+                let poly = t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+                let tail = (-0.5 * x * x).exp() / (2.0 * std::f64::consts::PI).sqrt() * poly;
+                if x > 0.0 { 1.0 - tail } else { tail }
+            };
+            let touch = phi((-b + drift) / sigma) + (2.0 * drift * b / (sigma * sigma)).exp() * phi((-b - drift) / sigma);
+            let engine = run_monte_carlo(params).liq_prob_at(1) / 100.0;
+            let noise = (touch * (1.0 - touch) / 400_000.0).sqrt();
+            println!("short={is_short}: engine {engine:.4} closed form {touch:.4} noise {noise:.5}");
+            assert!((engine - touch).abs() < 5.0 * noise + 0.0005, "short={is_short}: {engine:.4} against {touch:.4}");
+        }
     }
 
     #[test]

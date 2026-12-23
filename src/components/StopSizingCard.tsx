@@ -1,9 +1,9 @@
 import type { Direction } from '../data/markets';
-import type { SafeSizingResult } from '../lib/calculator';
+import type { StopSizingResult } from '../lib/calculator';
 import type { CopyDict } from '../lib/i18n';
 
-interface SafeSizingCardProps {
-  safeSizing: SafeSizingResult;
+interface StopSizingCardProps {
+  stopSizing: StopSizingResult;
   capitalUsd: number;
   leverage: number;
   direction: Direction;
@@ -22,20 +22,20 @@ function formatPrice(val: number): string {
   return val.toFixed(2);
 }
 
-export function SafeSizingCard({
-  safeSizing,
+export function StopSizingCard({
+  stopSizing,
   capitalUsd,
   leverage,
   direction,
   entryPriceUsd,
   refLiqDistancePct,
   copy,
-}: SafeSizingCardProps) {
-  const formattedNotional = `$${Math.round(safeSizing.safeNotionalUsd).toLocaleString('en-US')}`;
+}: StopSizingCardProps) {
+  const formattedNotional = `$${Math.round(stopSizing.notionalUsd).toLocaleString('en-US')}`;
   const formattedPlanned = `$${Math.round(capitalUsd * leverage).toLocaleString('en-US')}`;
-  const formattedStop = `${safeSizing.stopDistancePct.toFixed(1)}%`;
+  const formattedStop = `${stopSizing.stopDistancePct.toFixed(1)}%`;
 
-  const stopRatio = safeSizing.stopDistancePct / 100;
+  const stopRatio = stopSizing.stopDistancePct / 100;
   const stopContextText =
     entryPriceUsd !== null && entryPriceUsd > 0
       ? copy.stopContextCustom(
@@ -60,25 +60,34 @@ export function SafeSizingCard({
     <section className="card-surface p-5 sm:p-6 flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-[17px] leading-6 font-semibold tracking-tight text-ink">
-          {copy.safeSizingTitle}
+          {copy.stopSizingTitle}
         </h2>
         <p
           data-testid="sizing-verdict"
           className="text-[14px] leading-5 font-medium text-[#4E5968] tabular-nums"
         >
           {capitalUsd > 0
-            ? copy.sizingVerdictLine(formattedNotional, formattedPlanned, leverage)
+            ? copy.sizingVerdictLine(
+                formattedStop,
+                formattedNotional,
+                `$${Math.round(stopSizing.riskBudgetUsd).toLocaleString('en-US')}`,
+                formattedPlanned,
+                leverage,
+              )
             : copy.capitalZeroHint}
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+      {/* On a phone a long amount needs the full width */}
+      <div
+        className={`grid gap-3 sm:gap-4 sm:grid-cols-2 ${formattedNotional.length > 8 ? 'grid-cols-1' : 'grid-cols-2'}`}
+      >
         <div className="p-3.5 sm:p-4 rounded-xl bg-[#F5F7FA] flex flex-col gap-1">
           <span className="text-[13px] font-semibold text-secondary">
-            {copy.safeNotionalLabel}
+            {copy.stopSizeLabel}
           </span>
           <span
-            data-testid="safe-notional-value"
+            data-testid="stop-size-value"
             className="text-[28px] sm:text-[32px] leading-10 font-bold tracking-tight text-ink tabular-nums"
           >
             {formattedNotional}
@@ -111,14 +120,14 @@ export function SafeSizingCard({
         {copy.sizingBasisNote}
       </p>
 
-      {safeSizing.guardTriggered && (
+      {stopSizing.guardTriggered && (
         <div
           data-testid="guard-notice"
           className="px-3.5 py-2.5 rounded-xl bg-canvas border border-divider text-[13px] leading-[18px] text-ink tabular-nums"
         >
           {copy.guardActiveNotice(
-            `${safeSizing.baseStopPct.toFixed(1)}%`,
-            `${safeSizing.stopDistancePct.toFixed(1)}%`,
+            `${stopSizing.baseStopPct.toFixed(1)}%`,
+            `${stopSizing.stopDistancePct.toFixed(1)}%`,
             `${refLiqDistancePct.toFixed(1)}%`,
           )}
         </div>

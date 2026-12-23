@@ -30,34 +30,14 @@ export interface VenueMarketData {
   fundingRangeLabel?: string;
 }
 
-export interface RiskAnchor {
-  /** Leverage at which this anchor applies. */
-  leverage: number;
-  /** Whether this anchor uses Variational entry-leverage trap MM = 0.5 / L. */
-  trapMode: boolean;
-  /** 5-day liquidation probability in percent (0-100). */
-  risk5d: number;
-  /** 20-day liquidation probability in percent (0-100). */
-  risk20d: number;
-}
-
 export interface AssetSpec {
   id: AssetId;
   nameEn: string;
   nameKo: string;
-  /** Daily ATR(14) in percent. */
-  dailyAtr14Pct: number;
   /** Base 1h ATR stop distance s = 2.0 x 1h ATR, in percent. */
   baseStopPct: number;
-  /** Reference safe maintenance margin (Variational max-leverage mode) for risk model. */
+  /** Maintenance margin behind the chances: Lighter's, the one used in research/calibration. */
   refMm: number;
-  /** Historical 150-trading-day 5x buy-and-hold liquidation date (YYYY-MM-DD). */
-  backtest5xLiqDate: string;
-  /** Optional proxy label for synthetic baskets such as SOXL. */
-  proxyNoteEn?: string;
-  proxyNoteKo?: string;
-  /** Exact anchor points for barrier/log-distance probability model. */
-  anchors: readonly RiskAnchor[];
   venues: Record<VenueId, VenueMarketData>;
 }
 
@@ -66,14 +46,8 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
     id: 'BTC',
     nameEn: 'BTC',
     nameKo: 'BTC',
-    dailyAtr14Pct: 8.1,
     baseStopPct: 3.3,
-    refMm: 0.01,
-    backtest5xLiqDate: '2026-12-03',
-    anchors: [
-      { leverage: 5, trapMode: false, risk5d: 3, risk20d: 20 },
-      { leverage: 7, trapMode: false, risk5d: 7, risk20d: 23 },
-    ],
+    refMm: 0.012,
     venues: {
       Pacifica: {
         listed: true,
@@ -105,14 +79,8 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
     id: 'NVDA',
     nameEn: 'NVDA',
     nameKo: 'NVDA',
-    dailyAtr14Pct: 7.1,
     baseStopPct: 3.0,
-    refMm: 0.025,
-    backtest5xLiqDate: '2026-11-09',
-    anchors: [
-      { leverage: 5, trapMode: false, risk5d: 3, risk20d: 10 },
-      { leverage: 7, trapMode: false, risk5d: 7, risk20d: 16 },
-    ],
+    refMm: 0.03,
     venues: {
       Pacifica: {
         listed: true,
@@ -147,14 +115,8 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
     id: 'MU',
     nameEn: 'MU',
     nameKo: 'MU',
-    dailyAtr14Pct: 9.4,
     baseStopPct: 4.0,
-    refMm: 0.025,
-    backtest5xLiqDate: '2026-06-24',
-    anchors: [
-      { leverage: 5, trapMode: false, risk5d: 17, risk20d: 38 },
-      { leverage: 7, trapMode: false, risk5d: 31, risk20d: 50 },
-    ],
+    refMm: 0.03,
     venues: {
       Pacifica: {
         listed: true,
@@ -187,20 +149,8 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
     id: 'SOXL',
     nameEn: 'SOXL',
     nameKo: 'SOXL',
-    dailyAtr14Pct: 20.0,
     baseStopPct: 6.0,
-    refMm: 0.025,
-    backtest5xLiqDate: '2026-06-23',
-    proxyNoteEn: 'SOXL proxy (NVDA · MU · AMD 3x basket, upper-bound estimate)',
-    proxyNoteKo: 'SOXL 대용 (NVDA · MU · AMD 3x 바스켓, 상한 추정)',
-    anchors: [
-      { leverage: 7, trapMode: true, risk5d: 65, risk20d: 80 },
-      { leverage: 5, trapMode: true, risk5d: 53, risk20d: 72 },
-      { leverage: 7, trapMode: false, risk5d: 50, risk20d: 71 },
-      { leverage: 5, trapMode: false, risk5d: 34, risk20d: 59 },
-      { leverage: 3, trapMode: false, risk5d: 15, risk20d: 40 },
-      { leverage: 2, trapMode: false, risk5d: 14, risk20d: 37 },
-    ],
+    refMm: 0.03,
     venues: {
       Pacifica: {
         listed: false,

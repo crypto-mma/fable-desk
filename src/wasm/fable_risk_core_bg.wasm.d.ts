@@ -28,6 +28,7 @@ export const __wbg_set_simulationoutput_seed: (a: number, b: bigint) => void;
 export const __wbg_simulationoutput_free: (a: number, b: number) => void;
 export const default_seed: () => bigint;
 export const simulate_position: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: bigint) => number;
+export const simulationoutput_liq_prob_at: (a: number, b: number) => number;
 export const __wbindgen_exn_store: (a: number) => void;
 export const __externref_table_alloc: () => number;
 export const __wbindgen_externrefs: WebAssembly.Table;

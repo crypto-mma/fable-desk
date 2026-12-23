@@ -1,0 +1,18 @@
+{
+  "BTC": {
+    "annualVol": 0.7894,
+    "asOfMs": 1798038000000
+  },
+  "NVDA": {
+    "annualVol": 0.6907,
+    "asOfMs": 1798038000000
+  },
+  "MU": {
+    "annualVol": 0.9677,
+    "asOfMs": 1798038000000
+  },
+  "SOXL": {
+    "annualVol": 1.9586,
+    "asOfMs": 1798038000000
+  }
+}

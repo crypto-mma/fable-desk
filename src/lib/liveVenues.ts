@@ -492,10 +492,6 @@ export async function fetchAllLiveVenues(options?: {
 
 export const SNAPSHOT_DATE_ISO = '2026-12-18';
 
-export function getSnapshotBadgeDate(): string {
-  return SNAPSHOT_TIMESTAMP_KST;
-}
-
 /** Formats a UTC epoch ms timestamp into KST (UTC+9) HH:MM string deterministically. */
 export function formatKstHHMM(timestampMs: number): string {
   const kstDate = new Date(timestampMs + 9 * 60 * 60 * 1000);
@@ -509,6 +505,8 @@ export type VenueSourceMode = 'all_live' | 'mixed' | 'all_snapshot';
 export interface VenueSourceSummary {
   mode: VenueSourceMode;
   liveCount: number;
+  /** Last read 2 to 10 minutes ago, because newer requests failed. */
+  staleVenues: VenueId[];
   snapshotVenues: VenueId[];
   latestFetchedAtMs: number | null;
   latestTimeKst: string | null;
@@ -524,12 +522,14 @@ export function summarizeVenueSources(
 ): VenueSourceSummary {
   const listed = venues.filter((v) => v.listed);
   let liveCount = 0;
+  const staleVenues: VenueId[] = [];
   const snapshotVenues: VenueId[] = [];
   let latestFetchedAtMs: number | null = null;
 
   for (const row of listed) {
     if (row.freshness !== 'snapshot') {
-      liveCount += 1;
+      if (row.freshness === 'live') liveCount += 1;
+      else staleVenues.push(row.venue);
       if (
         row.fetchedAtMs !== null &&
         (latestFetchedAtMs === null || row.fetchedAtMs > latestFetchedAtMs)
@@ -542,15 +542,16 @@ export function summarizeVenueSources(
   }
 
   const mode: VenueSourceMode =
-    liveCount === 0
+    snapshotVenues.length === listed.length
       ? 'all_snapshot'
-      : snapshotVenues.length === 0
+      : liveCount === listed.length
         ? 'all_live'
         : 'mixed';
 
   return {
     mode,
     liveCount,
+    staleVenues,
     snapshotVenues,
     latestFetchedAtMs,
     latestTimeKst:
@@ -575,8 +576,19 @@ export function formatVenueSourceLine(
       ? `펀딩: ${summary.liveCount}곳 실시간 (${timeLabel})`
       : `Funding: ${summary.liveCount} live (${timeLabel})`;
   }
-  const snapNames = summary.snapshotVenues.join(', ');
-  return lang === 'ko'
-    ? `펀딩: ${summary.liveCount}곳 실시간 (${timeLabel}), ${snapNames} 스냅샷 ${SNAPSHOT_DATE_ISO}`
-    : `Funding: ${summary.liveCount} live (${timeLabel}), ${snapNames} snapshot ${SNAPSHOT_DATE_ISO}`;
+  const stale = summary.staleVenues.join(', ');
+  const old = summary.snapshotVenues.join(', ');
+  const parts =
+    lang === 'ko'
+      ? [
+          summary.liveCount > 0 && `${summary.liveCount}곳 실시간 (${timeLabel})`,
+          stale && `${stale} 몇 분 전 값`,
+          old && `${old} 스냅샷 ${SNAPSHOT_DATE_ISO}`,
+        ]
+      : [
+          summary.liveCount > 0 && `${summary.liveCount} live (${timeLabel})`,
+          stale && `${stale} a few minutes old`,
+          old && `${old} snapshot ${SNAPSHOT_DATE_ISO}`,
+        ];
+  return `${lang === 'ko' ? '펀딩' : 'Funding'}: ${parts.filter(Boolean).join(', ')}`;
 }

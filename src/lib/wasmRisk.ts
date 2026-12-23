@@ -1,85 +1,47 @@
+import calibration from '../data/calibration.json';
 import type { AssetId, Direction } from '../data/markets';
 import initWasm, {
-  default_seed,
   initSync,
   simulate_position,
 } from '../wasm/fable_risk_core.js';
 import wasmUrl from '../wasm/fable_risk_core_bg.wasm?url';
 
-export type VolPreset = 'default' | 'normal' | 'high';
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 
-export interface AssetMcProfile {
+/** Heavier tails than a bell curve. The tested value, the same for every asset. */
+export const STUDENT_T_NU = 5;
+
+interface EngineClock {
   stepsPerYear: number;
-  annualVol: number;
-  nu: number;
-  isSoxl: boolean;
+  /** Engine steps in seven calendar days. */
+  weekSteps: number;
+  /** Closed markets move little, so each weekday gets its measured share of a week's movement. */
+  hasMarketHours: boolean;
+  /** The engine simulates the 1x basket and resets 3x every day. */
+  isDaily3x: boolean;
 }
 
-/**
- * Calibrated Fable 5.2 parametric Student-t(nu) + Brownian Bridge defaults.
- * SOXL uses a 1x semiconductor basket proxy vol with daily 3x reset inside Rust WASM.
- */
-export const ASSET_MC_PROFILES: Record<AssetId, AssetMcProfile> = {
-  BTC: {
-    stepsPerYear: 365,
-    annualVol: 0.62,
-    nu: 5.0,
-    isSoxl: false,
-  },
-  NVDA: {
-    stepsPerYear: 252,
-    annualVol: 0.43,
-    nu: 5.0,
-    isSoxl: false,
-  },
-  MU: {
-    stepsPerYear: 252,
-    annualVol: 0.85,
-    nu: 4.5,
-    isSoxl: false,
-  },
-  SOXL: {
-    stepsPerYear: 252,
-    annualVol: 0.45,
-    nu: 5.0,
-    isSoxl: true,
-  },
+const STOCK: EngineClock = {
+  stepsPerYear: 252,
+  weekSteps: 5,
+  hasMarketHours: true,
+  isDaily3x: false,
 };
 
-export interface VolPresetParams {
-  annualVol: number;
-  nu: number;
-  stepsPerYear: number;
-  isSoxl: boolean;
-}
+export const ENGINE_CLOCK: Record<AssetId, EngineClock> = {
+  BTC: { stepsPerYear: 365, weekSteps: 7, hasMarketHours: false, isDaily3x: false },
+  NVDA: STOCK,
+  MU: STOCK,
+  SOXL: { ...STOCK, isDaily3x: true },
+};
 
-export function resolveVolPresetParams(
-  asset: AssetId,
-  preset: VolPreset,
-): VolPresetParams {
-  const base = ASSET_MC_PROFILES[asset];
-  if (preset === 'normal') {
-    return {
-      stepsPerYear: base.stepsPerYear,
-      annualVol: Number((base.annualVol * 0.8).toFixed(4)),
-      nu: 6.0,
-      isSoxl: base.isSoxl,
-    };
-  }
-  if (preset === 'high') {
-    return {
-      stepsPerYear: base.stepsPerYear,
-      annualVol: Number((base.annualVol * 1.35).toFixed(4)),
-      nu: 3.5,
-      isSoxl: base.isSoxl,
-    };
-  }
-  return {
-    stepsPerYear: base.stepsPerYear,
-    annualVol: base.annualVol,
-    nu: base.nu,
-    isSoxl: base.isSoxl,
-  };
+/** Share of a stock's weekly movement that falls in the 24 hours from `startMs`. */
+export function stockShareOfNext24h(startMs: number): number {
+  const share = calibration.stockWeekdayShare; // Monday first, UTC days
+  const today = (new Date(startMs).getUTCDay() + 6) % 7;
+  const elapsed = (startMs % DAY_MS) / DAY_MS;
+  return (1 - elapsed) * share[today] + elapsed * share[(today + 1) % 7];
 }
 
 export function clampFundingAprDecimal(rawDecimal: number): number {
@@ -87,47 +49,28 @@ export function clampFundingAprDecimal(rawDecimal: number): number {
   return Math.min(2.0, Math.max(-2.0, rawDecimal));
 }
 
-export interface WasmSimulationRequest {
+export interface OddsRequest {
   asset: AssetId;
   direction: Direction;
   leverage: number;
+  /** Maintenance margin as a decimal. */
   mm: number;
-  volPreset: VolPreset;
+  /** Yearly volatility as a decimal, measured by trailingVolatility(). */
+  annualVol: number;
+  /** Yearly funding in percent. Zero leaves funding out. */
   fundingAprPct: number;
-  includeFunding: boolean;
-  seed?: bigint;
+  /** When the position opens. */
+  startMs: number;
 }
 
-export interface WasmMonteCarloResult {
-  liqProb5d: number;
-  liqProb20d: number;
-  liqProb60d: number;
-  medianReturnPct: number;
-  p05ReturnPct: number;
-  p01ReturnPct: number;
-  cvar95Pct: number;
-  p95MaxDdPct: number;
-  p99MaxDdPct: number;
-  medianDaysToLiq: number | null;
+export interface LiquidationOdds {
+  within24hPct: number;
+  within7dPct: number;
   elapsedMs: number;
-  seed: bigint;
-  seedHex: string;
-  paths: number;
-  steps: number;
-  stepsPerYear: number;
-  annualVol: number;
-  nu: number;
-  isSoxl: boolean;
-  fundingAprDecimal: number;
-  includeFunding: boolean;
 }
 
 let wasmReady = false;
 let wasmInitPromise: Promise<void> | null = null;
-
-export function isWasmInitialized(): boolean {
-  return wasmReady;
-}
 
 /**
  * Loads and instantiates the real compiled Rust .wasm binary in the browser.
@@ -139,19 +82,7 @@ export async function ensureWasmReady(): Promise<void> {
     wasmInitPromise = initWasm({ module_or_path: wasmUrl })
       .then(() => {
         // Trigger browser WASM JIT tier-up once so user-facing runs reflect steady-state latency.
-        const warm = simulate_position(
-          365,
-          0.62,
-          5.0,
-          5.0,
-          0.01,
-          false,
-          false,
-          0.0,
-          false,
-          default_seed(),
-        );
-        warm.free();
+        simulate_position(365, 0.6, 5, 5, 0.012, false, false, 0, false).free();
         wasmReady = true;
       })
       .catch((err) => {
@@ -171,73 +102,45 @@ export function initWasmFromBytes(wasmBytes: BufferSource): void {
   wasmReady = true;
 }
 
-export function getDefaultWasmSeed(): bigint {
-  if (!wasmReady) {
-    throw new Error('Rust WASM engine not initialized');
-  }
-  return default_seed();
-}
+/** Chance of liquidation within 24 hours and within 7 days, by the recipe tested in research/calibration. */
+export function runLiquidationOdds(req: OddsRequest): LiquidationOdds {
+  if (!wasmReady) throw new Error('Rust WASM engine not initialized');
+  if (!(req.annualVol > 0)) throw new Error('Volatility is missing');
+  const clock = ENGINE_CLOCK[req.asset];
+  const funding = clampFundingAprDecimal(req.fundingAprPct / 100);
 
-export function runWasmMonteCarlo(
-  req: WasmSimulationRequest,
-): WasmMonteCarloResult {
-  if (!wasmReady) {
-    throw new Error('Rust WASM engine not initialized');
-  }
-  const profile = resolveVolPresetParams(req.asset, req.volPreset);
-  const rawFundingDecimal = Number.isFinite(req.fundingAprPct)
-    ? req.fundingAprPct / 100
-    : 0;
-  const clampedFunding = clampFundingAprDecimal(rawFundingDecimal);
-  const seed = req.seed ?? default_seed();
+  const simulate = (engineVol: number) =>
+    simulate_position(
+      clock.stepsPerYear,
+      clock.isDaily3x ? engineVol / 3 : engineVol,
+      STUDENT_T_NU,
+      req.leverage,
+      req.mm,
+      req.direction === 'SHORT',
+      clock.isDaily3x,
+      funding,
+      funding !== 0,
+    );
+  // The engine only knows trading days, so the volatility carries the calendar:
+  // variance of the window = annualVol^2 * (7 / 365) * share of the week, spread over its steps.
+  const calendarVol = (shareOfWeek: number, steps: number) =>
+    req.annualVol *
+    Math.sqrt(((7 / 365) * shareOfWeek * clock.stepsPerYear) / steps);
 
-  const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const out = simulate_position(
-    profile.stepsPerYear,
-    profile.annualVol,
-    profile.nu,
-    req.leverage,
-    req.mm,
-    req.direction === 'SHORT',
-    profile.isSoxl,
-    clampedFunding,
-    req.includeFunding,
-    seed,
+  const week = simulate(
+    clock.hasMarketHours ? calendarVol(1, clock.weekSteps) : req.annualVol,
   );
-  const outerMs =
-    (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
-
+  const day = clock.hasMarketHours
+    ? simulate(calendarVol(stockShareOfNext24h(req.startMs), 1))
+    : week;
   try {
-    const reportedMs =
-      Number.isFinite(out.elapsed_ms) && out.elapsed_ms > 0
-        ? out.elapsed_ms
-        : Math.max(0, outerMs);
-    const outSeed = out.seed;
     return {
-      liqProb5d: out.liq_prob_5d,
-      liqProb20d: out.liq_prob_20d,
-      liqProb60d: out.liq_prob_60d,
-      medianReturnPct: out.median_return_pct,
-      p05ReturnPct: out.p05_return_pct,
-      p01ReturnPct: out.p01_return_pct,
-      cvar95Pct: out.cvar_95_pct,
-      p95MaxDdPct: out.p95_max_dd_pct,
-      p99MaxDdPct: out.p99_max_dd_pct,
-      medianDaysToLiq:
-        out.median_days_to_liq === undefined ? null : out.median_days_to_liq,
-      elapsedMs: reportedMs,
-      seed: outSeed,
-      seedHex: `0x${outSeed.toString(16).toUpperCase()}`,
-      paths: 10_000,
-      steps: 60,
-      stepsPerYear: profile.stepsPerYear,
-      annualVol: profile.annualVol,
-      nu: profile.nu,
-      isSoxl: profile.isSoxl,
-      fundingAprDecimal: clampedFunding,
-      includeFunding: req.includeFunding,
+      within24hPct: day.liq_prob_at(1),
+      within7dPct: week.liq_prob_at(clock.weekSteps),
+      elapsedMs: week.elapsed_ms + (day === week ? 0 : day.elapsed_ms),
     };
   } finally {
-    out.free();
+    week.free();
+    if (day !== week) day.free();
   }
 }
