@@ -25,9 +25,8 @@ export type OddsBasis =
   | 'oldVolatility'
   | 'entryMargin'
   | 'noFunding'
-  | 'holiday'
-  | 'unlistedYear'
-  | 'weekendHours';
+  /** At least one number carries a warning about the calendar. */
+  | 'marked';
 
 /** Something the engine's weekday calendar does not know about a holding time. Stocks only. */
 export type CalendarGap =
@@ -60,8 +59,9 @@ export function usedVolatility(odds: Pick<OddsView, 'volatility' | 'choice'>): n
 /**
  * What the weekday calendar gets wrong between `startMs` and `days` later.
  * A holiday is its UTC day, the unit of the measured weekday shares. 24 hours from 21:00 UTC the day before to
- * 13:00 UTC on the holiday hold no trading session, whichever clock New York is on. Other 24 hours that touch the
- * day can hold part or all of one, so the test does not say which way their number is off. The Friday and Sunday
+ * 13:00 UTC on the holiday hold no trading session, whichever clock New York is on. Many other 24 hours that touch the
+ * day hold part or all of one, so for all of them the page does not say which way the number is off. Next to a weekend
+ * the closed stretch is longer, and that is not used. The Friday and Sunday
  * hours are the ones in which the 24-hour stock number missed in the test, because a day's share is spread evenly
  * over its hours.
  */
@@ -100,10 +100,7 @@ export function resolveOddsBasis(input: {
   if (input.volatilityIsOld) return 'oldVolatility';
   if (input.entryMargin) return 'entryMargin';
   if (!input.fundingIncluded) return 'noFunding';
-  // The 24 hours are part of the 7 days, so a holiday or an unlisted year always shows in the latter.
-  if (input.gaps[7]) return input.gaps[7].kind === 'unlistedYear' ? 'unlistedYear' : 'holiday';
-  if (input.gaps[1]) return 'weekendHours';
-  return 'tested';
+  return input.gaps[1] || input.gaps[7] ? 'marked' : 'tested';
 }
 
 /** What the page prints for a chance: both ends are equal for a plain number. */
@@ -132,15 +129,15 @@ export function chanceLevel({ from, to }: PrintedChance): ChanceLevel {
 export type ChanceNote =
   | { kind: 'rate'; happenedPct: number; of: 'coins' | 'pageStocks' | 'stocks' }
   | { kind: 'few' }
-  | { kind: 'untested' }
+  /** Settings outside the test. The calendar can still push the number one way. */
+  | { kind: 'untested'; gap: CalendarGap | null }
   | CalendarGap;
 
 /** The line under a chance: what the calendar misses, or what happened to similar positions in the test. */
 export function chanceNote(asset: AssetId, odds: OddsView, days: HoldDays): ChanceNote {
   const gap = odds.gaps[days];
+  if (odds.basis !== 'tested' && odds.basis !== 'marked') return { kind: 'untested', gap };
   if (gap) return gap;
-  const methodTested = ['tested', 'holiday', 'unlistedYear', 'weekendHours'].includes(odds.basis);
-  if (!methodTested) return { kind: 'untested' };
   const pct = days === 1 ? odds.within24hPct : odds.within7dPct;
   const groupIn = (kind: keyof typeof calibration.byHold) =>
     calibration.byHold[kind][days].filter((g) => pct >= g.from).pop()!;
@@ -148,9 +145,11 @@ export function chanceNote(asset: AssetId, odds: OddsView, days: HoldDays): Chan
     const coins = groupIn('crypto');
     return coins.enough ? { kind: 'rate', happenedPct: coins.happened, of: 'coins' } : { kind: 'few' };
   }
-  // The page's three stocks were liquidated more often than all ten, so their own rate comes first.
+  // The page's three stocks are part of the ten. Where both groups are large enough, the higher rate is shown.
   const pageStocks = groupIn('pageStocks');
-  if (pageStocks.enough) return { kind: 'rate', happenedPct: pageStocks.happened, of: 'pageStocks' };
   const stocks = groupIn('stocksNow');
+  if (pageStocks.enough && pageStocks.happened >= stocks.happened) {
+    return { kind: 'rate', happenedPct: pageStocks.happened, of: 'pageStocks' };
+  }
   return stocks.enough ? { kind: 'rate', happenedPct: stocks.happened, of: 'stocks' } : { kind: 'few' };
 }

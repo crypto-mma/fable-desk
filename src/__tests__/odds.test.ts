@@ -268,10 +268,10 @@ describe('chances', () => {
     expect(resolveOddsBasis({ ...tested, volatilityIsOld: true })).toBe('oldVolatility');
     expect(resolveOddsBasis({ ...tested, entryMargin: true })).toBe('entryMargin');
     expect(resolveOddsBasis({ ...tested, fundingIncluded: false })).toBe('noFunding');
-    expect(resolveOddsBasis({ ...tested, gaps: { 1: holiday, 7: holiday } })).toBe('holiday');
-    expect(resolveOddsBasis({ ...tested, gaps: { 1: null, 7: holiday } })).toBe('holiday');
-    expect(resolveOddsBasis({ ...tested, gaps: { 1: { kind: 'sundayHours' }, 7: null } })).toBe('weekendHours');
-    expect(resolveOddsBasis({ ...tested, gaps: { 1: null, 7: { kind: 'unlistedYear' } } })).toBe('unlistedYear');
+    expect(resolveOddsBasis({ ...tested, gaps: { 1: holiday, 7: holiday } })).toBe('marked');
+    expect(resolveOddsBasis({ ...tested, gaps: { 1: null, 7: holiday } })).toBe('marked');
+    expect(resolveOddsBasis({ ...tested, gaps: { 1: { kind: 'sundayHours' }, 7: null } })).toBe('marked');
+    expect(resolveOddsBasis({ ...tested, choice: 'calmer', gaps: { 1: holiday, 7: holiday } })).toBe('whatIf');
   });
 });
 
@@ -280,13 +280,57 @@ describe('the rate under a chance', () => {
     chanceNote(asset, { gaps: { 1: null, 7: null }, basis: 'tested', within24hPct: pct, within7dPct: pct } as OddsView, days);
   const { crypto, pageStocks, stocksNow } = calibration.byHold;
 
-  it("is that of the page's three stocks where the test holds enough of them, else that of all ten", () => {
+  it('is the higher of the two stock rates where both groups are large enough, else that of all ten', () => {
     expect(noteFor('NVDA', 15, 1)).toEqual({ kind: 'rate', happenedPct: pageStocks[1][3].happened, of: 'pageStocks' });
     expect(pageStocks[1][3].happened).toBeGreaterThan(stocksNow[1][3].happened);
     expect(pageStocks[1][7].enough).toBe(false);
     expect(noteFor('MU', 55, 1)).toEqual({ kind: 'rate', happenedPct: stocksNow[1][7].happened, of: 'stocks' });
     expect(noteFor('SOXL', 95, 1)).toEqual({ kind: 'few' });
+    // Held 7 days at 20 to 29%, the page's three stocks were liquidated less often than all ten.
+    expect(pageStocks[7][4]).toMatchObject({ from: 20, enough: true });
+    expect(pageStocks[7][4].happened).toBeLessThan(stocksNow[7][4].happened);
+    expect(noteFor('NVDA', 25, 7)).toEqual({ kind: 'rate', happenedPct: stocksNow[7][4].happened, of: 'stocks' });
+    for (const days of [1, 7] as const) {
+      for (const [i, group] of stocksNow[days].entries()) {
+        const rates = [group, pageStocks[days][i]].filter((g) => g.enough).map((g) => g.happened);
+        const note = noteFor('MU', group.from + 0.5, days);
+        expect(note.kind === 'rate' ? [note.happenedPct] : []).toEqual(rates.length ? [Math.max(...rates)] : []);
+      }
+    }
     expect(noteFor('BTC', 15, 7)).toEqual({ kind: 'rate', happenedPct: crypto[7][3].happened, of: 'coins' });
+  });
+
+  it('never says that settings outside the test were in it', () => {
+    const at = (iso: string) => Date.parse(`${iso}Z`);
+    const starts = ['2026-12-11T17:00', '2026-12-13T16:00', '2026-12-25T03:00', '2026-12-31T12:00', '2027-12-29T12:00', '2026-12-08T10:00'];
+    const directions: Record<string, RegExp> = {
+      '2026-12-11T17:00': /tend to come out too high/,
+      '2026-12-13T16:00': /tend to come out too low/,
+      '2026-12-25T03:00': /holiday \(Dec 25\) chances tend to come out too high/,
+      '2026-12-31T12:00': /holiday \(Jan 1\) falls in this time\.$/,
+    };
+    for (const start of starts) {
+      const gaps = { 1: calendarGap('SOXL', at(start), 1), 7: calendarGap('SOXL', at(start), 7) };
+      for (const basis of ['whatIf', 'oldVolatility', 'entryMargin', 'noFunding'] as const) {
+        const odds = { gaps, basis, within24hPct: 25, within7dPct: 60 } as OddsView;
+        for (const days of [1, 7] as const) {
+          const en = COPY.en.chanceNote(chanceNote('SOXL', odds, days), days);
+          expect(en, start).toMatch(/^Not tested with these settings\./);
+          expect(en, start).not.toMatch(/in our test|is too high|may be/i);
+          const ko = COPY.ko.chanceNote(chanceNote('SOXL', odds, days), days);
+          expect(ko, start).toMatch(/^이 설정은 검증하지 않았습니다\./);
+          expect(ko, start).not.toMatch(/나온 숫자|나오는 숫자|나왔을 수/);
+        }
+        if (directions[start]) expect(COPY.en.chanceNote(chanceNote('SOXL', odds, 1), 1)).toMatch(directions[start]);
+      }
+      // The venue table uses other margins, so its note is never about the test either.
+      if (gaps[1]) {
+        expect(COPY.en.venueGapNote(gaps[1])).toMatch(/^The 24-hour chances here were not tested\. /);
+        expect(COPY.ko.venueGapNote(gaps[1])).toMatch(/^이 표의 24시간 확률은 검증하지 않았습니다\. /);
+      }
+    }
+    expect(COPY.ko.chanceNote({ kind: 'untested', gap: { kind: 'sundayHours' } }, 1)).toContain('낮게 나오는 편');
+    expect(COPY.ko.chanceNote({ kind: 'untested', gap: { kind: 'fridayHours' } }, 1)).toContain('높게 나오는 편');
   });
 
   it('names the group it was measured on', () => {
@@ -295,6 +339,7 @@ describe('the rate under a chance', () => {
     expect(say('en', 'NVDA', 55)).toContain('10 stocks and ETFs');
     expect(say('en', 'BTC', 15)).toContain('10 coins');
     expect(say('ko', 'NVDA', 15)).toContain('NVDA, MU, SOXL');
+    expect(say('ko', 'NVDA', 15)).toContain('23%\u2060가 청산'); // the word joiner keeps the particle on the same line
     expect(say('ko', 'NVDA', 55)).toContain('주식·ETF 10종');
     expect(say('ko', 'BTC', 15)).toContain('코인 10종');
   });
@@ -313,15 +358,24 @@ describe('what the page says', () => {
 
   /** Everything in one language, with the note under a chance written out for each case. */
   const everything = (lang: 'en' | 'ko') => {
-    const notes: ChanceNote[] = [
-      ...(['coins', 'pageStocks', 'stocks'] as const).map((of) => ({ kind: 'rate', happenedPct: 5, of }) as const),
-      ...(['few', 'untested', 'unlistedYear', 'fridayHours', 'sundayHours'] as const).map((kind) => ({ kind })),
+    const gaps: CalendarGap[] = [
+      { kind: 'unlistedYear' },
+      { kind: 'fridayHours' },
+      { kind: 'sundayHours' },
       { kind: 'holiday', dates: ['2026-12-25'], isAllClosed: true },
       { kind: 'holiday', dates: ['2026-12-25'], isAllClosed: false },
       { kind: 'holiday', dates: ['2026-12-25', '2027-01-01'], isAllClosed: false },
     ];
+    const notes: ChanceNote[] = [
+      ...(['coins', 'pageStocks', 'stocks'] as const).map((of) => ({ kind: 'rate', happenedPct: 5, of }) as const),
+      { kind: 'few' },
+      { kind: 'untested', gap: null },
+      ...gaps,
+      ...gaps.map((gap) => ({ kind: 'untested', gap }) as const),
+    ];
     const chanceNotes = notes.flatMap((note) => ([1, 7] as const).map((days) => COPY[lang].chanceNote(note, days)));
-    return allCopy({ ...COPY[lang], chance: '', chanceNote: chanceNotes });
+    const venueGapNote = gaps.map((gap) => COPY[lang].venueGapNote(gap));
+    return allCopy({ ...COPY[lang], chance: '', chanceNote: chanceNotes, venueGapNote });
   };
 
   it('does not recommend a size, a side or a venue', () => {

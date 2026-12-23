@@ -135,14 +135,14 @@ export function VenueTable({
       <div className="overflow-x-auto -mx-1 px-1">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-divider text-[#4E5968] text-[12px] font-semibold">
+            <tr className="border-b border-divider text-[#4E5968] text-[12px] font-semibold align-bottom">
               <th className="py-2.5 pr-2 sm:pr-3 font-semibold">
                 {copy.colVenue}
               </th>
               <th className="py-2.5 px-2 sm:px-3 text-right font-semibold whitespace-nowrap">
                 {copy.colFunding}
               </th>
-              <th className="py-2.5 pl-2 sm:pl-3 text-right font-semibold whitespace-nowrap">
+              <th className="py-2.5 pl-2 sm:pl-3 text-right font-semibold whitespace-pre sm:whitespace-nowrap">
                 {copy.colLiqDist}
               </th>
             </tr>
@@ -287,7 +287,7 @@ export function VenueTable({
                           </span>
                         )}
                         {fundingSubText && (
-                          <span className="font-mono text-[12px] leading-4 text-[#4E5968] tabular-nums whitespace-nowrap">
+                          <span className="font-mono text-[12px] leading-4 text-[#4E5968] tabular-nums whitespace-pre sm:whitespace-nowrap">
                             {fundingSubText}
                           </span>
                         )}
@@ -327,8 +327,8 @@ export function VenueTable({
 
       <div className="flex flex-col gap-1 pt-2 border-t border-divider text-[12px] leading-[18px] text-[#4E5968]">
         {dayGap && (
-          <p data-testid="venue-gap-note" className="font-semibold risk-caution-text">
-            {copy.within24hLabel}: {copy.chanceNote(dayGap, 1)}
+          <p data-testid="venue-gap-note" className="font-semibold risk-caution-text break-keep">
+            {copy.venueGapNote(dayGap)}
           </p>
         )}
         <p data-testid="venue-odds-note">{copy.venueOddsNote}</p>

@@ -10,7 +10,7 @@ See how often a leveraged position gets liquidated within 24 hours and within 7 
 
 ## What It Shows
 
-- **Liquidation chance:** the next 24 hours and the next 7 days, from 10,000 simulated price paths, at 1x to 20x leverage, long or short. Where the test showed that an exact number would be wrong, the page prints a range instead (see [Printed Ranges](#printed-ranges)). Under each chance it says how often similar positions were liquidated in the test.
+- **Liquidation chance:** the next 24 hours and the next 7 days, from 10,000 simulated price paths, at 1x to 20x leverage, long or short. Where the test showed that an exact number would be wrong, the page prints a range instead (see [Printed Ranges](#printed-ranges)). Under each chance it says how often similar positions were liquidated in the test. For stocks that is the higher of two rates, NVDA, MU and SOXL or all ten stocks and ETFs, where both groups are large enough.
 - **Measured volatility:** the last 30 days of hourly mark prices, measured again every hour, shown with its value and date.
 - **Venue table:** live funding from Pacifica, Arcus and Variational next to a RISEx reading dated 2026-12-18, with a freshness label on every venue. Each venue shows its own maintenance margin, its distance to liquidation and its own 24-hour and 7-day chance. The order is fixed and is not a ranking.
 - **Distance to liquidation:** `(1/L - MM) / (1 - MM)` for a long and `(1/L - MM) / (1 + MM)` for a short, in the table and in the engine.
@@ -55,7 +55,7 @@ Each range holds what happened in the test, for BTC, for the three stocks on the
 | Maintenance margin | The margins used in the test: BTC 1.2%, stocks and SOXL 3% | Stored in the repository |
 | Funding | The marked live rate in the venue table. The test used the average of the 24 hours before | Left out, and the page says so |
 
-A chance is called tested only when it uses the measured volatility, funding and the tested margin. Any other choice on the page is labeled as not tested. For stocks the 24-hour number is also not called tested from Friday 16:00 UTC (too high) and from Sunday 15:00 UTC (too low), each until the end of that UTC day, and when the 24 hours touch the UTC day of a US market holiday. The page says "too high" for a holiday only when no trading session lies inside the 24 hours: starts from 21:00 UTC the day before to 13:00 UTC on the holiday. Starts at 00:00 UTC on the holiday itself came out at 4.0% where we said 16.7% (5 holidays). Every other start that touches a holiday can hold part or all of a session, so the page only says that its number is not tested. The holidays of 2026 and 2027 are in `src/data/usMarketHolidays.ts`, from the [exchange's own page](https://www.nyse.com/trade/hours-calendars). Later dates are not called tested until someone adds them.
+A chance is called tested only when it uses the measured volatility, funding and the tested margin. Any other choice on the page is labeled as not tested. For stocks the 24-hour number is also not called tested from Friday 16:00 UTC (too high) and from Sunday 15:00 UTC (too low), each until the end of that UTC day, and when the 24 hours touch the UTC day of a US market holiday. The page says "too high" for a holiday only when no trading session lies inside the 24 hours: starts from 21:00 UTC the day before to 13:00 UTC on the holiday. Starts at 00:00 UTC on the holiday itself came out at 4.0% where we said 16.7% (5 holidays). Many other starts that touch a holiday hold part or all of a session, so for all of them the page only says that the number is not tested. When the holiday is next to a weekend the closed stretch is longer, and the page does not use that. The holidays of 2026 and 2027 are in `src/data/usMarketHolidays.ts`, from the [exchange's own page](https://www.nyse.com/trade/hours-calendars). Later dates are not called tested until someone adds them.
 
 To refresh the saved volatility, run `npm run save:volatility` and commit the result.
 
@@ -102,15 +102,15 @@ cargo test --release --manifest-path crates/fable-risk-core/Cargo.toml
 # Rebuild the engine into src/wasm/
 npm run build:wasm
 
-# Web tests (90). calibrationGate checks that the page's own code gives the
+# Web tests (93). calibrationGate checks that the page's own code gives the
 # tested chances for 736 past positions, on an artificial price path, and takes about 30 seconds
 npm test
 
 # Type-check and production build
 npm run build
 
-# Browser check: phone and desktop, English and Korean, price source reachable and blocked,
-# Christmas Day, New Year's Eve and a Sunday evening
+# Browser check: phone and desktop, both tables on 360, 375 and 390 px phones, English and Korean, price
+# source reachable and blocked, Christmas Day, New Year's Eve, two Sunday evenings and a Friday evening
 python3 scripts/verify_e2e.py
 
 # Rebuild the accuracy report from the saved test data

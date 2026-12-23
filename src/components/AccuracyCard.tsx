@@ -152,7 +152,7 @@ export function AccuracyCard({ copy }: { copy: CopyDict }) {
         <tbody className="divide-y divide-divider">
           {LOW_ROWS.map(({ days, from }) => (
             <tr key={`${days}-${from}`} data-low-row={`${days}-${from}`}>
-              <th className="py-1.5 text-left font-medium text-[#4E5968] whitespace-nowrap">
+              <th className="py-1.5 text-left font-medium text-[#4E5968] break-keep">
                 {text.splitLabel(days, from === 0 ? text.under1 : from === 1 ? '1-4%' : '5-9%')}
               </th>
               <LowCell group={holdGroup('crypto', days, from)} />

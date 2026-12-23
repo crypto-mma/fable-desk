@@ -219,7 +219,7 @@ describe('i18n helpers & copy polish', () => {
       'A $606 position loses $20 on a 3.3% move. Yours is $5,000 at 5x.',
     );
     expect(COPY.ko.sizingVerdictLine('3.3%', '$606', '$20', '$5,000', 5)).toBe(
-      '3.3% 움직이면 $606 포지션이 $20를 잃습니다. 입력한 포지션은 5배, $5,000입니다.',
+      '가격이 3.3% 움직이면 $606 포지션에서 $20 손실이 납니다. 입력한 포지션은 5배, $5,000입니다.',
     );
     expect(COPY.ko.stopContextExample('LONG', '3.3%', '96.70')).toBe(
       '손절 -3.3% (예: $100 진입 시 $96.70)',

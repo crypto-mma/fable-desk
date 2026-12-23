@@ -1,5 +1,6 @@
 import type { AssetId, Direction, Lang } from '../data/markets';
 import type {
+  CalendarGap,
   ChanceNote,
   HoldDays,
   OddsBasis,
@@ -47,6 +48,7 @@ export interface CopyDict {
   badgeStale: string;
   badgeSnapshot: string;
   badgeOutlier: string;
+  /** A line break shows only in the venue table on a phone. Elsewhere it is a space. */
   oldReadingAsOf: string;
   venueBasisNote: string;
   sizingBasisNote: string;
@@ -62,6 +64,8 @@ export interface CopyDict {
   within7dLabel: string;
   /** The line under each chance. */
   chanceNote: (note: ChanceNote, days: HoldDays) => string;
+  /** Under the venue table, whose margins were not tested. */
+  venueGapNote: (gap: CalendarGap) => string;
   colourLegend: string;
   /** Names the maintenance margin behind the headline. */
   marginLine: (mmPct: string, isHalfRule: boolean) => string;
@@ -94,6 +98,7 @@ export interface CopyDict {
   tableTitle: string;
   colVenue: string;
   colFunding: string;
+  /** A line break shows only on a phone. */
   colLiqDist: string;
   tagLowestFunding: string;
   tagHighestFunding: string;
@@ -216,6 +221,49 @@ const dayKo = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice
 /** One decimal under 20%, where a whole number would hide the difference. */
 const rate = (pct: number) => `${pct < 20 ? pct.toFixed(1) : Math.round(pct)}%`;
 
+/** Which way the calendar pushes a chance that was not tested. A tendency, not a test result. */
+function tendencyEn(gap: CalendarGap, days: HoldDays): string {
+  switch (gap.kind) {
+    case 'holiday': {
+      const dates = gap.dates.map(dayEn).join(' and ');
+      if (days === 1) {
+        return gap.isAllClosed
+          ? `On a US market holiday (${dates}) chances tend to come out too high.`
+          : `A US market holiday (${dates}) falls in this time.`;
+      }
+      return gap.dates.length > 1
+        ? `With US market holidays inside (${dates}), chances tend to come out too high.`
+        : `With a US market holiday inside (${dates}), chances tend to come out slightly high.`;
+    }
+    case 'unlistedYear':
+      return 'We have no US holiday list for this date.';
+    case 'fridayHours':
+      return 'At this hour chances tend to come out too high.';
+    case 'sundayHours':
+      return 'At this hour chances tend to come out too low.';
+  }
+}
+
+function tendencyKo(gap: CalendarGap, days: HoldDays): string {
+  switch (gap.kind) {
+    case 'holiday': {
+      const dates = gap.dates.map(dayKo).join('과 ');
+      if (days === 1) {
+        return gap.isAllClosed
+          ? `미국 휴장일(${dates})에는 실제보다 높게 나오는 편입니다.`
+          : `${dates} 미국 휴장일이 끼어 있습니다.`;
+      }
+      return `${dates} 미국 휴장일이 끼면 ${gap.dates.length > 1 ? '실제보다' : '조금'} 높게 나오는 편입니다.`;
+    }
+    case 'unlistedYear':
+      return '이 날짜의 미국 휴장일 목록이 없습니다.';
+    case 'fridayHours':
+      return '이 시간대에는 실제보다 높게 나오는 편입니다.';
+    case 'sundayHours':
+      return '이 시간대에는 실제보다 낮게 나오는 편입니다.';
+  }
+}
+
 export const COPY: Record<Lang, CopyDict> = {
   en: {
     subtitle: 'See how often a leveraged position gets liquidated, without connecting a wallet',
@@ -262,7 +310,7 @@ export const COPY: Record<Lang, CopyDict> = {
     badgeStale: 'Minutes old',
     badgeSnapshot: 'Old reading',
     badgeOutlier: 'Unusual',
-    oldReadingAsOf: 'old, from 2026-12-18',
+    oldReadingAsOf: 'old, from\n2026-12-18',
     venueBasisNote:
       'Max leverage and liquidation distance use venue rules saved on 2026-12-18. Only live funding rates are compared.',
     sizingBasisNote:
@@ -292,7 +340,7 @@ export const COPY: Record<Lang, CopyDict> = {
         case 'few':
           return 'Our test had too few similar positions to give a rate.';
         case 'untested':
-          return 'Not tested with these settings.';
+          return `Not tested with these settings.${note.gap ? ` ${tendencyEn(note.gap, days)}` : ''}`;
         case 'holiday': {
           const dates = note.dates.map(dayEn).join(' and ');
           if (days === 1) {
@@ -312,6 +360,8 @@ export const COPY: Record<Lang, CopyDict> = {
           return 'Sunday 15:00 to 24:00 UTC: this number came out too low in our test.';
       }
     },
+    venueGapNote: (gap) =>
+      `The 24-hour chances here were not tested. ${tendencyEn(gap, 1)}`,
     colourLegend: 'Grey: under 10%. Orange: up to 30%. Red: over 30%.',
     marginLine: (mmPct, isHalfRule) =>
       isHalfRule
@@ -325,12 +375,8 @@ export const COPY: Record<Lang, CopyDict> = {
       entryMargin:
         'Uses the half-margin rule, which was not part of the test.',
       noFunding: 'Funding is left out here. The test included it.',
-      holiday:
-        'A US market holiday falls in this time. The numbers marked with it do not count as tested.',
-      unlistedYear:
-        'We have no list of US market holidays for this date, so the marked numbers do not count as tested.',
-      weekendHours:
-        'At this hour the 24-hour number does not count as tested. The 7-day method was tested against real past prices.',
+      marked:
+        'A number with an orange note under it does not count as tested. The method itself was tested against real past prices.',
     },
     basisLink: 'How accurate is it?',
     rangeNote:
@@ -366,11 +412,11 @@ export const COPY: Record<Lang, CopyDict> = {
       `Funding is a fee that long and short holders pay each other. Used here: ${aprPct} a year, the ${direction === 'LONG' ? 'lowest' : 'highest'} live rate.`,
     methodNoFunding: 'Funding, the fee that long and short holders pay each other, is left out.',
     methodSimilar:
-      'Similar positions are the ones in our test with the same holding time and a calculated chance in the same group. For BTC we count 10 coins. For stocks we count NVDA, MU and SOXL where there were enough, and otherwise 10 stocks and ETFs.',
+      'Similar positions are the ones in our test with the same holding time and a calculated chance in the same group. For BTC we count 10 coins. For stocks we count NVDA, MU and SOXL, and also all 10 stocks and ETFs, and show the higher rate where both groups are large enough.',
     tableTitle: '4-Venue Comparison',
     colVenue: 'Venue',
     colFunding: 'Funding / year',
-    colLiqDist: 'To liquidation',
+    colLiqDist: 'To\nliquidation',
     tagLowestFunding: 'Lowest live rate',
     tagHighestFunding: 'Highest live rate',
     tagNotListed: 'Not listed',
@@ -463,9 +509,7 @@ export const COPY: Record<Lang, CopyDict> = {
         oldVolatility: 'Old volatility, may not fit the current market',
         entryMargin: 'Half-margin rule, not part of the test',
         noFunding: 'Funding left out, unlike the test',
-        holiday: 'US market holiday: the marked numbers do not count as tested',
-        unlistedYear: 'No US holiday list for this date, not tested',
-        weekendHours: 'The 24-hour number does not count as tested at this hour',
+        marked: 'Numbers with an orange note do not count as tested',
       },
       rangeNote: 'Ranges were chosen after seeing the test results',
       marginLine: (mmPct, isHalfRule) =>
@@ -557,11 +601,11 @@ export const COPY: Record<Lang, CopyDict> = {
               pageStocks: 'NVDA, MU, SOXL의',
               stocks: '주식·ETF 10종의',
             }[note.of]
-          } 비슷한 포지션 중 ${rate(note.happenedPct)}가 청산됐습니다.`;
+          } 비슷한 포지션 중 ${rate(note.happenedPct)}\u2060가 청산됐습니다.`;
         case 'few':
           return '검증에 비슷한 포지션이 너무 적어 실제 비율은 알 수 없습니다.';
         case 'untested':
-          return '이 설정은 검증하지 않았습니다.';
+          return `이 설정은 검증하지 않았습니다.${note.gap ? ` ${tendencyKo(note.gap, days)}` : ''}`;
         case 'holiday': {
           const dates = note.dates.map(dayKo).join('과 ');
           if (days === 1) {
@@ -581,6 +625,8 @@ export const COPY: Record<Lang, CopyDict> = {
           return '한국시간 월요일 0~9시에는 실제보다 낮게 나오는 숫자입니다.';
       }
     },
+    venueGapNote: (gap) =>
+      `이 표의 24시간 확률은 검증하지 않았습니다. ${tendencyKo(gap, 1)}`,
     colourLegend: '회색은 10% 미만, 주황은 30%까지, 빨강은 30% 초과입니다.',
     marginLine: (mmPct, isHalfRule) =>
       isHalfRule
@@ -593,12 +639,8 @@ export const COPY: Record<Lang, CopyDict> = {
         '최신 가격을 불러오지 못했습니다. 지난 변동성으로 계산한 값이라 지금 시장과 다를 수 있습니다.',
       entryMargin: '절반 증거금 규칙으로 계산했습니다. 이 설정은 검증에 넣지 않았습니다.',
       noFunding: '펀딩을 뺀 값입니다. 검증은 펀딩을 넣고 했습니다.',
-      holiday:
-        '이 기간에 미국 휴장일이 있습니다. 휴장일 표시가 붙은 숫자는 검증된 값이 아닙니다.',
-      unlistedYear:
-        '이 날짜의 미국 휴장일 목록이 없어, 표시가 붙은 숫자는 검증된 값이 아닙니다.',
-      weekendHours:
-        '이 시간대의 24시간 숫자는 검증된 값이 아닙니다. 7일 계산 방법은 실제 과거 가격으로 검증했습니다.',
+      marked:
+        '주황색 설명이 붙은 숫자는 검증된 값이 아닙니다. 계산 방법 자체는 실제 과거 가격으로 검증했습니다.',
     },
     basisLink: '얼마나 정확한가요?',
     rangeNote:
@@ -634,7 +676,7 @@ export const COPY: Record<Lang, CopyDict> = {
       `펀딩은 롱과 숏이 서로 주고받는 수수료입니다. 여기서는 실시간 값 중 가장 ${direction === 'LONG' ? '낮은' : '높은'} 연 ${aprPct}를 씁니다.`,
     methodNoFunding: '롱과 숏이 서로 주고받는 수수료인 펀딩은 뺐습니다.',
     methodSimilar:
-      '비슷한 포지션이란 검증에서 보유 기간이 같고 계산된 확률이 같은 구간에 든 포지션을 말합니다. BTC는 코인 10종으로 셉니다. 주식은 NVDA, MU, SOXL만으로 세고, 그 수가 적으면 주식·ETF 10종으로 셉니다.',
+      '비슷한 포지션이란 검증에서 보유 기간이 같고 계산된 확률이 같은 구간에 든 포지션을 말합니다. BTC는 코인 10종으로 셉니다. 주식은 NVDA, MU, SOXL만으로도 세고 주식·ETF 10종 전체로도 셉니다. 둘 다 수가 충분하면 더 높은 비율을 보여 줍니다.',
     tableTitle: '4개 거래소 비교',
     colVenue: '거래소',
     colFunding: '연 펀딩',
@@ -656,7 +698,7 @@ export const COPY: Record<Lang, CopyDict> = {
       `Variational에서 절반 증거금 규칙이 적용되면 청산 거리가 ${safePct}에서 ${trapPct}로 줄어듭니다.`,
     stopSizingTitle: '손실 한도에 맞춘 포지션 크기',
     sizingVerdictLine: (stopPct, notional, lossUsd, plannedNotional, leverage) =>
-      `${stopPct} 움직이면 ${notional} 포지션이 ${lossUsd}를 잃습니다. 입력한 포지션은 ${leverage}배, ${plannedNotional}입니다.`,
+      `가격이 ${stopPct} 움직이면 ${notional} 포지션에서 ${lossUsd} 손실이 납니다. 입력한 포지션은 ${leverage}배, ${plannedNotional}입니다.`,
     stopSizeLabel: '손실 한도 기준 크기',
     stopDistanceLabel: '손절 거리',
     stopContextExample: (direction, stopPct, examplePrice) =>
@@ -731,9 +773,7 @@ export const COPY: Record<Lang, CopyDict> = {
         oldVolatility: '지난 변동성, 지금 시장과 다를 수 있음',
         entryMargin: '절반 증거금 규칙, 검증에 없던 설정',
         noFunding: '펀딩 제외, 검증 조건과 다름',
-        holiday: '미국 휴장일 표시가 붙은 숫자는 검증된 값이 아님',
-        unlistedYear: '미국 휴장일 목록이 없는 날짜, 검증 안 함',
-        weekendHours: '이 시간대의 24시간 숫자는 검증된 값이 아님',
+        marked: '주황색 설명이 붙은 숫자는 검증된 값이 아님',
       },
       rangeNote: '범위는 검증 결과를 본 뒤에 정함',
       marginLine: (mmPct, isHalfRule) =>
