@@ -1,0 +1,26 @@
+{
+  "read_at": "2026-12-23",
+  "volume_window": "30 full days to 2026-12-22, Lighter + Hyperliquid notional, USD millions",
+  "markets": {
+    "BTC":  {"class": "crypto", "source": "binance", "lighter_id": 1,   "imf": 0.02,   "mmf": 0.012,  "volume_musd": 163723},
+    "ETH":  {"class": "crypto", "source": "binance", "lighter_id": 0,   "imf": 0.02,   "mmf": 0.012,  "volume_musd": 41148},
+    "HYPE": {"class": "crypto", "source": "binance", "lighter_id": 24,  "imf": 0.05,   "mmf": 0.03,   "volume_musd": 14543},
+    "ZEC":  {"class": "crypto", "source": "binance", "lighter_id": 90,  "imf": 0.05,   "mmf": 0.03,   "volume_musd": 11603},
+    "SOL":  {"class": "crypto", "source": "binance", "lighter_id": 2,   "imf": 0.04,   "mmf": 0.024,  "volume_musd": 8189},
+    "NEAR": {"class": "crypto", "source": "binance", "lighter_id": 10,  "imf": 0.0666, "mmf": 0.0399, "volume_musd": 1969},
+    "XRP":  {"class": "crypto", "source": "binance", "lighter_id": 7,   "imf": 0.05,   "mmf": 0.03,   "volume_musd": 1568},
+    "XMR":  {"class": "crypto", "source": "binance", "lighter_id": 77,  "imf": 0.10,   "mmf": 0.06,   "volume_musd": 1274},
+    "LIT":  {"class": "crypto", "source": "binance", "lighter_id": 120, "imf": 0.20,   "mmf": 0.12,   "volume_musd": 907, "listed": "2026-01-02"},
+    "ENA":  {"class": "crypto", "source": "binance", "lighter_id": 29,  "imf": 0.10,   "mmf": 0.06,   "volume_musd": 591},
+    "NVDA": {"class": "stocks", "source": "lighter", "lighter_id": 110, "imf": 0.05,   "mmf": 0.03,   "volume_musd": 10360, "listed": "2025-11-26"},
+    "SOXL": {"class": "stocks", "source": "lighter", "lighter_id": 197, "imf": 0.05,   "mmf": 0.03,   "volume_musd": 6028, "listed": "2026-06-11"},
+    "MU":   {"class": "stocks", "source": "lighter", "lighter_id": 164, "imf": 0.05,   "mmf": 0.03,   "volume_musd": 3598, "listed": "2026-04-30"},
+    "SNDK": {"class": "stocks", "source": "binance", "lighter_id": 11649, "imf": 0.05, "mmf": 0.03,   "volume_musd": 3326, "split": {"at": "2026-11-20T01:39:00+00:00", "ratio": 8}},
+    "SPCX": {"class": "stocks", "source": "lighter", "lighter_id": 194, "imf": 0.05,   "mmf": 0.03,   "volume_musd": 2248, "listed": "2026-06-12"},
+    "GOOGL":{"class": "stocks", "source": "lighter", "lighter_id": 116, "imf": 0.05,   "mmf": 0.03,   "volume_musd": 2240, "listed": "2025-11-28"},
+    "TSLA": {"class": "stocks", "source": "lighter", "lighter_id": 112, "imf": 0.05,   "mmf": 0.03,   "volume_musd": 1156, "listed": "2025-11-26"},
+    "AAPL": {"class": "stocks", "source": "lighter", "lighter_id": 113, "imf": 0.05,   "mmf": 0.03,   "volume_musd": 1056, "listed": "2025-11-28"},
+    "NBIS": {"class": "stocks", "source": "lighter", "lighter_id": 189, "imf": 0.10,   "mmf": 0.06,   "volume_musd": 985, "listed": "2026-06-04"},
+    "META": {"class": "stocks", "source": "lighter", "lighter_id": 117, "imf": 0.05,   "mmf": 0.03,   "volume_musd": 864, "listed": "2025-11-28"}
+  }
+}

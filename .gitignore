@@ -4,3 +4,6 @@ artifacts/
 crates/*/target/
 .DS_Store
 *.local
+research/calibration/raw/
+research/calibration/harness/target/
+__pycache__/
