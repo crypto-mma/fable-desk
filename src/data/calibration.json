@@ -369,6 +369,11 @@
    "judged": 8
   }
  },
+ "nvda10to19": {
+  "said": 15.9,
+  "happened": 25.9,
+  "positions": 81
+ },
  "byHold": {
   "crypto": {
    "1": [
@@ -887,6 +892,180 @@
      "from": 90,
      "said": 92.8,
      "happened": 87.1,
+     "enough": false,
+     "low": false
+    }
+   ]
+  },
+  "pageStocks": {
+   "1": [
+    {
+     "from": 0,
+     "said": 0.1,
+     "happened": 0.5,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 1,
+     "said": 2.2,
+     "happened": 2.7,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 5,
+     "said": 7.5,
+     "happened": 15.6,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 10,
+     "said": 15.2,
+     "happened": 23.1,
+     "enough": true,
+     "low": true
+    },
+    {
+     "from": 20,
+     "said": 24.7,
+     "happened": 25.3,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 30,
+     "said": 34.5,
+     "happened": 30.8,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 40,
+     "said": 44.8,
+     "happened": 41.1,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 50,
+     "said": 55.0,
+     "happened": 51.1,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 60,
+     "said": 64.2,
+     "happened": 58.4,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 70,
+     "said": 75.6,
+     "happened": 68.8,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 80,
+     "said": 86.2,
+     "happened": 79.2,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 90,
+     "said": 91.0,
+     "happened": 84.0,
+     "enough": false,
+     "low": false
+    }
+   ],
+   "7": [
+    {
+     "from": 0,
+     "said": 0.2,
+     "happened": 1.5,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 1,
+     "said": 2.6,
+     "happened": 5.3,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 5,
+     "said": 6.5,
+     "happened": 3.8,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 10,
+     "said": 15.9,
+     "happened": 22.9,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 20,
+     "said": 24.1,
+     "happened": 18.2,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 30,
+     "said": 33.8,
+     "happened": 35.3,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 40,
+     "said": 45.8,
+     "happened": 46.2,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 50,
+     "said": 56.2,
+     "happened": 67.2,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 60,
+     "said": 64.5,
+     "happened": 60.8,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 70,
+     "said": 74.8,
+     "happened": 72.9,
+     "enough": false,
+     "low": false
+    },
+    {
+     "from": 80,
+     "said": 86.3,
+     "happened": 80.5,
+     "enough": true,
+     "low": false
+    },
+    {
+     "from": 90,
+     "said": 93.4,
+     "happened": 89.3,
      "enough": false,
      "low": false
     }

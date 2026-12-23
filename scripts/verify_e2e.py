@@ -31,12 +31,13 @@ SIZES = {"phone": (390, 844, 2), "desktop": (1440, 900, 1)}
 
 ORDINARY_TUESDAY = "2026-12-08T10:20"
 CHRISTMAS_DAY = "2026-12-25T03:20"
+NEW_YEARS_EVE = "2026-12-31T12:20"
 SUNDAY_EVENING = "2026-12-13T18:20"
 
 # A plain number from 10 to 89, or one of the printed ranges
 CHANCE = {
-    "en": r"([1-8]\d%|90%|under 10%|5 to 15%|5 to 20%|10 to 25%|over 80%)",
-    "ko": r"([1-8]\d%|90%|10% 미만|5~15%|5~20%|10~25%|80% 이상)",
+    "en": r"([1-7]\d%|80%|under 10%|5 to 15%|5 to 20%|10 to 30%|over 75%)",
+    "ko": r"([1-7]\d%|80%|10% 미만|5~15%|5~20%|10~30%|75% 이상)",
 }
 VERDICT = {
     "en": rf"5x BTC LONG: {CHANCE['en']} chance of liquidation within 7 days",
@@ -173,7 +174,7 @@ def check_reading(visit: Visit, lang: str, prices_blocked: bool, venues_blocked:
     expected = "oldVolatility" if prices_blocked else "noFunding" if venues_blocked else "tested"
     check(visit.basis() == expected, f"{visit.name}: basis {visit.basis()!r}, expected {expected!r}")
 
-    note = {"en": r"In our test, [\d.]+% of similar positions|too few similar|Not tested", "ko": r"비슷한 포지션의 [\d.]+%|너무 적어|검증하지 않"}
+    note = {"en": r"In our test, [\d.]+% of similar positions in 10 coins|too few similar|Not tested", "ko": r"코인 10종의 비슷한 포지션 중 [\d.]+%|너무 적어|검증하지 않"}
     for tile in ("chance-24h-value-note", "chance-7d-value-note"):
         check(re.search(note[lang], visit.text(tile)), f"{visit.name}: {tile} {visit.text(tile)!r}")
     check("1.2%" in visit.text("margin-line"), f"{visit.name}: the headline must name its margin: {visit.text('margin-line')!r}")
@@ -283,8 +284,9 @@ def check_controls(visit: Visit) -> None:
 def check_dates(browser: Browser) -> None:
     """Holding times that the engine's weekday calendar gets wrong are marked beside the number."""
     cases = {
-        "christmas": (CHRISTMAS_DAY, "holiday", "US market holiday (Dec 25): this number is too high.", "may be slightly high"),
-        "sunday": (SUNDAY_EVENING, "weekendHours", "this number came out too low in our test.", "of similar positions were liquidated."),
+        "christmas": (CHRISTMAS_DAY, "holiday", "US market holiday (Dec 25): this number is too high.", "(Dec 25 and Jan 1): this number may be too high."),
+        "new-years-eve": (NEW_YEARS_EVE, "holiday", "US market holiday (Jan 1) in this time: this number is not tested.", "may be slightly high"),
+        "sunday": (SUNDAY_EVENING, "weekendHours", "this number came out too low in our test.", "positions in 10 stocks and ETFs were liquidated."),
     }
     for name, (at, basis, day_note, week_note) in cases.items():
         visit = Visit(browser, f"phone-en-{name}", "phone", at=at)

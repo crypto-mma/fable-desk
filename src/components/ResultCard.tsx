@@ -27,13 +27,13 @@ function formatMs(ms: number): string {
   return String(Math.round(ms));
 }
 
-const signed = (pct: number) => `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+const signed = (pct: number) => `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
 const wholePct = (share: number) => `${Math.round(share * 100)}%`;
 
 const LEVEL_CLASSES: Record<ChanceLevel, { text: string; bar: string }> = {
   under10: { text: 'text-[#4E5968]', bar: 'bg-[#8B95A1]' },
   from10: { text: 'risk-caution-text', bar: 'bg-risk-caution' },
-  from30: { text: 'risk-high-text', bar: 'bg-risk-high' },
+  over30: { text: 'risk-high-text', bar: 'bg-risk-high' },
 };
 
 interface Tile {

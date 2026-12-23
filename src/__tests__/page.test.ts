@@ -208,9 +208,19 @@ describe('days and hours the test does not cover', () => {
     await until(pageReady);
     expect($('odds-basis')?.dataset.basis).toBe('holiday');
     expect(text('chance-24h-value-note')).toBe('US market holiday (Dec 25): this number is too high.');
-    expect(text('chance-7d-value-note')).toMatch(/holiday inside \(Dec 25\).*slightly high/);
+    expect(text('chance-7d-value-note')).toBe('US market holidays inside (Dec 25 and Jan 1): this number may be too high.');
     expect(text('venue-gap-note')).toContain('too high');
     expect(text('share-card-root')).toContain('US market holiday (Dec 25): this number is too high.');
+  }, 60_000);
+
+  it('the day before New Year: the last session of the year is inside, so the number is only called not tested', async () => {
+    await open('?asset=NVDA&lev=20', Date.UTC(2026, 11, 31, 12, 20));
+    await until(pageReady);
+    expect($('odds-basis')?.dataset.basis).toBe('holiday');
+    const neutral = 'US market holiday (Jan 1) in this time: this number is not tested.';
+    expect(text('chance-24h-value-note')).toBe(neutral);
+    expect(text('share-card-root')).toContain(neutral);
+    expect(text('venue-gap-note')).not.toContain('too high');
   }, 60_000);
 
   it('Sunday evening: the 24-hour number is marked too low, the 7-day one keeps its rate', async () => {
@@ -218,7 +228,7 @@ describe('days and hours the test does not cover', () => {
     await until(pageReady);
     expect($('odds-basis')?.dataset.basis).toBe('weekendHours');
     expect(text('chance-24h-value-note')).toMatch(/Sunday 15:00 to 24:00 UTC.*too low/);
-    expect(text('chance-7d-value-note')).toMatch(/of similar positions were liquidated/);
+    expect(text('chance-7d-value-note')).toBe('In our test, 44% of similar positions in 10 stocks and ETFs were liquidated.');
   }, 60_000);
 
   it('crypto trades every day, so it gets no such note', async () => {

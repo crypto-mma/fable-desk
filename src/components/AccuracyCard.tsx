@@ -57,7 +57,8 @@ function LowCell({ group }: { group: HoldGroup }) {
 }
 
 export function AccuracyCard({ copy }: { copy: CopyDict }) {
-  const { crypto, stocksBefore, stocksNow, crypto20d, crypto60d, oldPage } = calibration;
+  const { crypto, stocksBefore, stocksNow, nvda10to19, crypto20d, crypto60d, oldPage } =
+    calibration;
   const text = copy.accuracy;
 
   const findings: [string, string][] = [
@@ -70,6 +71,11 @@ export function AccuracyCard({ copy }: { copy: CopyDict }) {
         stocksNow.samples,
         count(stocksNow.said),
         count(stocksNow.happened),
+        {
+          said: whole(nvda10to19.said),
+          happened: whole(nvda10to19.happened),
+          positions: nvda10to19.positions,
+        },
       ),
     ],
     [
@@ -88,7 +94,7 @@ export function AccuracyCard({ copy }: { copy: CopyDict }) {
         cryptoWeek5to9: oneDecimal(holdGroup('crypto', 7, 5)),
         stocksDay5to9: oneDecimal(holdGroup('stocksNow', 1, 5)),
         stocksDay10to19: oneDecimal(holdGroup('stocksNow', 1, 10)),
-        cryptoWeek90up: whole(holdGroup('crypto', 7, 90).happened),
+        cryptoDay80to89: whole(holdGroup('crypto', 1, 80).happened),
       }),
     ],
     [

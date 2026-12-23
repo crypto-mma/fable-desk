@@ -492,10 +492,6 @@ export async function fetchAllLiveVenues(options?: {
 
 export const SNAPSHOT_DATE_ISO = '2026-12-18';
 
-export function getSnapshotBadgeDate(): string {
-  return SNAPSHOT_TIMESTAMP_KST;
-}
-
 /** Formats a UTC epoch ms timestamp into KST (UTC+9) HH:MM string deterministically. */
 export function formatKstHHMM(timestampMs: number): string {
   const kstDate = new Date(timestampMs + 9 * 60 * 60 * 1000);

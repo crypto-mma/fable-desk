@@ -299,6 +299,18 @@ Coins, one-day holds by starting day (UTC), said → happened. The page counts e
 | Saturday | 4.7% → 2.0% | 14.1% → 9.7% |
 | Sunday | 4.6% → 2.9% | 14.0% → 11.2% |
 
+The same for BTC, only where we said 5 to 9% and 10 to 19%. The page prints "5 to 15%" for the first group; Mondays and Tuesdays alone were just above it:
+
+| Start | 5 to 9% | 10 to 19% |
+|---|---|---|
+| Monday | 7.3% → 15.7% | 14.3% → 22.0% |
+| Tuesday | 7.2% → 17.4% | 14.5% → 13.5% |
+| Wednesday | 7.2% → 14.2% | 14.6% → 16.2% |
+| Thursday | 7.3% → 8.9% | 14.4% → 15.6% |
+| Friday | 7.3% → 12.3% | 14.4% → 19.0% |
+| Saturday | 7.2% → 2.6% | 14.4% → 2.7% |
+| Sunday | 7.2% → 3.9% | 14.3% → 8.3% |
+
 Engine error score minus textbook error score. Minus means the engine is better:
 
 | Class | Days | Side | 3x | 5x | 10x | 20x |
@@ -318,7 +330,7 @@ The textbook alone, stocks: fails mark 2 only (ratio 1.16, worst bucket 13.1 poi
 ## The page's own four assets
 
 The marks were fixed for whole classes, not for one asset. These lines apply the same rule to each asset alone. The stock lines are the held-back part, with the fix.
-Two judged groups miss: BTC at 70 to 80% was too high, on the cautious side. NVDA at 10 to 20% was too low, and the page prints a range there.
+Two judged groups miss: BTC at 70 to 80% was too high, on the cautious side. NVDA at 10 to 20% was too low. The page prints "10 to 30%" there, which holds it; the accuracy section names the miss.
 
 | Asset | From | Positions | Weeks | Said | Happened | Error | Textbook error | Judged groups that miss |
 |---|---|---|---|---|---|---|---|---|
@@ -359,7 +371,7 @@ Cut this finely, 128 groups were seen in at least 30 weeks and 11 of them are mo
 | Friday 18:00 | 50-60% | 54.9% | 35.4% | 79 | 31 |
 | Sunday 18:00 | 10-20% | 14.7% | 29.2% | 137 | 31 |
 
-So many small groups give some misses by chance. The two evenings are different: the cause is known, and an independent check of every start hour on other code and the full history found the same direction (Sunday 15:00 to 22:00 too low, Friday 16:00 to 22:00 too high, other hours within 5 points).
+So many small groups give some misses by chance. The two evenings are different: the cause is known, and a reviewer's own back-test found the same direction over 13 months. Its code is not in this repository. Counting only positions where the engine said 5 to 60%, starts on Friday from 16:00 were up to 11 points too high and on Sunday from 15:00 up to 13 points too low. The other 151 hours of the week were within 10 points, 35 of them more than 5 points off. Too low among those: Friday 11:00 to 13:00, Monday 00:00 to 01:00 and Sunday 00:00 to 01:00 UTC.
 The page therefore does not call the 24-hour number tested on Friday from 16:00 and on Sunday from 15:00 until the end of that UTC day, and says which way it is off. The share was not changed: all prices so far have been looked at, so nothing is left to judge a new one on. The next test is written in [PROTOCOL-HOURS.md](PROTOCOL-HOURS.md).
 
 ## Ranges printed on the page
@@ -373,38 +385,59 @@ For low and very high odds the page prints a range, not the engine's number. **T
 | BTC | 24 hours | 5 to 9% | 5 to 15% | 7.3% | 10.7% (8.5% to 13.4%) | 1,061 | 138 | |
 | BTC | 7 days | under 5% | under 10% | 0.8% | 2.3% (1.5% to 3.2%) | 1,340 | 347 | |
 | BTC | 7 days | 5 to 9% | 5 to 15% | 7.1% | 9.8% (5.0% to 15.4%) | 184 | 143 | |
+| BTC | 7 days | 80 to 89% | over 75% | 84.3% | 75.8% (62.5% to 91.3%) | 33 | 21 | too small to judge |
 | 10 coins | 24 hours | under 5% | under 10% | 0.6% | 1.3% (1.1% to 1.5%) | 86,196 | 360 | |
 | 10 coins | 24 hours | 5 to 9% | 5 to 15% | 7.2% | 8.1% (7.2% to 9.1%) | 7,618 | 351 | |
-| 10 coins | 24 hours | 90% or more | over 80% | 90.9% | 81.7% (69.0% to 89.8%) | 93 | 17 | too small to judge |
+| 10 coins | 24 hours | 80 to 89% | over 75% | 84.2% | 75.8% (72.3% to 78.9%) | 1,570 | 93 | |
+| 10 coins | 24 hours | 90% or more | over 75% | 90.9% | 81.7% (69.0% to 89.8%) | 93 | 17 | too small to judge |
 | 10 coins | 7 days | under 5% | under 10% | 1.2% | 3.8% (2.8% to 4.8%) | 5,526 | 352 | |
 | 10 coins | 7 days | 5 to 9% | 5 to 15% | 7.3% | 10.2% (8.3% to 12.1%) | 1,407 | 349 | |
-| 10 coins | 7 days | 90% or more | over 80% | 92.6% | 87.3% (83.9% to 90.4%) | 613 | 218 | |
+| 10 coins | 7 days | 80 to 89% | over 75% | 85.2% | 82.1% (80.0% to 84.1%) | 1,758 | 345 | |
+| 10 coins | 7 days | 90% or more | over 75% | 92.6% | 87.3% (83.9% to 90.4%) | 613 | 218 | |
 | NVDA, MU and SOXL | 24 hours | under 5% | under 10% | 0.5% | 0.8% (0.3% to 1.5%) | 3,218 | 32 | |
 | NVDA, MU and SOXL | 24 hours | 5 to 9% | 5 to 20% | 7.5% | 15.6% (6.8% to 25.2%) | 141 | 32 | |
-| NVDA, MU and SOXL | 24 hours | 10 to 19% | 10 to 25% | 15.2% | 23.1% (17.1% to 29.5%) | 286 | 32 | |
-| NVDA, MU and SOXL | 24 hours | 90% or more | over 80% | 91.0% | 84.0% (76.2% to 100.0%) | 25 | 8 | too small to judge |
+| NVDA, MU and SOXL | 24 hours | 10 to 19% | 10 to 30% | 15.2% | 23.1% (17.1% to 29.5%) | 286 | 32 | |
+| NVDA, MU and SOXL | 24 hours | 80 to 89% | over 75% | 86.2% | 79.2% (72.4% to 85.1%) | 183 | 24 | too small to judge |
+| NVDA, MU and SOXL | 24 hours | 90% or more | over 75% | 91.0% | 84.0% (76.2% to 100.0%) | 25 | 8 | too small to judge |
 | NVDA, MU and SOXL | 7 days | under 5% | under 10% | 1.0% | 2.9% (0.0% to 6.1%) | 209 | 32 | too small to judge |
 | NVDA, MU and SOXL | 7 days | 5 to 9% | 5 to 20% | 6.5% | 3.8% (0.0% to 10.7%) | 26 | 21 | too small to judge |
-| NVDA, MU and SOXL | 7 days | 10 to 19% | 10 to 25% | 15.9% | 22.9% (14.8% to 32.4%) | 83 | 31 | |
-| NVDA, MU and SOXL | 7 days | 90% or more | over 80% | 93.4% | 89.3% (81.5% to 98.3%) | 56 | 24 | too small to judge |
+| NVDA, MU and SOXL | 7 days | 10 to 19% | 10 to 30% | 15.9% | 22.9% (14.8% to 32.4%) | 83 | 31 | |
+| NVDA, MU and SOXL | 7 days | 80 to 89% | over 75% | 86.3% | 80.5% (74.6% to 85.3%) | 77 | 31 | |
+| NVDA, MU and SOXL | 7 days | 90% or more | over 75% | 93.4% | 89.3% (81.5% to 98.3%) | 56 | 24 | too small to judge |
 | 10 stocks and ETFs | 24 hours | under 5% | under 10% | 0.4% | 0.8% (0.4% to 1.2%) | 11,685 | 32 | |
 | 10 stocks and ETFs | 24 hours | 5 to 9% | 5 to 20% | 7.3% | 12.0% (6.9% to 17.2%) | 527 | 32 | |
-| 10 stocks and ETFs | 24 hours | 10 to 19% | 10 to 25% | 14.8% | 19.3% (15.3% to 24.0%) | 711 | 32 | |
-| 10 stocks and ETFs | 24 hours | 90% or more | over 80% | 91.0% | 84.0% (76.2% to 100.0%) | 25 | 8 | too small to judge |
+| 10 stocks and ETFs | 24 hours | 10 to 19% | 10 to 30% | 14.8% | 19.3% (15.3% to 24.0%) | 711 | 32 | |
+| 10 stocks and ETFs | 24 hours | 80 to 89% | over 75% | 84.9% | 77.8% (71.4% to 82.2%) | 270 | 26 | too small to judge |
+| 10 stocks and ETFs | 24 hours | 90% or more | over 75% | 91.0% | 84.0% (76.2% to 100.0%) | 25 | 8 | too small to judge |
 | 10 stocks and ETFs | 7 days | under 5% | under 10% | 0.8% | 2.1% (0.8% to 3.6%) | 896 | 32 | |
 | 10 stocks and ETFs | 7 days | 5 to 9% | 5 to 20% | 7.2% | 6.2% (2.6% to 10.2%) | 113 | 32 | too small to judge |
-| 10 stocks and ETFs | 7 days | 10 to 19% | 10 to 25% | 15.3% | 18.9% (13.1% to 25.2%) | 233 | 32 | |
-| 10 stocks and ETFs | 7 days | 90% or more | over 80% | 92.8% | 87.1% (81.8% to 93.5%) | 85 | 26 | too small to judge |
+| 10 stocks and ETFs | 7 days | 10 to 19% | 10 to 30% | 15.3% | 18.9% (13.1% to 25.2%) | 233 | 32 | |
+| 10 stocks and ETFs | 7 days | 80 to 89% | over 75% | 85.1% | 79.2% (74.4% to 83.8%) | 197 | 32 | |
+| 10 stocks and ETFs | 7 days | 90% or more | over 75% | 92.8% | 87.1% (81.8% to 93.5%) | 85 | 26 | too small to judge |
 | 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | under 5% | under 10% | 0.4% | 0.7% (0.4% to 1.1%) | 33,854 | 32 | |
 | 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | 5 to 9% | 5 to 20% | 7.3% | 9.8% (6.5% to 13.2%) | 1,735 | 32 | |
-| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | 10 to 19% | 10 to 25% | 14.9% | 15.4% (12.3% to 18.3%) | 2,473 | 32 | |
-| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | 90% or more | over 80% | 90.8% | 80.8% (65.0% to 88.3%) | 73 | 8 | too small to judge |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | 10 to 19% | 10 to 30% | 14.9% | 15.4% (12.3% to 18.3%) | 2,473 | 32 | |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | 80 to 89% | over 75% | 84.7% | 79.8% (76.6% to 82.7%) | 787 | 26 | too small to judge |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 24 hours | 90% or more | over 75% | 90.8% | 80.8% (65.0% to 88.3%) | 73 | 8 | too small to judge |
 | 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | under 5% | under 10% | 0.8% | 1.6% (0.6% to 2.7%) | 2,583 | 31 | |
 | 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | 5 to 9% | 5 to 20% | 7.0% | 6.0% (1.9% to 11.1%) | 336 | 31 | |
-| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | 10 to 19% | 10 to 25% | 15.2% | 18.2% (14.2% to 22.3%) | 661 | 31 | |
-| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | 90% or more | over 80% | 92.9% | 91.6% (87.4% to 93.9%) | 249 | 29 | too small to judge |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | 10 to 19% | 10 to 30% | 15.2% | 18.2% (14.2% to 22.3%) | 661 | 31 | |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | 80 to 89% | over 75% | 85.1% | 83.7% (78.9% to 88.0%) | 545 | 31 | |
+| 10 stocks and ETFs, starts at 06:00, 12:00 and 18:00 | 7 days | 90% or more | over 75% | 92.9% | 91.6% (87.4% to 93.9%) | 249 | 29 | too small to judge |
+| NVDA alone | both | under 5% | under 10% | 0.3% | 0.8% (0.3% to 1.6%) | 1,529 | 32 | |
+| NVDA alone | both | 5 to 9% | 5 to 20% | 7.5% | 25.0% (6.2% to 35.3%) | 28 | 12 | too small to judge |
+| NVDA alone | both | 10 to 19% | 10 to 30% | 15.9% | 25.9% (17.9% to 33.3%) | 81 | 30 | |
+| NVDA alone | both | 80 to 89% | over 75% | 87.5% | 87.5% (66.7% to 100.0%) | 8 | 5 | too small to judge |
+| NVDA alone | both | 90% or more | over 75% | 90.7% | 100.0% (100.0% to 100.0%) | 1 | 1 | too small to judge |
+| 10 stocks and ETFs, starts on Monday 00:00 | 24 hours | under 5% | under 10% | 0.4% | 1.2% (0.5% to 2.0%) | 1,519 | 32 | |
+| 10 stocks and ETFs, starts on Monday 00:00 | 24 hours | 5 to 9% | 5 to 20% | 7.2% | 14.0% (4.3% to 25.8%) | 86 | 30 | |
+| 10 stocks and ETFs, starts on Monday 00:00 | 24 hours | 10 to 19% | 10 to 30% | 14.8% | 26.1% (21.4% to 31.6%) | 142 | 31 | |
+| 10 stocks and ETFs, starts on Monday 00:00 | 24 hours | 80 to 89% | over 75% | 85.4% | 75.7% (67.9% to 82.4%) | 37 | 17 | too small to judge |
+| 10 stocks and ETFs, starts on Monday 00:00 | 24 hours | 90% or more | over 75% | 90.8% | 100.0% (100.0% to 100.0%) | 2 | 2 | too small to judge |
 
-**The ranges do not hold on Sunday evening.** For 24-hour stock holds from Sunday 18:00 UTC, 1.1% happened where the page prints "under 10%", but 21.2% where it prints "5 to 20%" and 29.2% where it prints "10 to 25%". In those hours the page says beside the number that it is too low.
+**One range does not hold on Sunday evening.** For 24-hour stock holds from Sunday 18:00 UTC, 21.2% happened where the page prints "5 to 20%". Where it prints "under 10%" and "10 to 30%", 1.1% and 29.2% happened. In those hours the page says beside the number that it is too low.
+"Over 75%" starts at 80% because of coins held for 24 hours: where the engine said 80 to 89%, 75.8% happened, so "over 80%" would be false there. BTC alone reached 80% too rarely to judge, so its range rests on the other coins.
+A range can start below the plain number just before it: 79%, then "over 75%". That does not mean less risk, and the page says so.
 
 ## Said and happened, by holding time
 
@@ -505,13 +538,28 @@ The calendar knows weekdays only, so a holiday gets a normal weekday's share. He
 
 | Hold | We said | Really happened |
 |---|---|---|
-| 24 hours, over a holiday (5 holidays, 352 positions) | 16.7% | 4.0% |
+| 24 hours, from 00:00 UTC on the holiday (5 holidays, 352 positions) | 16.7% | 4.0% |
 | 24 hours, all others | 12.2% | 12.0% |
 | 7 days, with a holiday inside | 31.7% | 31.4% |
 | 7 days, all others | 31.0% | 31.4% |
 
 The engine as shipped shows the same over all 11 holidays: 13.9% said, 2.5% happened. Five holidays are too few to measure a share for them, so none was added.
-The page shows a note beside the number and does not call it tested. Holiday dates (sourced): [NYSE](https://www.nyse.com/trade/hours-calendars).
+
+Other starting hours, 24-hour holds near the same 5 holidays (352 positions in each line):
+
+| Start | We said | Really happened |
+|---|---|---|
+| the day before, 00:00 UTC | 13.5% | 12.5% |
+| the day before, 06:00 UTC | 14.7% | 14.2% |
+| the day before, 12:00 UTC | 15.6% | 14.5% |
+| the day before, 18:00 UTC | 16.2% | 8.2% |
+| the holiday, 00:00 UTC | 16.7% | 4.0% |
+| the holiday, 06:00 UTC | 15.9% | 5.1% |
+| the holiday, 12:00 UTC | 14.8% | 6.2% |
+| the holiday, 18:00 UTC | 13.1% | 8.5% |
+
+The number is too high when no trading session lies inside the 24 hours. That is a start between 21:00 UTC the day before and 13:00 UTC on the holiday, and the page says "too high" only then. A start on the trading day before holds most of a normal session, and there the number was about right.
+The page marks every 24-hour stock hold that touches the holiday's UTC day and does not call it tested. For 7 days it names every holiday inside. Early closes are not marked. Holiday dates (sourced): [NYSE](https://www.nyse.com/trade/hours-calendars).
 
 ## Prices used, and what they can miss
 
@@ -539,7 +587,7 @@ Stock funding is charged per trading day, in the test and on the page: a 24-hour
    - `FIX.md` was written before this correction, so its weekday figures differ slightly from the tables here.
 2. **Old-page rival.** The first scoring gave the textbook trailing volatility. The protocol says the same volatility, so it now gets the page's. BTC then passes mark 1 and still fails mark 2.
 
-3. **Short distance.** The engine measured a short's distance to liquidation as `(1/L - m) / (1 - m)`. The venue's rule, used for the outcomes from the start, is `(1/L - m) / (1 + m)`. So shorts had too much room and their odds were up to 3 points too low.
+3. **Short distance.** The engine measured a short's distance to liquidation as `(1/L - m) / (1 - m)`. The venue's rule, used for the outcomes from the start, is `(1/L - m) / (1 + m)`. So shorts had too much room and their odds were too low: by up to 4 points on the page's assets, and by up to 13 points on LIT, whose margin of 12% was the highest in the test.
    The engine was corrected on 2026-12-24 and all short predictions were asked again with the same seeds. Long predictions did not change. No result went from pass to fail or back:
 
    | Test | Error before → after | Said before → after | Happened | Worst judged group before → after |
@@ -557,7 +605,7 @@ Stock funding is charged per trading day, in the test and on the page: a 24-hour
 - Margin rules are today's. Older ones were not found.
 - One week counts as one sample. Volatility errors can last longer than a week, so ranges use blocks of 4 weeks.
 - 32 held-back weeks is a short test for the stock fix. It contains a chip slump but no single-day market crash.
-- US market holidays, early closes and the hours of a trading day are not in the calendar, see above.
+- US market holidays, early closes and the hours of a trading day are not in the calendar, see above. The page marks holidays but not early closes.
 - Only Lighter's maintenance margins were tested. The page's venue table uses the same engine with each venue's own margin; those chances were not compared with past prices.
 - Stocks were not tested at 20 and 60 days: 13 months hold too few separate periods.
 - DRAM ETF was excluded as Korea-linked: 45 to 49% Samsung and SK Hynix (sourced: [StockAnalysis](https://stockanalysis.com/etf/dram/holdings/), [Nasdaq](https://nasdaq.com/articles/meet-roundhill-etf-26-its-assets-parked-micron-technology-stock)).

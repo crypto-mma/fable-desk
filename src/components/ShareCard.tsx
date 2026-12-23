@@ -28,7 +28,7 @@ interface ShareCardProps {
 const LEVEL_COLOR: Record<ChanceLevel, string> = {
   under10: '#D1D5DB',
   from10: '#F5A623',
-  from30: '#F25C66',
+  over30: '#F25C66',
 };
 const NEUTRAL = '#9CA3AF';
 const WARNING = '#F5A623';

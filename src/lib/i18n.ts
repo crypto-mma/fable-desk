@@ -151,6 +151,7 @@ export interface CopyDict {
       fixedWeeks: number,
       fixedSaid: string,
       fixedHappened: string,
+      nvda: { said: string; happened: string; positions: number },
     ) => string;
     oldPageHead: string;
     oldPage: (
@@ -165,7 +166,7 @@ export interface CopyDict {
       cryptoWeek5to9: string;
       stocksDay5to9: string;
       stocksDay10to19: string;
-      cryptoWeek90up: string;
+      cryptoDay80to89: string;
     }) => string;
     longHead: string;
     long: (
@@ -281,15 +282,28 @@ export const COPY: Record<Lang, CopyDict> = {
     chanceNote: (note, days) => {
       switch (note.kind) {
         case 'rate':
-          return `In our test, ${rate(note.happenedPct)} of similar positions were liquidated.`;
+          return `In our test, ${rate(note.happenedPct)} of similar ${
+            {
+              coins: 'positions in 10 coins',
+              pageStocks: 'NVDA, MU and SOXL positions',
+              stocks: 'positions in 10 stocks and ETFs',
+            }[note.of]
+          } were liquidated.`;
         case 'few':
           return 'Our test had too few similar positions to give a rate.';
         case 'untested':
           return 'Not tested with these settings.';
-        case 'holiday':
-          return days === 1
-            ? `US market holiday (${dayEn(note.date)}): this number is too high.`
-            : `US market holiday inside (${dayEn(note.date)}): this number may be slightly high.`;
+        case 'holiday': {
+          const dates = note.dates.map(dayEn).join(' and ');
+          if (days === 1) {
+            return note.isAllClosed
+              ? `US market holiday (${dates}): this number is too high.`
+              : `US market holiday (${dates}) in this time: this number is not tested.`;
+          }
+          return note.dates.length > 1
+            ? `US market holidays inside (${dates}): this number may be too high.`
+            : `US market holiday inside (${dates}): this number may be slightly high.`;
+        }
         case 'unlistedYear':
           return 'We have no US holiday list for this date. Not tested.';
         case 'fridayHours':
@@ -298,11 +312,11 @@ export const COPY: Record<Lang, CopyDict> = {
           return 'Sunday 15:00 to 24:00 UTC: this number came out too low in our test.';
       }
     },
-    colourLegend: 'Grey: under 10%. Orange: up to 29%. Red: 30% or more.',
+    colourLegend: 'Grey: under 10%. Orange: up to 30%. Red: over 30%.',
     marginLine: (mmPct, isHalfRule) =>
       isHalfRule
-        ? `Uses a maintenance margin of ${mmPct}, half of your starting margin.`
-        : `Uses Lighter's maintenance margin of ${mmPct}. A venue with a higher one liquidates you earlier: see each venue's own chance below.`,
+        ? `Uses a maintenance margin of ${mmPct}, half of your starting margin. You are liquidated when what is left of your money falls to this share of the position.`
+        : `Uses Lighter's maintenance margin of ${mmPct}: you are liquidated when what is left of your money falls to this share of the position. A venue with a higher one liquidates you earlier, see each venue's own chance below.`,
     basisNote: {
       tested: 'This method was tested against real past prices.',
       whatIf: 'What-if volatility. These chances were not tested.',
@@ -320,7 +334,7 @@ export const COPY: Record<Lang, CopyDict> = {
     },
     basisLink: 'How accurate is it?',
     rangeNote:
-      'A range means that our test showed an exact number would be wrong here. We chose the ranges after seeing the results, so they have not passed a test of their own.',
+      'A range means that our test showed an exact number would be wrong here. We chose the ranges after seeing the results, so they have not passed a test of their own. A range is wider than a single number, not lower or higher.',
     fundingInputNote:
       "Funding here is one venue's live rate. The test used the average of the 24 hours before.",
     volatilityLine: (volPct, dateKst) =>
@@ -352,7 +366,7 @@ export const COPY: Record<Lang, CopyDict> = {
       `Funding is a fee that long and short holders pay each other. Used here: ${aprPct} a year, the ${direction === 'LONG' ? 'lowest' : 'highest'} live rate.`,
     methodNoFunding: 'Funding, the fee that long and short holders pay each other, is left out.',
     methodSimilar:
-      'Similar positions are the ones in our test with the same holding time, the same kind of asset (10 coins, or 10 stocks and ETFs) and a calculated chance in the same group.',
+      'Similar positions are the ones in our test with the same holding time and a calculated chance in the same group. For BTC we count 10 coins. For stocks we count NVDA, MU and SOXL where there were enough, and otherwise 10 stocks and ETFs.',
     tableTitle: '4-Venue Comparison',
     colVenue: 'Venue',
     colFunding: 'Funding / year',
@@ -408,14 +422,14 @@ export const COPY: Record<Lang, CopyDict> = {
       crypto: (said, happened) =>
         `10 coins, 2020 to 2026. We said ${said} liquidations and ${happened} happened.`,
       stocksHead: 'Stocks failed, then passed after one fix.',
-      stocks: (said, happened, fixedWeeks, fixedSaid, fixedHappened) =>
-        `10 stocks and ETFs, 13 months. We said ${said} and ${happened} happened, because closed markets counted as open. Each weekday now carries its own share of the risk. On ${fixedWeeks} later weeks we said ${fixedSaid} and ${fixedHappened} happened. The first scoring of that fix failed too, because we had read a stock split as a crash.`,
+      stocks: (said, happened, fixedWeeks, fixedSaid, fixedHappened, nvda) =>
+        `10 stocks and ETFs, 13 months. We said ${said} and ${happened} happened, because closed markets counted as open. Each weekday now carries its own share of the risk. On ${fixedWeeks} later weeks we said ${fixedSaid} and ${fixedHappened} happened. The first scoring of that fix failed too, because we had read a stock split as a crash. NVDA alone still missed once: where we said ${nvda.said}, ${nvda.happened} of ${nvda.positions} positions were liquidated.`,
       oldPageHead: 'The old version of this page failed.',
       oldPage: (btcMissed, btcGroups, stocksMissed, stocksGroups) =>
         `Its volatility was typed in by hand. ${btcMissed} of ${btcGroups} groups missed for BTC, and ${stocksMissed} of ${stocksGroups} for stocks. Volatility is now measured from prices every hour.`,
       lowHead: 'Low chances were too low, and very high ones too high.',
       low: (r) =>
-        `Crypto held for 7 days: ${r.cryptoWeekUnder1} were liquidated where we said under 1%, and ${r.cryptoWeek5to9} where we said 5 to 9%. Stocks held for 24 hours: ${r.stocksDay5to9} where we said 5 to 9%, and ${r.stocksDay10to19} where we said 10 to 19%. Crypto held for 7 days where we said 90% or more: ${r.cryptoWeek90up}. The page now prints ranges for these chances. We chose the ranges after seeing the results, so they are not a passed test.`,
+        `Crypto held for 7 days: ${r.cryptoWeekUnder1} were liquidated where we said under 1%, and ${r.cryptoWeek5to9} where we said 5 to 9%. Stocks held for 24 hours: ${r.stocksDay5to9} where we said 5 to 9%, and ${r.stocksDay10to19} where we said 10 to 19%. Crypto held for 24 hours: ${r.cryptoDay80to89} where we said 80 to 89%. The page now prints ranges for these chances. We chose the ranges after seeing the results, so they are not a passed test.`,
       longHead: '20 and 60 days are gone.',
       long: (said20, happened20, said60, happened60) =>
         `Both failed on crypto. At 20 days the simulation was slightly less accurate than the free formula, and its low chances were too low: we said ${said20} and ${happened20} happened. At 60 days we said ${said60} and ${happened60} happened. Stocks were not tested that far, their history is too short.`,
@@ -435,7 +449,7 @@ export const COPY: Record<Lang, CopyDict> = {
       splitNote:
         'The rows under 10% are split by holding time. We made this split after seeing the results, because a single row hid how low these chances were. ▲ marks chances that were clearly too low. A dash means too few positions to say.',
       limits:
-        "Tested at 3x, 5x, 10x and 20x with Lighter's margins, for holds of 1 and 7 days. Stocks now were tested on 32 weeks only, which is short. For stocks held 24 hours, US market holidays and starts on Friday from 16:00 or Sunday from 15:00 UTC came out wrong, so the page marks them. Fees and exchange outages are not included.",
+        "Tested at 3x, 5x, 10x and 20x with Lighter's margins, for holds of 1 and 7 days. Stocks now were tested on 32 weeks only, which is short. For stocks held 24 hours, US market holidays and starts on Friday from 16:00 or Sunday from 15:00 UTC came out wrong, so the page marks them. Days when the US market closes early are not marked. Fees and exchange outages are not included.",
       dataCredit:
         'Test data: calculated from Binance Vision and Lighter prices, shared under CC BY-NC-SA 4.0.',
       link: 'Full method, every table and the data',
@@ -537,15 +551,28 @@ export const COPY: Record<Lang, CopyDict> = {
     chanceNote: (note, days) => {
       switch (note.kind) {
         case 'rate':
-          return `과거 가격으로 검증했을 때 비슷한 포지션의 ${rate(note.happenedPct)}가 청산됐습니다.`;
+          return `과거 가격으로 검증했을 때 ${
+            {
+              coins: '코인 10종의',
+              pageStocks: 'NVDA, MU, SOXL의',
+              stocks: '주식·ETF 10종의',
+            }[note.of]
+          } 비슷한 포지션 중 ${rate(note.happenedPct)}가 청산됐습니다.`;
         case 'few':
           return '검증에 비슷한 포지션이 너무 적어 실제 비율은 알 수 없습니다.';
         case 'untested':
           return '이 설정은 검증하지 않았습니다.';
-        case 'holiday':
-          return days === 1
-            ? `${dayKo(note.date)}은 미국 휴장일이라 실제보다 높게 나온 숫자입니다.`
-            : `${dayKo(note.date)} 미국 휴장일이 끼어 있어 조금 높게 나왔을 수 있습니다.`;
+        case 'holiday': {
+          const dates = note.dates.map(dayKo).join('과 ');
+          if (days === 1) {
+            return note.isAllClosed
+              ? `${dates}은 미국 휴장일이라 실제보다 높게 나온 숫자입니다.`
+              : `${dates} 미국 휴장일이 끼어 있어 검증하지 않은 숫자입니다.`;
+          }
+          return note.dates.length > 1
+            ? `${dates} 미국 휴장일이 끼어 있어 실제보다 높게 나왔을 수 있습니다.`
+            : `${dates} 미국 휴장일이 끼어 있어 조금 높게 나왔을 수 있습니다.`;
+        }
         case 'unlistedYear':
           return '이 날짜의 미국 휴장일 목록이 없습니다. 검증하지 않은 값입니다.';
         case 'fridayHours':
@@ -554,11 +581,11 @@ export const COPY: Record<Lang, CopyDict> = {
           return '한국시간 월요일 0~9시에는 실제보다 낮게 나오는 숫자입니다.';
       }
     },
-    colourLegend: '회색은 10% 미만, 주황은 29%까지, 빨강은 30% 이상입니다.',
+    colourLegend: '회색은 10% 미만, 주황은 30%까지, 빨강은 30% 초과입니다.',
     marginLine: (mmPct, isHalfRule) =>
       isHalfRule
-        ? `유지증거금 ${mmPct}(처음 넣는 증거금의 절반) 기준입니다.`
-        : `Lighter 거래소의 유지증거금 ${mmPct} 기준입니다. 유지증거금이 더 높은 거래소에서는 더 빨리 청산됩니다. 거래소별 확률은 아래 표에 있습니다.`,
+        ? `유지증거금 ${mmPct}(처음 넣는 증거금의 절반) 기준입니다. 남은 돈이 포지션 금액의 이 비율까지 줄면 청산됩니다.`
+        : `Lighter 거래소의 유지증거금 ${mmPct} 기준입니다. 남은 돈이 포지션 금액의 이 비율까지 줄면 청산된다는 뜻입니다. 이 비율이 더 높은 거래소에서는 더 빨리 청산됩니다. 거래소별 확률은 아래 표에 있습니다.`,
     basisNote: {
       tested: '이 계산 방법은 실제 과거 가격으로 검증했습니다.',
       whatIf: '가정한 변동성입니다. 이 확률은 검증하지 않았습니다.',
@@ -575,7 +602,7 @@ export const COPY: Record<Lang, CopyDict> = {
     },
     basisLink: '얼마나 정확한가요?',
     rangeNote:
-      '검증에서 숫자 하나로는 맞지 않았던 확률은 범위로 표시합니다. 범위는 결과를 본 뒤에 정했으므로 범위 자체가 검증을 통과한 것은 아닙니다.',
+      '검증에서 숫자 하나로는 맞지 않았던 확률은 범위로 표시합니다. 범위는 결과를 본 뒤에 정했으므로 범위 자체가 검증을 통과한 것은 아닙니다. 범위는 숫자 하나보다 폭이 넓을 뿐, 위험이 더 낮거나 높다는 뜻이 아닙니다.',
     fundingInputNote:
       '펀딩은 한 거래소의 실시간 값입니다. 검증에는 직전 24시간 평균을 썼습니다.',
     volatilityLine: (volPct, dateKst) =>
@@ -607,7 +634,7 @@ export const COPY: Record<Lang, CopyDict> = {
       `펀딩은 롱과 숏이 서로 주고받는 수수료입니다. 여기서는 실시간 값 중 가장 ${direction === 'LONG' ? '낮은' : '높은'} 연 ${aprPct}를 씁니다.`,
     methodNoFunding: '롱과 숏이 서로 주고받는 수수료인 펀딩은 뺐습니다.',
     methodSimilar:
-      '비슷한 포지션이란 검증에서 보유 기간과 자산 종류(코인 10종 또는 주식·ETF 10종)가 같고, 계산된 확률이 같은 구간에 든 포지션을 말합니다.',
+      '비슷한 포지션이란 검증에서 보유 기간이 같고 계산된 확률이 같은 구간에 든 포지션을 말합니다. BTC는 코인 10종으로 셉니다. 주식은 NVDA, MU, SOXL만으로 세고, 그 수가 적으면 주식·ETF 10종으로 셉니다.',
     tableTitle: '4개 거래소 비교',
     colVenue: '거래소',
     colFunding: '연 펀딩',
@@ -663,14 +690,14 @@ export const COPY: Record<Lang, CopyDict> = {
       crypto: (said, happened) =>
         `코인 10종, 2020~2026년. 청산 ${said}건을 예상했고 실제로 ${happened}건이 일어났습니다.`,
       stocksHead: '주식은 실패했고, 한 번 고친 뒤 통과했습니다.',
-      stocks: (said, happened, fixedWeeks, fixedSaid, fixedHappened) =>
-        `주식과 ETF 10종, 13개월. ${said}건을 예상했지만 실제는 ${happened}건이었습니다. 장이 쉬는 주말도 거래일처럼 계산했기 때문입니다. 이제 요일마다 위험을 다르게 나눕니다. 이후 ${fixedWeeks}주에서는 ${fixedSaid}건을 예상했고 ${fixedHappened}건이 일어났습니다. 고친 방법도 첫 채점에서는 실패했습니다. 주식 분할을 폭락으로 잘못 읽었기 때문입니다.`,
+      stocks: (said, happened, fixedWeeks, fixedSaid, fixedHappened, nvda) =>
+        `주식과 ETF 10종, 13개월. ${said}건을 예상했지만 실제는 ${happened}건이었습니다. 장이 쉬는 주말도 거래일처럼 계산했기 때문입니다. 이제 요일마다 위험을 다르게 나눕니다. 이후 ${fixedWeeks}주에서는 ${fixedSaid}건을 예상했고 ${fixedHappened}건이 일어났습니다. 고친 방법도 첫 채점에서는 실패했습니다. 주식 분할을 폭락으로 잘못 읽었기 때문입니다. NVDA만 따로 보면 한 구간이 여전히 빗나갔습니다. ${nvda.said}라고 한 포지션 ${nvda.positions}개 중 ${nvda.happened}가 청산됐습니다.`,
       oldPageHead: '이 페이지의 이전 버전은 실패했습니다.',
       oldPage: (btcMissed, btcGroups, stocksMissed, stocksGroups) =>
         `변동성을 손으로 입력해 썼습니다. BTC는 ${btcGroups}개 구간 중 ${btcMissed}개, 주식은 ${stocksGroups}개 중 ${stocksMissed}개가 빗나갔습니다. 지금은 매시간 가격에서 측정합니다.`,
       lowHead: '낮은 확률은 실제보다 낮게, 아주 높은 확률은 높게 나왔습니다.',
       low: (r) =>
-        `코인 7일 보유: 1% 미만이라고 한 포지션은 ${r.cryptoWeekUnder1}, 5~9%라고 한 포지션은 ${r.cryptoWeek5to9}가 청산됐습니다. 주식 24시간 보유: 5~9%라고 한 포지션은 ${r.stocksDay5to9}, 10~19%라고 한 포지션은 ${r.stocksDay10to19}가 청산됐습니다. 코인 7일 보유에서 90% 이상이라고 한 포지션은 ${r.cryptoWeek90up}가 청산됐습니다. 그래서 이런 확률은 범위로 표시합니다. 범위는 결과를 본 뒤에 정한 것이라 검증을 통과한 값이 아닙니다.`,
+        `코인 7일 보유: 1% 미만이라고 한 포지션은 ${r.cryptoWeekUnder1}, 5~9%라고 한 포지션은 ${r.cryptoWeek5to9}가 청산됐습니다. 주식 24시간 보유: 5~9%라고 한 포지션은 ${r.stocksDay5to9}, 10~19%라고 한 포지션은 ${r.stocksDay10to19}가 청산됐습니다. 코인 24시간 보유: 80~89%라고 한 포지션은 ${r.cryptoDay80to89}가 청산됐습니다. 그래서 이런 확률은 범위로 표시합니다. 범위는 결과를 본 뒤에 정한 것이라 검증을 통과한 값이 아닙니다.`,
       longHead: '20일과 60일 확률은 뺐습니다.',
       long: (said20, happened20, said60, happened60) =>
         `코인에서 둘 다 실패했습니다. 20일은 무료 공식보다 조금 덜 정확했고, 낮은 확률이 실제보다 낮게 나왔습니다(예상 ${said20}, 실제 ${happened20}). 60일은 ${said60}라고 했을 때 ${happened60}가 청산됐습니다. 주식은 기록이 짧아 이 기간을 검증하지 못했습니다.`,
@@ -690,7 +717,7 @@ export const COPY: Record<Lang, CopyDict> = {
       splitNote:
         '10% 미만은 보유 기간별로 나눴습니다. 한 줄로 묶으면 확률이 얼마나 낮게 나왔는지 가려져서, 결과를 본 뒤에 나눈 것입니다. ▲는 실제보다 확실히 낮게 나온 확률, -는 포지션이 너무 적어 말할 수 없는 구간입니다.',
       limits:
-        '3배, 5배, 10배, 20배와 Lighter의 유지증거금으로 1일과 7일 보유를 검증했습니다. 주식(현재)은 32주만 검증해 기간이 짧습니다. 주식을 24시간 보유할 때 미국 휴장일, 그리고 한국시간 토요일 1~9시와 월요일 0~9시에 시작한 경우는 잘 맞지 않아 페이지에 따로 표시합니다. 수수료와 거래소 장애는 반영하지 않았습니다.',
+        '3배, 5배, 10배, 20배와 Lighter의 유지증거금으로 1일과 7일 보유를 검증했습니다. 주식(현재)은 32주만 검증해 기간이 짧습니다. 주식을 24시간 보유할 때 미국 휴장일, 그리고 한국시간 토요일 1~9시와 월요일 0~9시에 시작한 경우는 잘 맞지 않아 페이지에 따로 표시합니다. 미국 증시가 일찍 닫는 날은 표시하지 않습니다. 수수료와 거래소 장애는 반영하지 않았습니다.',
       dataCredit:
         '검증 데이터: Binance Vision과 Lighter의 가격으로 계산했으며 CC BY-NC-SA 4.0으로 공개합니다.',
       link: '전체 방법과 모든 표, 데이터 보기',

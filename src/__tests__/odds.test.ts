@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import calibration from '../data/calibration.json';
 import savedVolatility from '../data/savedVolatility.json';
-import { ASSETS, MARKET_DATA } from '../data/markets';
+import { type AssetId, ASSETS, MARKET_DATA } from '../data/markets';
 import { US_MARKET_HOLIDAYS } from '../data/usMarketHolidays';
 import { COPY } from '../lib/i18n';
 import { formatKst } from '../lib/kst';
-import { calendarGap, type ChanceNote, resolveOddsBasis } from '../lib/odds';
+import { calendarGap, type CalendarGap, type ChanceNote, chanceNote, type OddsView, resolveOddsBasis } from '../lib/odds';
 import {
   fetchVolatility,
   type HourlyClose,
@@ -136,13 +136,29 @@ describe('what the stock calendar misses', () => {
 
   it('marks 24 hours that touch a US market holiday, and 7 days that hold one', () => {
     expect(kind('2026-12-24T00:00', 1)).toBeNull();
-    expect(calendarGap('NVDA', at('2026-12-24T01:00'), 1)).toEqual({ kind: 'holiday', date: '2026-12-25' });
+    expect(kind('2026-12-24T01:00', 1)).toBe('holiday');
     expect(kind('2026-12-25T23:00', 1)).toBe('holiday');
     expect(kind('2026-12-26T00:00', 1)).toBeNull();
     expect(kind('2026-12-24T00:00', 7)).toBe('holiday');
-    expect(calendarGap('MU', at('2026-12-26T00:00'), 7)).toEqual({ kind: 'holiday', date: '2027-01-01' });
+    expect(calendarGap('MU', at('2026-12-26T00:00'), 7)).toMatchObject({ dates: ['2027-01-01'] });
+    expect(calendarGap('MU', at('2026-12-25T23:00'), 7)).toMatchObject({ dates: ['2026-12-25', '2027-01-01'] });
     expect(kind('2027-01-02T00:00', 7)).toBeNull();
     expect(kind('2026-12-25T12:00', 1, 'BTC')).toBeNull();
+  });
+
+  it('calls a holiday number too high only when no trading session lies in the 24 hours', () => {
+    const note = (iso: string) => COPY.en.chanceNote(calendarGap('NVDA', at(iso), 1)!, 1);
+    const tooHigh = 'US market holiday (Jan 1): this number is too high.';
+    const neutral = 'US market holiday (Jan 1) in this time: this number is not tested.';
+    // Friday 2027-01-01. The last session before it closes at 21:00 UTC.
+    for (const iso of ['2026-12-31T21:00', '2027-01-01T00:00', '2027-01-01T13:00']) expect(note(iso), iso).toBe(tooHigh);
+    for (const iso of ['2026-12-31T01:00', '2026-12-31T12:00', '2026-12-31T20:00', '2027-01-01T14:00', '2027-01-01T23:00']) {
+      expect(note(iso), iso).toBe(neutral);
+    }
+    // Monday 2027-01-18: by the evening the window holds Tuesday's session. In summer it opens an hour earlier.
+    expect(note('2027-01-18T18:00')).toMatch(/not tested/);
+    expect(note('2027-07-05T13:00')).toMatch(/too high/);
+    expect(note('2027-07-05T14:00')).toMatch(/not tested/);
   });
 
   it('marks 24 hours from Friday 16:00 and Sunday 15:00 UTC until the end of that day', () => {
@@ -165,13 +181,19 @@ describe('what the stock calendar misses', () => {
 
   it('says which way the number is off, in both languages', () => {
     const notes = (lang: 'en' | 'ko') => [
-      COPY[lang].chanceNote({ kind: 'holiday', date: '2026-12-25' }, 1),
+      COPY[lang].chanceNote({ kind: 'holiday', dates: ['2026-12-25'], isAllClosed: true }, 1),
+      COPY[lang].chanceNote({ kind: 'holiday', dates: ['2026-12-25'], isAllClosed: false }, 1),
       COPY[lang].chanceNote({ kind: 'fridayHours' }, 1),
       COPY[lang].chanceNote({ kind: 'sundayHours' }, 1),
-      COPY[lang].chanceNote({ kind: 'holiday', date: '2026-12-25' }, 7),
+      COPY[lang].chanceNote({ kind: 'holiday', dates: ['2026-12-25'], isAllClosed: false }, 7),
+      COPY[lang].chanceNote({ kind: 'holiday', dates: ['2026-12-25', '2027-01-01'], isAllClosed: false }, 7),
     ];
-    ['too high', 'too high', 'too low', 'slightly high'].forEach((way, i) => expect(notes('en')[i]).toContain(way));
-    ['보다 높게', '보다 높게', '보다 낮게', '조금 높게'].forEach((way, i) => expect(notes('ko')[i]).toContain(way));
+    ['is too high', 'is not tested', 'too high', 'too low', 'slightly high', 'Dec 25 and Jan 1): this number may be too high'].forEach(
+      (way, i) => expect(notes('en')[i]).toContain(way),
+    );
+    ['보다 높게', '검증하지 않은', '보다 높게', '보다 낮게', '조금 높게', '12월 25일과 1월 1일 미국 휴장일이 끼어 있어 실제보다 높게'].forEach(
+      (way, i) => expect(notes('ko')[i]).toContain(way),
+    );
   });
 });
 
@@ -240,7 +262,7 @@ describe('chances', () => {
       fundingIncluded: true,
       gaps: { 1: null, 7: null },
     } as const;
-    const holiday = { kind: 'holiday', date: '2026-12-25' } as const;
+    const holiday: CalendarGap = { kind: 'holiday', dates: ['2026-12-25'], isAllClosed: true };
     expect(resolveOddsBasis(tested)).toBe('tested');
     expect(resolveOddsBasis({ ...tested, choice: 'calmer' })).toBe('whatIf');
     expect(resolveOddsBasis({ ...tested, volatilityIsOld: true })).toBe('oldVolatility');
@@ -253,13 +275,38 @@ describe('chances', () => {
   });
 });
 
+describe('the rate under a chance', () => {
+  const noteFor = (asset: AssetId, pct: number, days: 1 | 7) =>
+    chanceNote(asset, { gaps: { 1: null, 7: null }, basis: 'tested', within24hPct: pct, within7dPct: pct } as OddsView, days);
+  const { crypto, pageStocks, stocksNow } = calibration.byHold;
+
+  it("is that of the page's three stocks where the test holds enough of them, else that of all ten", () => {
+    expect(noteFor('NVDA', 15, 1)).toEqual({ kind: 'rate', happenedPct: pageStocks[1][3].happened, of: 'pageStocks' });
+    expect(pageStocks[1][3].happened).toBeGreaterThan(stocksNow[1][3].happened);
+    expect(pageStocks[1][7].enough).toBe(false);
+    expect(noteFor('MU', 55, 1)).toEqual({ kind: 'rate', happenedPct: stocksNow[1][7].happened, of: 'stocks' });
+    expect(noteFor('SOXL', 95, 1)).toEqual({ kind: 'few' });
+    expect(noteFor('BTC', 15, 7)).toEqual({ kind: 'rate', happenedPct: crypto[7][3].happened, of: 'coins' });
+  });
+
+  it('names the group it was measured on', () => {
+    const say = (lang: 'en' | 'ko', asset: AssetId, pct: number) => COPY[lang].chanceNote(noteFor(asset, pct, 1), 1);
+    expect(say('en', 'NVDA', 15)).toContain('NVDA, MU and SOXL');
+    expect(say('en', 'NVDA', 55)).toContain('10 stocks and ETFs');
+    expect(say('en', 'BTC', 15)).toContain('10 coins');
+    expect(say('ko', 'NVDA', 15)).toContain('NVDA, MU, SOXL');
+    expect(say('ko', 'NVDA', 55)).toContain('주식·ETF 10종');
+    expect(say('ko', 'BTC', 15)).toContain('코인 10종');
+  });
+});
+
 describe('what the page says', () => {
   /** Every string the page can show in one language, with functions called on sample values. */
   function allCopy(value: unknown): string[] {
     if (typeof value === 'string') return [value];
     if (typeof value === 'function') {
       const run = value as (...args: unknown[]) => string;
-      return ['LONG', 'SHORT'].map((side) => run(side, side, side, side, side));
+      return ['LONG', 'SHORT'].map((side) => run(side, side, side, side, side, side));
     }
     return Object.values(value as object).flatMap(allCopy);
   }
@@ -267,12 +314,14 @@ describe('what the page says', () => {
   /** Everything in one language, with the note under a chance written out for each case. */
   const everything = (lang: 'en' | 'ko') => {
     const notes: ChanceNote[] = [
-      { kind: 'rate', happenedPct: 5 },
+      ...(['coins', 'pageStocks', 'stocks'] as const).map((of) => ({ kind: 'rate', happenedPct: 5, of }) as const),
       ...(['few', 'untested', 'unlistedYear', 'fridayHours', 'sundayHours'] as const).map((kind) => ({ kind })),
-      { kind: 'holiday', date: '2026-12-25' },
+      { kind: 'holiday', dates: ['2026-12-25'], isAllClosed: true },
+      { kind: 'holiday', dates: ['2026-12-25'], isAllClosed: false },
+      { kind: 'holiday', dates: ['2026-12-25', '2027-01-01'], isAllClosed: false },
     ];
-    const chanceNote = notes.flatMap((note) => ([1, 7] as const).map((days) => COPY[lang].chanceNote(note, days)));
-    return allCopy({ ...COPY[lang], chance: '', chanceNote });
+    const chanceNotes = notes.flatMap((note) => ([1, 7] as const).map((days) => COPY[lang].chanceNote(note, days)));
+    return allCopy({ ...COPY[lang], chance: '', chanceNote: chanceNotes });
   };
 
   it('does not recommend a size, a side or a venue', () => {

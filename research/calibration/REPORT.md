@@ -32,17 +32,17 @@ It was scored once more after the engine's distance to liquidation for shorts wa
 | 10 to 19% | 14.7% → 14.5% | 14.7% → 15.0% | 14.8% → **19.3%** | 15.3% → 18.9% |
 
 Bold: the whole 95% range lies above what we said. "Too few": under 10 liquidations or 30 weeks. We made this split after seeing the results.
-The engine was not tuned. For these odds the page prints a range that holds what happened, such as "under 10%" or "5 to 20%". The ranges were also chosen after the results, so they have not passed a test.
+The engine was not tuned. For these odds the page prints a range that holds what happened, such as "under 10%" or "5 to 20%". The ranges were also chosen after the results, so they passed no test.
 
 **20 and 60 days fail on crypto, so the page no longer shows them.** At 20 days (125 separate periods) the engine scored 0.1731, just worse than the free formula's 0.1727; that gap is within the noise, but the rule was fixed first. The other two marks passed. Its low odds were too low too: 4% said, 10% happened.
 At 60 days (41 periods) it failed two marks: when it said 15%, 32% happened. Nothing was tuned. Stocks have too little history to test either.
 
 **Not at every starting hour.** Stock holds that start at 06:00, 12:00 or 18:00 UTC pass when all weekdays are pooled, worst 5.2 points. Two evenings alone do not.
-At 18:00 on Sunday one group said 14.7% and 29.2% happened; on Friday one said 54.9% and 35.4% happened. Sunday's is above even the range the page prints. The page does not call the 24-hour stock number tested on Friday from 16:00 or Sunday from 15:00 UTC.
+At 18:00 on Sunday one group said 14.7% and 29.2% happened; on Friday one said 54.9% and 35.4% happened. The page does not call the 24-hour stock number tested on Friday from 16:00 or Sunday from 15:00 UTC.
 
 **Period.** Crypto: 2020 to 2026, including the crashes of March 2020, May 2021 and October 2025. Stocks: 13 months, including a chip slump in November 2026 (SOXL down 51% in a week).
 
-**US market holidays are not in the model.** For 24-hour stock holds over one we said 16.7% and 4.0% happened (5 holidays, too few to correct for). The page says so beside the number.
+**US market holidays are not in the model.** For 24-hour stock holds that start at 00:00 UTC on the holiday we said 16.7% and 4.0% happened (5 holidays, too few to correct for). Starts on the trading day before were about right. The page marks both.
 
 **Not verified.** Older margin rules, and margins other than Lighter's. Crypto uses Binance's mark price; Lighter's gave the same outcome 99.9% of the time.
 

@@ -34,15 +34,15 @@ A pass means that every group of similar chances was within 10 points of what ha
 
 ### Printed Ranges
 
-Each range holds what happened in the test, for BTC, for the three stocks on the page and for all ten stocks together, wherever there were enough positions to judge. The exception is a 24-hour stock hold that starts on Sunday evening UTC: 21% happened where the page prints "5 to 20%" and 29% where it prints "10 to 25%", so the page says beside the number that it is too low. The ranges were chosen after seeing the results, so they have not passed a test of their own. They are in `src/data/printedRanges.json`, and `npm test` and the report both stop if a range misses a tested rate.
+Each range holds what happened in the test, for BTC, for the three stocks on the page and for all ten stocks together, wherever there were enough positions to judge. NVDA alone and starts on Monday 00:00 UTC are checked as well. NVDA is the reason for "10 to 30%": we said 16% and 26% happened (81 positions). The exception is a 24-hour stock hold that starts on Sunday evening UTC: 21% happened where the page prints "5 to 20%", so the page says beside the number that it is too low. A range is wider than a single number, not lower or higher. The ranges were chosen after seeing the results, so they have not passed a test of their own. They are in `src/data/printedRanges.json`, and `npm test` and the report both stop if a range misses a tested rate.
 
 | The engine says | BTC | Stocks |
 | --- | --- | --- |
 | under 5% | under 10% | under 10% |
 | 5 to 9% | 5 to 15% | 5 to 20% |
-| 10 to 19% | the whole number | 10 to 25% |
-| 20 to 89% | the whole number | the whole number |
-| 90% or more | over 80% | over 80% |
+| 10 to 19% | the whole number | 10 to 30% |
+| 20 to 79% | the whole number | the whole number |
+| 80% or more | over 75% | over 75% |
 
 ## How the Chance Is Calculated
 
@@ -55,7 +55,7 @@ Each range holds what happened in the test, for BTC, for the three stocks on the
 | Maintenance margin | The margins used in the test: BTC 1.2%, stocks and SOXL 3% | Stored in the repository |
 | Funding | The marked live rate in the venue table. The test used the average of the 24 hours before | Left out, and the page says so |
 
-A chance is called tested only when it uses the measured volatility, funding and the tested margin. Any other choice on the page is labeled as not tested. For stocks the 24-hour number is also not called tested when a US market holiday falls in it (too high), from Friday 16:00 UTC (too high) and from Sunday 15:00 UTC (too low), each until the end of that UTC day. The holidays of 2026 and 2027 are in `src/data/usMarketHolidays.ts`, from the [exchange's own page](https://www.nyse.com/trade/hours-calendars). Later dates are not called tested until someone adds them.
+A chance is called tested only when it uses the measured volatility, funding and the tested margin. Any other choice on the page is labeled as not tested. For stocks the 24-hour number is also not called tested from Friday 16:00 UTC (too high) and from Sunday 15:00 UTC (too low), each until the end of that UTC day, and when the 24 hours touch the UTC day of a US market holiday. The page says "too high" for a holiday only when no trading session lies inside the 24 hours: starts from 21:00 UTC the day before to 13:00 UTC on the holiday. Starts at 00:00 UTC on the holiday itself came out at 4.0% where we said 16.7% (5 holidays). Every other start that touches a holiday can hold part or all of a session, so the page only says that its number is not tested. The holidays of 2026 and 2027 are in `src/data/usMarketHolidays.ts`, from the [exchange's own page](https://www.nyse.com/trade/hours-calendars). Later dates are not called tested until someone adds them.
 
 To refresh the saved volatility, run `npm run save:volatility` and commit the result.
 
@@ -84,7 +84,7 @@ Both the web footer disclaimer and the dark ShareCard footer dynamically reflect
 ## Scope and Limitations
 
 - **Not a forecast of one trade:** a 20% chance means that about 20 of 100 such positions would be liquidated, not that yours will or will not be.
-- **Stocks have a short history:** 13 months of prices, and only 32 weeks after the fix. US holidays are not in the model, so the page marks the numbers they touch.
+- **Stocks have a short history:** 13 months of prices, and only 32 weeks after the fix. US holidays are not in the model, so the page marks the numbers they touch. Days on which the US market closes early, such as December 24, are not in the model and are not marked.
 - **BTC days are all counted the same:** in the test, Saturdays were quieter than that.
 - **Only Lighter's margins were tested:** the chances in the venue table use other margins.
 - **Not in the model:** fees, slippage, exchange outages, auto-deleveraging and cross-margin offsets.
@@ -102,7 +102,7 @@ cargo test --release --manifest-path crates/fable-risk-core/Cargo.toml
 # Rebuild the engine into src/wasm/
 npm run build:wasm
 
-# Web tests (84). calibrationGate checks that the page's own code gives the
+# Web tests (90). calibrationGate checks that the page's own code gives the
 # tested chances for 736 past positions, on an artificial price path, and takes about 30 seconds
 npm test
 
@@ -110,7 +110,7 @@ npm test
 npm run build
 
 # Browser check: phone and desktop, English and Korean, price source reachable and blocked,
-# Christmas Day and a Sunday evening
+# Christmas Day, New Year's Eve and a Sunday evening
 python3 scripts/verify_e2e.py
 
 # Rebuild the accuracy report from the saved test data

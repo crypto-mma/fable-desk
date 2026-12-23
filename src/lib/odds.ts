@@ -31,7 +31,12 @@ export type OddsBasis =
 
 /** Something the engine's weekday calendar does not know about a holding time. Stocks only. */
 export type CalendarGap =
-  | { kind: 'holiday'; date: string }
+  | {
+      kind: 'holiday';
+      dates: string[];
+      /** 24 hours only: no trading session lies inside, so the number is too high. */
+      isAllClosed: boolean;
+    }
   | { kind: 'unlistedYear' }
   | { kind: 'fridayHours' }
   | { kind: 'sundayHours' };
@@ -54,8 +59,11 @@ export function usedVolatility(odds: Pick<OddsView, 'volatility' | 'choice'>): n
 
 /**
  * What the weekday calendar gets wrong between `startMs` and `days` later.
- * A holiday is its UTC day, the unit of the measured weekday shares. The Friday and Sunday hours are the ones
- * in which the 24-hour stock number missed in the test, because a day's share is spread evenly over its hours.
+ * A holiday is its UTC day, the unit of the measured weekday shares. 24 hours from 21:00 UTC the day before to
+ * 13:00 UTC on the holiday hold no trading session, whichever clock New York is on. Other 24 hours that touch the
+ * day can hold part or all of one, so the test does not say which way their number is off. The Friday and Sunday
+ * hours are the ones in which the 24-hour stock number missed in the test, because a day's share is spread evenly
+ * over its hours.
  */
 export function calendarGap(
   asset: AssetId,
@@ -64,11 +72,14 @@ export function calendarGap(
 ): CalendarGap | null {
   if (!ENGINE_CLOCK[asset].hasMarketHours) return null;
   const endMs = startMs + days * DAY_MS;
-  const date = US_MARKET_HOLIDAYS.find((day) => {
-    const holidayMs = Date.parse(`${day}T00:00:00Z`);
-    return startMs < holidayMs + DAY_MS && endMs > holidayMs;
-  });
-  if (date) return { kind: 'holiday', date };
+  const midnight = (day: string) => Date.parse(`${day}T00:00:00Z`);
+  const dates = US_MARKET_HOLIDAYS.filter(
+    (day) => startMs < midnight(day) + DAY_MS && endMs > midnight(day),
+  );
+  if (dates.length > 0) {
+    const hoursIn = (startMs - midnight(dates[0])) / HOUR_MS;
+    return { kind: 'holiday', dates, isAllClosed: days === 1 && hoursIn >= -3 && hoursIn <= 13 };
+  }
   if (endMs > Date.UTC(LAST_LISTED_YEAR + 1, 0, 1)) return { kind: 'unlistedYear' };
   if (days === 1) {
     const start = new Date(startMs);
@@ -110,16 +121,16 @@ export function printedChance(asset: AssetId, pct: number): PrintedChance {
   return { from: whole, to: whole };
 }
 
-export type ChanceLevel = 'under10' | 'from10' | 'from30';
+export type ChanceLevel = 'under10' | 'from10' | 'over30';
 
-/** Colour follows the highest value printed, so a range never looks milder than its upper end. */
-export function chanceLevel({ to, from }: PrintedChance): ChanceLevel {
-  if (from === 0 && to === 10) return 'under10';
-  return to < 30 ? 'from10' : 'from30';
+/** Colour follows the highest value printed. */
+export function chanceLevel({ from, to }: PrintedChance): ChanceLevel {
+  if (from < 10 && to <= 10) return 'under10';
+  return to <= 30 ? 'from10' : 'over30';
 }
 
 export type ChanceNote =
-  | { kind: 'rate'; happenedPct: number }
+  | { kind: 'rate'; happenedPct: number; of: 'coins' | 'pageStocks' | 'stocks' }
   | { kind: 'few' }
   | { kind: 'untested' }
   | CalendarGap;
@@ -131,8 +142,15 @@ export function chanceNote(asset: AssetId, odds: OddsView, days: HoldDays): Chan
   const methodTested = ['tested', 'holiday', 'unlistedYear', 'weekendHours'].includes(odds.basis);
   if (!methodTested) return { kind: 'untested' };
   const pct = days === 1 ? odds.within24hPct : odds.within7dPct;
-  const groups =
-    calibration.byHold[ENGINE_CLOCK[asset].hasMarketHours ? 'stocksNow' : 'crypto'][days];
-  const group = groups.filter((g) => pct >= g.from).pop()!;
-  return group.enough ? { kind: 'rate', happenedPct: group.happened } : { kind: 'few' };
+  const groupIn = (kind: keyof typeof calibration.byHold) =>
+    calibration.byHold[kind][days].filter((g) => pct >= g.from).pop()!;
+  if (!ENGINE_CLOCK[asset].hasMarketHours) {
+    const coins = groupIn('crypto');
+    return coins.enough ? { kind: 'rate', happenedPct: coins.happened, of: 'coins' } : { kind: 'few' };
+  }
+  // The page's three stocks were liquidated more often than all ten, so their own rate comes first.
+  const pageStocks = groupIn('pageStocks');
+  if (pageStocks.enough) return { kind: 'rate', happenedPct: pageStocks.happened, of: 'pageStocks' };
+  const stocks = groupIn('stocksNow');
+  return stocks.enough ? { kind: 'rate', happenedPct: stocks.happened, of: 'stocks' } : { kind: 'few' };
 }

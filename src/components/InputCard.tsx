@@ -143,7 +143,7 @@ export function InputCard({
   };
 
   const fundingApr = refFundingAprPct ?? 0;
-  const formattedFundingApr = `${fundingApr >= 0 ? '+' : ''}${fundingApr.toFixed(1)}%`;
+  const formattedFundingApr = `${fundingApr >= 0 ? '+' : ''}${fundingApr.toFixed(2)}%`;
   const formattedMm = `${(refMm * 100).toFixed(1)}%`;
   const maxLeverageMmEnabled = !variationalTrap;
   const showTrapDelta =
