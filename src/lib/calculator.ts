@@ -33,7 +33,6 @@ export interface VenueComparisonRow {
   fundingAprPct: number | null;
   funding8hPct: number | null;
   fundingRangeLabel?: string;
-  excludeFromBestFunding: boolean;
   mmPct: number | null;
   maxLeverage: number | null;
   exceedsMaxLeverage: boolean;
@@ -246,7 +245,7 @@ export function calcLiquidationProbabilities(
 /**
  * Evaluates all 4 venues for the selected asset, leverage, Variational trap mode, and direction.
  * LONG highlights lowest funding APR; SHORT highlights highest funding APR (shorts receive most / pay least).
- * Venues marked excludeFromBestFunding (e.g. range-only Arcus NVDA) are excluded from best-funding comparison.
+ * Only live, non-outlier readings are ranked, and only when at least two exist. Saved snapshot rates never are.
  */
 export function evaluateVenues(
   asset: AssetId,
@@ -276,7 +275,6 @@ export function evaluateVenues(
         liveQuote: null,
         effectiveFundingAprPct: null,
         effectiveRangeLabel: undefined,
-        effectiveExcludeFromBest: Boolean(base.excludeFromBestFunding),
       };
     }
 
@@ -289,7 +287,6 @@ export function evaluateVenues(
         liveQuote,
         effectiveFundingAprPct: liveQuote.fundingAprPct,
         effectiveRangeLabel: undefined,
-        effectiveExcludeFromBest: false,
       };
     }
 
@@ -301,50 +298,25 @@ export function evaluateVenues(
       liveQuote: null,
       effectiveFundingAprPct: base.fundingAprPct,
       effectiveRangeLabel: base.fundingRangeLabel,
-      effectiveExcludeFromBest: Boolean(base.excludeFromBestFunding),
     };
   });
 
-  // Whenever at least one non-outlier eligible listed venue exists, exclude outlier quotes from ranking.
-  const hasNonOutlierEligible = resolvedPerVenue.some(
-    (item) =>
-      item.base.listed &&
-      item.effectiveFundingAprPct !== null &&
-      !item.effectiveExcludeFromBest &&
-      !(item.liveQuote?.isOutlier ?? false),
-  );
-
-  let bestFundingApr: number | null = null;
-  for (const item of resolvedPerVenue) {
-    const isOutlier = item.liveQuote?.isOutlier ?? false;
-    const excludedForRank =
-      item.effectiveExcludeFromBest || (hasNonOutlierEligible && isOutlier);
-    if (
-      item.base.listed &&
-      item.effectiveFundingAprPct !== null &&
-      !excludedForRank
-    ) {
-      if (bestFundingApr === null) {
-        bestFundingApr = item.effectiveFundingAprPct;
-      } else if (
-        direction === 'LONG' &&
-        item.effectiveFundingAprPct < bestFundingApr
-      ) {
-        bestFundingApr = item.effectiveFundingAprPct;
-      } else if (
-        direction === 'SHORT' &&
-        item.effectiveFundingAprPct > bestFundingApr
-      ) {
-        bestFundingApr = item.effectiveFundingAprPct;
-      }
-    }
-  }
+  // Rank live, non-outlier readings only; one reading alone is not a comparison.
+  const isRankable = (item: (typeof resolvedPerVenue)[number]) =>
+    item.liveQuote !== null && !item.liveQuote.isOutlier;
+  const rankedAprs = resolvedPerVenue
+    .filter(isRankable)
+    .map((item) => item.liveQuote!.fundingAprPct);
+  const bestFundingApr =
+    rankedAprs.length < 2
+      ? null
+      : direction === 'LONG'
+        ? Math.min(...rankedAprs)
+        : Math.max(...rankedAprs);
 
   return resolvedPerVenue.map((item) => {
     const { venue, base: data, freshness, fetchedAtMs, liveQuote } = item;
     const isOutlier = liveQuote?.isOutlier ?? false;
-    const excluded =
-      item.effectiveExcludeFromBest || (hasNonOutlierEligible && isOutlier);
     if (
       !data.listed ||
       data.mm === null ||
@@ -356,7 +328,6 @@ export function evaluateVenues(
         listed: false,
         fundingAprPct: null,
         funding8hPct: null,
-        excludeFromBestFunding: item.effectiveExcludeFromBest,
         mmPct: null,
         maxLeverage: null,
         exceedsMaxLeverage: false,
@@ -398,7 +369,7 @@ export function evaluateVenues(
         : null;
 
     const isBest =
-      !excluded &&
+      isRankable(item) &&
       bestFundingApr !== null &&
       Math.abs(fundingAprPct - bestFundingApr) < EPSILON;
 
@@ -418,7 +389,6 @@ export function evaluateVenues(
       fundingAprPct,
       funding8hPct,
       fundingRangeLabel: item.effectiveRangeLabel,
-      excludeFromBestFunding: item.effectiveExcludeFromBest,
       mmPct: effectiveMm * 100,
       maxLeverage: data.maxLeverage,
       exceedsMaxLeverage: exceedsMax,
@@ -441,31 +411,17 @@ export function evaluateVenues(
 }
 
 /**
- * Selects reference funding APR% for Monte Carlo simulation.
- * Excludes outlier quotes whenever at least one non-outlier listed venue exists.
+ * Selects reference funding APR% for Monte Carlo simulation from live readings only.
+ * Prefers non-outlier quotes. Returns null when no venue has a live reading.
  */
 export function selectRefFundingAprPct(
   venues: readonly VenueComparisonRow[],
-): number {
-  const nonOutlierListed = venues.filter(
-    (v) => v.listed && v.fundingAprPct !== null && !v.isOutlier,
-  );
-  if (nonOutlierListed.length > 0) {
-    const best = nonOutlierListed.find((v) => v.isBestFunding);
-    if (best && best.fundingAprPct !== null) return best.fundingAprPct;
-    const rankable = nonOutlierListed.find((v) => !v.excludeFromBestFunding);
-    if (rankable && rankable.fundingAprPct !== null) {
-      return rankable.fundingAprPct;
-    }
-    return nonOutlierListed[0].fundingAprPct ?? 0;
-  }
-
-  const bestAny = venues.find(
-    (v) => v.listed && v.isBestFunding && v.fundingAprPct !== null,
-  );
-  if (bestAny && bestAny.fundingAprPct !== null) return bestAny.fundingAprPct;
-  const anyListed = venues.find((v) => v.listed && v.fundingAprPct !== null);
-  return anyListed?.fundingAprPct ?? 0;
+): number | null {
+  const live = venues.filter((v) => v.listed && v.freshness !== 'snapshot');
+  const nonOutlier = live.filter((v) => !v.isOutlier);
+  const pool = nonOutlier.length > 0 ? nonOutlier : live;
+  const ref = pool.find((v) => v.isBestFunding) ?? pool[0];
+  return ref?.fundingAprPct ?? null;
 }
 
 /**

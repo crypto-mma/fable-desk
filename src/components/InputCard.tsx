@@ -23,7 +23,7 @@ interface InputCardProps {
   impliedLeverage: number;
   volPreset: VolPreset;
   includeFunding: boolean;
-  refFundingAprPct: number;
+  refFundingAprPct: number | null;
   lang: 'en' | 'ko';
   copy: CopyDict;
   onAssetChange: (asset: AssetId) => void;
@@ -88,8 +88,9 @@ export function InputCard({
 
   const spec = MARKET_DATA[asset];
   const activeMcParams = resolveVolPresetParams(asset, volPreset);
-  const clampedFunding = Math.abs(refFundingAprPct) > 200;
-  const formattedFundingApr = `${refFundingAprPct >= 0 ? '+' : ''}${Math.min(200, Math.max(-200, refFundingAprPct)).toFixed(1)}%`;
+  const fundingApr = refFundingAprPct ?? 0;
+  const clampedFunding = Math.abs(fundingApr) > 200;
+  const formattedFundingApr = `${fundingApr >= 0 ? '+' : ''}${Math.min(200, Math.max(-200, fundingApr)).toFixed(1)}%`;
   const proxyNote = lang === 'ko' ? spec.proxyNoteKo : spec.proxyNoteEn;
   const maxLeverageMmEnabled = !variationalTrap;
   const showTrapDelta =
@@ -194,7 +195,8 @@ export function InputCard({
             value={capitalText}
             onFocus={() => {
               setIsFocused(true);
-              setCapitalText(capitalUsd === 0 ? '' : String(capitalUsd));
+              // Rewriting the text here would drop the browser's select-all on Tab.
+              if (capitalUsd === 0) setCapitalText('');
             }}
             onChange={(e) => {
               const raw = e.target.value;
@@ -460,7 +462,9 @@ export function InputCard({
               </span>
               <p className="text-[12px] leading-[18px] text-[#4E5968] tabular-nums">
                 {includeFunding
-                  ? copy.fundingDragDescOn(formattedFundingApr, clampedFunding)
+                  ? refFundingAprPct === null
+                    ? copy.fundingDragDescNoLive
+                    : copy.fundingDragDescOn(formattedFundingApr, clampedFunding)
                   : copy.fundingDragDescOff}
               </p>
             </div>

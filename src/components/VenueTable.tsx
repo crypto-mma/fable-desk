@@ -110,35 +110,27 @@ export function VenueTable({
                 );
               }
 
-              const isSnapshotWinner = row.freshness === 'snapshot';
+              const isOldReading = row.freshness === 'snapshot';
               const bestTagText =
                 row.fundingTag === 'best_short'
-                  ? isSnapshotWinner
-                    ? copy.tagBestForShortSnapshot
-                    : copy.tagBestForShort
+                  ? copy.tagBestForShort
                   : row.fundingTag === 'lowest'
-                    ? isSnapshotWinner
-                      ? copy.tagLowestFundingSnapshot
-                      : copy.tagLowestFunding
+                    ? copy.tagLowestFunding
                     : null;
 
               const aprDisplay = row.fundingRangeLabel
                 ? row.fundingRangeLabel
                 : `${row.fundingAprPct!.toFixed(2)}%`;
 
-              const fundingSubText = row.fundingRangeLabel
-                ? row.excludeFromBestFunding
-                  ? copy.fundingRangeSubLabel
-                  : copy.fundingApproxSubLabel
+              const fundingSubText = isOldReading
+                ? copy.oldReadingAsOf
                 : row.funding8hPct !== null
                   ? `${row.funding8hPct.toFixed(4)}% / 8h`
                   : null;
 
-              const negativeFundingLabel = getNegativeFundingLabel(
-                row.fundingAprPct,
-                direction,
-                lang,
-              );
+              const negativeFundingLabel = isOldReading
+                ? null
+                : getNegativeFundingLabel(row.fundingAprPct, direction, lang);
 
               return (
                 <tr key={row.venue} data-venue={row.venue}>
@@ -151,11 +143,6 @@ export function VenueTable({
                         </span>
                         <span
                           data-testid={`venue-freshness-${row.venue.toLowerCase()}`}
-                          title={
-                            row.freshness === 'snapshot'
-                              ? copy.snapshotDateShort
-                              : undefined
-                          }
                           className={
                             row.freshness === 'live'
                               ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-canvas border border-divider text-[10px] font-semibold leading-3.5 text-ink whitespace-nowrap'
@@ -202,11 +189,6 @@ export function VenueTable({
                         <span className="whitespace-nowrap">
                           {copy.tagMax(row.maxLeverage!)}
                         </span>
-                        {row.freshness === 'snapshot' && (
-                          <span className="whitespace-nowrap">
-                            · {copy.snapshotDateShort}
-                          </span>
-                        )}
                       </span>
                     </div>
                   </td>
@@ -227,7 +209,9 @@ export function VenueTable({
                           className={
                             row.isBestFunding
                               ? 'font-mono text-[14px] font-semibold text-accent tabular-nums whitespace-nowrap'
-                              : 'font-mono text-[14px] font-semibold text-ink tabular-nums whitespace-nowrap'
+                              : isOldReading
+                                ? 'font-mono text-[14px] font-medium text-[#4E5968] tabular-nums whitespace-nowrap'
+                                : 'font-mono text-[14px] font-semibold text-ink tabular-nums whitespace-nowrap'
                           }
                         >
                           {aprDisplay}
@@ -272,16 +256,15 @@ export function VenueTable({
         </table>
       </div>
 
-      {extraNotes.length > 0 && (
-        <div className="flex flex-col gap-1 pt-2 border-t border-divider text-[12px] leading-[18px] text-[#4E5968]">
-          {extraNotes.map((item) => (
-            <p key={item.venue}>
-              <span className="font-semibold text-ink">{item.venue}:</span>{' '}
-              {item.note}
-            </p>
-          ))}
-        </div>
-      )}
+      <div className="flex flex-col gap-1 pt-2 border-t border-divider text-[12px] leading-[18px] text-[#4E5968]">
+        <p data-testid="venue-basis-note">{copy.venueBasisNote}</p>
+        {extraNotes.map((item) => (
+          <p key={item.venue}>
+            <span className="font-semibold text-ink">{item.venue}:</span>{' '}
+            {item.note} ({copy.oldReadingAsOf})
+          </p>
+        ))}
+      </div>
     </section>
   );
 }

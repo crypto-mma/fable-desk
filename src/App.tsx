@@ -146,7 +146,7 @@ export function App() {
     ],
   );
 
-  // Reference funding APR% for WASM MC: best non-outlier funding venue for active direction
+  // Reference funding APR% for WASM MC: best live non-outlier venue, or null when none is live
   const refFundingAprPct = useMemo(
     () => selectRefFundingAprPct(result.venues),
     [result.venues],
@@ -176,8 +176,8 @@ export function App() {
         leverage: result.leverage,
         mm: effMm,
         volPreset,
-        fundingAprPct: refFundingAprPct,
-        includeFunding,
+        fundingAprPct: refFundingAprPct ?? 0,
+        includeFunding: includeFunding && refFundingAprPct !== null,
       });
     } catch {
       return null;

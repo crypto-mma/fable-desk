@@ -76,6 +76,12 @@ export function ResultCard({ result, mc, mcError, copy }: ResultCardProps) {
         <p className="text-[14px] leading-5 text-[#4E5968]">
           {copy.backtestLine(result.backtest5xLiqDate, result.asset)}
         </p>
+        <p
+          data-testid="past-model-note"
+          className="text-[12px] leading-[18px] text-[#4E5968]"
+        >
+          {copy.pastModelNote}
+        </p>
         {result.direction === 'SHORT' && (
           <div>
             <span

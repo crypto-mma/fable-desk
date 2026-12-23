@@ -153,12 +153,13 @@ def main() -> None:
             if "60일까지 보면 청산 확률" not in stress_ko or "10,000번 시뮬레이션" not in stress_ko:
                 raise AssertionError(f"Unexpected KO 60d stress line: {stress_ko!r}")
 
-            risex_tag_ko = (
-                mobile_page.get_by_test_id("funding-tag-risex").inner_text().strip()
-            )
-            if risex_tag_ko != "최저 (스냅샷)":
+            risex_row_ko = mobile_page.locator('tr[data-venue="RISEx"]').inner_text()
+            if (
+                mobile_page.get_by_test_id("funding-tag-risex").count() != 0
+                or "2026-12-18 지난 값" not in risex_row_ko
+            ):
                 raise AssertionError(
-                    f"Expected RISEx snapshot lowest badge in KO, got {risex_tag_ko!r}"
+                    f"Expected unranked, dated RISEx reading in KO, got {risex_row_ko!r}"
                 )
 
             scroll_width_ko = mobile_page.evaluate(
@@ -223,10 +224,13 @@ def main() -> None:
                     .strip()
                 )
                 fallback_badges[venue] = badge
-                if badge != "Snapshot":
+                if badge != "Old reading":
                     raise AssertionError(
-                        f"Fallback mode expected Snapshot for {venue}, got {badge!r}"
+                        f"Fallback mode expected Old reading for {venue}, got {badge!r}"
                     )
+
+            if fallback_page.locator('[data-testid^="funding-tag-"]').count() != 0:
+                raise AssertionError("Old readings must never be ranked")
 
             fallback_updated = (
                 fallback_page.get_by_test_id("venues-updated-at").inner_text().strip()
@@ -358,9 +362,9 @@ def main() -> None:
                     .strip()
                 )
                 venue_badges[venue] = badge
-            if venue_badges["RISEx"] != "Snapshot":
+            if venue_badges["RISEx"] != "Old reading":
                 raise AssertionError(
-                    f"CORS-blocked RISEx must fall back to Snapshot, got {venue_badges['RISEx']!r}"
+                    f"CORS-blocked RISEx must show as an old reading, got {venue_badges['RISEx']!r}"
                 )
 
             # Verify Live badge is toned down (no risk-low-badge class)
@@ -377,11 +381,24 @@ def main() -> None:
                         f"Live badge for {lv} should be toned down neutral, got {cls!r}"
                     )
 
-            risex_tag_en = page.get_by_test_id("funding-tag-risex").inner_text().strip()
-            if risex_tag_en != "Lowest (snapshot)":
+            risex_row_en = page.locator('tr[data-venue="RISEx"]').inner_text()
+            if (
+                page.get_by_test_id("funding-tag-risex").count() != 0
+                or "old, from 2026-12-18" not in risex_row_en
+            ):
                 raise AssertionError(
-                    f"Expected RISEx snapshot lowest badge in EN, got {risex_tag_en!r}"
+                    f"Expected unranked, dated RISEx reading in EN, got {risex_row_en!r}"
                 )
+
+            # Tabbing into the amount and typing replaces it instead of appending
+            page.locator('button[data-dir="SHORT"]').focus()
+            page.keyboard.press("Tab")
+            page.keyboard.type("8500")
+            typed = page.locator("#capital-input").input_value()
+            if typed != "8500":
+                raise AssertionError(f"Tab then type should replace the amount, got {typed!r}")
+            page.locator("#capital-input").fill("1000")
+            page.locator("#capital-input").blur()
 
             updated_at_text = (
                 page.get_by_test_id("venues-updated-at").inner_text().strip()

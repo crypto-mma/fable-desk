@@ -28,8 +28,6 @@ export interface VenueMarketData {
   noteKo?: string;
   /** Optional funding range display override label (e.g. "35~49%", "~30%"). */
   fundingRangeLabel?: string;
-  /** Exclude range-only venues from lowest/best funding comparison. */
-  excludeFromBestFunding?: boolean;
 }
 
 export interface RiskAnchor {
@@ -128,9 +126,8 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
         mm: 0.0333,
         maxLeverage: 20,
         fundingRangeLabel: '35~49%',
-        excludeFromBestFunding: true,
-        noteEn: 'Reported as 35~49% APR range; excluded from funding rank',
-        noteKo: '35~49% APR 구간 공시로 펀딩 비교에서 제외',
+        noteEn: 'Reported as a 35~49% APR range',
+        noteKo: '35~49% APR 구간으로 공시',
       },
       Variational: {
         listed: true,
@@ -230,8 +227,6 @@ export const MARKET_DATA: Record<AssetId, AssetSpec> = {
         fundingAprPct: -135.43,
         mm: 0.06,
         maxLeverage: 10,
-        noteEn: 'Negative funding: longs receive, shorts pay at snapshot',
-        noteKo: '음수 펀딩: 스냅샷 기준 롱 수취, 숏 지불',
       },
     },
   },

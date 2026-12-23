@@ -516,19 +516,15 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                     ? `${row.fundingAprPct.toFixed(2)}%`
                     : sc.notListed;
 
-                const isSnapshotWinner = row.freshness === 'snapshot';
+                const isOldReading = row.listed && row.freshness === 'snapshot';
                 const bestTagLabel =
                   row.fundingTag === 'best_short'
-                    ? isSnapshotWinner
-                      ? sc.bestShortTagSnapshot
-                      : sc.bestShortTag
+                    ? sc.bestShortTag
                     : row.fundingTag === 'lowest'
-                      ? isSnapshotWinner
-                        ? sc.lowestTagSnapshot
-                        : sc.lowestTag
+                      ? sc.lowestTag
                       : null;
 
-                const negativeFundingLabel = row.listed
+                const negativeFundingLabel = row.listed && !isOldReading
                   ? getNegativeFundingLabel(
                       row.fundingAprPct,
                       result.direction,
@@ -655,12 +651,25 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                               fontFamily: "'JetBrains Mono', monospace",
                               fontSize: isLandscape ? '21px' : '25px',
                               fontWeight: 500,
-                              color: '#D1D5DB',
+                              color: isOldReading ? '#8B95A1' : '#D1D5DB',
                               whiteSpace: 'nowrap',
                             }}
                           >
                             {aprLabel}
                           </span>
+                          {isOldReading && (
+                            <span
+                              style={{
+                                fontSize: isLandscape ? '14px' : '17px',
+                                fontWeight: 600,
+                                color: '#8B95A1',
+                                lineHeight: 1.15,
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {copy.oldReadingAsOf}
+                            </span>
+                          )}
                           {negativeFundingLabel && (
                             <span
                               style={{
@@ -703,6 +712,18 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
                   </div>
                 );
               })}
+            </div>
+            <div
+              style={{
+                borderTop: '1px solid #252A35',
+                paddingTop: '10px',
+                fontSize: isLandscape ? '14px' : '18px',
+                fontWeight: 500,
+                color: '#9CA3AF',
+                lineHeight: 1.3,
+              }}
+            >
+              {copy.venueBasisNote}
             </div>
           </div>
         </div>

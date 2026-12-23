@@ -36,6 +36,7 @@ export interface CopyDict {
   fundingDragLabel: string;
   fundingDragDescOn: (aprPct: string, clamped: boolean) => string;
   fundingDragDescOff: string;
+  fundingDragDescNoLive: string;
   stressTest60dLine: (pct: number) => string;
   mcEngineBadge: (ms: string) => string;
   mcLoading: string;
@@ -63,7 +64,10 @@ export interface CopyDict {
   badgeStale: string;
   badgeSnapshot: string;
   badgeOutlier: string;
-  snapshotDateShort: string;
+  oldReadingAsOf: string;
+  venueBasisNote: string;
+  pastModelNote: string;
+  sizingBasisNote: string;
   verdictLine: (
     leverage: number,
     asset: AssetId,
@@ -87,17 +91,13 @@ export interface CopyDict {
   colFunding: string;
   colLiqDist: string;
   tagLowestFunding: string;
-  tagLowestFundingSnapshot: string;
   tagBestForShort: string;
-  tagBestForShortSnapshot: string;
   tagNotListed: string;
   tagExceedsMax: (maxLev: number) => string;
   tagMax: (maxLev: number) => string;
   tagTrapActive: string;
   negativeFundingLong: string;
   negativeFundingShort: string;
-  fundingRangeSubLabel: string;
-  fundingApproxSubLabel: string;
   variationalTrapCaption: (safePct: string, trapPct: string) => string;
   safeSizingTitle: string;
   sizingVerdictLine: (
@@ -162,9 +162,7 @@ export interface CopyDict {
     colFunding: string;
     colLiqDist: string;
     lowestTag: string;
-    lowestTagSnapshot: string;
     bestShortTag: string;
-    bestShortTagSnapshot: string;
     notListed: string;
     maxPrefix: string;
     trapChip: string;
@@ -220,6 +218,8 @@ export const COPY: Record<Lang, CopyDict> = {
         : `ON (default): applies reference venue funding (${aprPct} APR) per step.`,
     fundingDragDescOff:
       'OFF: price-only simulation with zero funding carry or drag.',
+    fundingDragDescNoLive:
+      'No live funding rate right now, so the simulation leaves funding out.',
     stressTest60dLine: (pct) =>
       `Over 60 days: ${pct}% liquidation risk (10,000 simulations)`,
     mcEngineBadge: (ms) => `10,000 paths in ${ms}ms · Rust WASM`,
@@ -227,8 +227,8 @@ export const COPY: Record<Lang, CopyDict> = {
     mcError: 'Rust WASM module failed to initialize.',
     mcParamsLine: (sigmaPct, nu, fundingActive, aprPct, isSoxl = false) => {
       const volText = isSoxl
-        ? `sigma ${sigmaPct} (1x base, 3x daily reset)`
-        : `sigma ${sigmaPct}`;
+        ? `fixed sigma ${sigmaPct} (1x base, 3x daily reset)`
+        : `fixed sigma ${sigmaPct}`;
       return fundingActive
         ? `Student-t (nu=${nu}) · ${volText} · Funding ${aprPct} APR`
         : `Student-t (nu=${nu}) · ${volText} · Funding OFF`;
@@ -249,17 +249,23 @@ export const COPY: Record<Lang, CopyDict> = {
     snapshotAtShort: 'Snapshot 2026-12-18',
     badgeLive: 'Live',
     badgeStale: 'Stale',
-    badgeSnapshot: 'Snapshot',
+    badgeSnapshot: 'Old reading',
     badgeOutlier: 'Outlier',
-    snapshotDateShort: '2026-12-18 KST',
+    oldReadingAsOf: 'old, from 2026-12-18',
+    venueBasisNote:
+      'Max leverage and liquidation distance use venue rules saved on 2026-12-18. Only live funding rates are compared.',
+    pastModelNote:
+      'These percentages are a past model result from 2026-12-18. They do not follow current prices.',
+    sizingBasisNote:
+      'Based on price swings saved on 2026-12-18, not on the current market.',
     verdictLine: (lev, asset, dir, risk20d, tierLabel) =>
-      `${lev}x ${asset} ${dir}: 20-day liquidation risk ${risk20d}% (${tierLabel})`,
+      `${lev}x ${asset} ${dir}: 20-day liquidation risk was ${risk20d}% (${tierLabel}) in our 2026-12-18 model`,
     shareVerdictLine: (lev, asset, dir, risk20d) =>
-      `${lev}x ${asset} ${dir}: 20-day liquidation risk ${risk20d}%`,
+      `${lev}x ${asset} ${dir}: 20-day liquidation risk ${risk20d}% (2026-12-18 model)`,
     backtestLine: (date, asset) =>
       asset === 'SOXL'
-        ? `Last 150 trading days (SOXL 3x proxy): 5x LONG buy-and-hold liquidated on ${date}`
-        : `Last 150 trading days: 5x LONG buy-and-hold liquidated on ${date}`,
+        ? `Past 150-trading-day test, run 2026-12-18 (SOXL 3x proxy): a 5x LONG would have been liquidated on ${date}`
+        : `Past 150-trading-day test, run 2026-12-18: a 5x LONG would have been liquidated on ${date}`,
     risk5dLabel: '5-Day Risk',
     risk20dLabel: '20-Day Risk',
     riskMeterLabel: '20-Day Risk Meter',
@@ -272,18 +278,14 @@ export const COPY: Record<Lang, CopyDict> = {
     colVenue: 'Venue',
     colFunding: 'Funding APR',
     colLiqDist: 'Liq. Dist',
-    tagLowestFunding: 'Lowest funding',
-    tagLowestFundingSnapshot: 'Lowest (snapshot)',
-    tagBestForShort: 'Best for short',
-    tagBestForShortSnapshot: 'Best for short (snapshot)',
+    tagLowestFunding: 'Lowest live rate',
+    tagBestForShort: 'Best live for short',
     tagNotListed: 'Not listed',
     tagExceedsMax: (maxLev) => `Max ${maxLev}x`,
     tagMax: (maxLev) => `${maxLev}x max`,
     tagTrapActive: '0.5/L trap',
     negativeFundingLong: 'Longs receive',
     negativeFundingShort: 'Shorts pay',
-    fundingRangeSubLabel: 'reported range',
-    fundingApproxSubLabel: 'approx. APR',
     variationalTrapCaption: (safePct, trapPct) =>
       `Variational trap impact: Liq. Dist drops from ${safePct} (max-leverage MM) to ${trapPct} (MM = 0.5/L).`,
     safeSizingTitle: 'Model Sizing Estimate',
@@ -336,7 +338,7 @@ export const COPY: Record<Lang, CopyDict> = {
     shareCard: {
       risk5d: '5-Day Risk',
       risk20d: '20-Day Risk',
-      modelSizingLabel: 'Model Sizing Estimate',
+      modelSizingLabel: 'Model Sizing (price swings saved 2026-12-18)',
       sizingVerdict: (safeNotional, plannedNotional, leverage) =>
         `Up to ${safeNotional} vs ${plannedNotional} at ${leverage}x`,
       safeNotional: 'Safe Notional',
@@ -344,17 +346,15 @@ export const COPY: Record<Lang, CopyDict> = {
       colVenue: 'Venue',
       colFunding: 'Funding APR',
       colLiqDist: 'Liq. Dist',
-      lowestTag: 'Lowest funding',
-      lowestTagSnapshot: 'Lowest (snapshot)',
-      bestShortTag: 'Best for short',
-      bestShortTagSnapshot: 'Best for short (snapshot)',
+      lowestTag: 'Lowest live rate',
+      bestShortTag: 'Best live for short',
       notListed: 'Not listed',
       maxPrefix: 'Max',
       trapChip: '0.5/L Trap',
       soxlProxyNotice: 'SOXL proxy (3-stock 3x basket, upper-bound estimate)',
       shortBasisNotice: 'LONG-basis model estimate',
       disclaimer: 'Not financial advice · Model estimate',
-      backtestPrefix: '150d 5x LONG liq',
+      backtestPrefix: '2026-12-18 test (150d), 5x LONG liq',
       stressTest60dLine: (pctText) =>
         `60-day stress test: ${pctText} liquidation`,
       footerRightWithSource: (sourceLine) =>
@@ -403,6 +403,8 @@ export const COPY: Record<Lang, CopyDict> = {
         : `켜짐 (기본값): 기준 거래소 펀딩(${aprPct} APR)을 스텝마다 반영합니다.`,
     fundingDragDescOff:
       '꺼짐: 펀딩 손익을 제외하고 가격 변동만 시뮬레이션합니다.',
+    fundingDragDescNoLive:
+      '지금은 실시간 펀딩 값이 없어 시뮬레이션에서 펀딩을 제외했습니다.',
     stressTest60dLine: (pct) =>
       `60일까지 보면 청산 확률 ${pct}% (10,000번 시뮬레이션)`,
     mcEngineBadge: (ms) => `10,000 paths in ${ms}ms · Rust WASM`,
@@ -410,8 +412,8 @@ export const COPY: Record<Lang, CopyDict> = {
     mcError: 'Rust WASM 모듈을 불러오지 못했습니다.',
     mcParamsLine: (sigmaPct, nu, fundingActive, aprPct, isSoxl = false) => {
       const volText = isSoxl
-        ? `sigma ${sigmaPct} (기초 1x, 일일 3x 리셋)`
-        : `sigma ${sigmaPct}`;
+        ? `고정 sigma ${sigmaPct} (기초 1x, 일일 3x 리셋)`
+        : `고정 sigma ${sigmaPct}`;
       return fundingActive
         ? `Student-t (nu=${nu}) · ${volText} · 펀딩 ${aprPct} APR`
         : `Student-t (nu=${nu}) · ${volText} · 펀딩 꺼짐`;
@@ -432,17 +434,23 @@ export const COPY: Record<Lang, CopyDict> = {
     snapshotAtShort: '스냅샷 2026-12-18',
     badgeLive: 'Live',
     badgeStale: 'Stale',
-    badgeSnapshot: 'Snapshot',
+    badgeSnapshot: '지난 값',
     badgeOutlier: 'Outlier',
-    snapshotDateShort: '2026-12-18 KST',
+    oldReadingAsOf: '2026-12-18 지난 값',
+    venueBasisNote:
+      '최대 레버리지와 청산 거리는 2026-12-18에 저장한 거래소 규칙 기준입니다. 펀딩은 실시간 값만 비교합니다.',
+    pastModelNote:
+      '이 확률은 2026-12-18에 계산한 과거 모델 결과이며, 현재 가격을 따라 바뀌지 않습니다.',
+    sizingBasisNote:
+      '현재 시장이 아니라 2026-12-18에 저장한 가격 변동폭 기준입니다.',
     verdictLine: (lev, asset, dir, risk20d, tierLabel) =>
-      `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 20일 청산 위험 ${risk20d}% (${tierLabel})`,
+      `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 2026-12-18 모델 기준 20일 청산 위험 ${risk20d}% (${tierLabel})`,
     shareVerdictLine: (lev, asset, dir, risk20d) =>
-      `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 20일 청산 위험 ${risk20d}%`,
+      `${asset} ${lev}배 ${dir === 'LONG' ? '롱' : '숏'}: 20일 청산 위험 ${risk20d}% (2026-12-18 모델)`,
     backtestLine: (date, asset) =>
       asset === 'SOXL'
-        ? `최근 150거래일(SOXL 3x 대용): 5x LONG 보유 시 ${date} 청산`
-        : `최근 150거래일: 5x LONG 보유 시 ${date} 청산`,
+        ? `2026-12-18에 돌린 과거 150거래일 테스트(SOXL 3x 대용): 5x LONG 보유 시 ${date} 청산`
+        : `2026-12-18에 돌린 과거 150거래일 테스트: 5x LONG 보유 시 ${date} 청산`,
     risk5dLabel: '5일 청산 위험',
     risk20dLabel: '20일 청산 위험',
     riskMeterLabel: '20일 위험 게이지',
@@ -455,18 +463,14 @@ export const COPY: Record<Lang, CopyDict> = {
     colVenue: '거래소',
     colFunding: '펀딩 APR',
     colLiqDist: '청산 거리',
-    tagLowestFunding: '최저 펀딩',
-    tagLowestFundingSnapshot: '최저 (스냅샷)',
-    tagBestForShort: '숏 유리',
-    tagBestForShortSnapshot: '숏 유리 (스냅샷)',
+    tagLowestFunding: '실시간 중 최저',
+    tagBestForShort: '실시간 중 숏 유리',
     tagNotListed: '미상장',
     tagExceedsMax: (maxLev) => `최대 ${maxLev}x`,
     tagMax: (maxLev) => `최대 ${maxLev}x`,
     tagTrapActive: '0.5/L 함정',
     negativeFundingLong: '롱이 받음',
     negativeFundingShort: '숏이 지불',
-    fundingRangeSubLabel: '공시 구간',
-    fundingApproxSubLabel: '추정치',
     variationalTrapCaption: (safePct, trapPct) =>
       `Variational 함정 영향: 청산 거리가 ${safePct}(최대 레버리지 MM)에서 ${trapPct}(MM = 0.5/L)로 축소됩니다.`,
     safeSizingTitle: '모델 기준 안전 사이징',
@@ -519,7 +523,7 @@ export const COPY: Record<Lang, CopyDict> = {
     shareCard: {
       risk5d: '5일 청산 위험',
       risk20d: '20일 청산 위험',
-      modelSizingLabel: '모델 기준 안전 사이징',
+      modelSizingLabel: '모델 기준 안전 사이징 (2026-12-18 변동폭)',
       sizingVerdict: (safeNotional, plannedNotional, leverage) =>
         `${leverage}x에서 ${plannedNotional} 대신 ${safeNotional} 이하`,
       safeNotional: '안전 포지션 규모',
@@ -527,17 +531,15 @@ export const COPY: Record<Lang, CopyDict> = {
       colVenue: '거래소',
       colFunding: '펀딩 APR',
       colLiqDist: '청산 거리',
-      lowestTag: '최저 펀딩',
-      lowestTagSnapshot: '최저 (스냅샷)',
-      bestShortTag: '숏 유리',
-      bestShortTagSnapshot: '숏 유리 (스냅샷)',
+      lowestTag: '실시간 중 최저',
+      bestShortTag: '실시간 중 숏 유리',
       notListed: '미상장',
       maxPrefix: '최대',
       trapChip: '0.5/L 함정',
       soxlProxyNotice: 'SOXL 대용 (3종목 3x 바스켓, 상한 추정)',
       shortBasisNotice: '롱 기준 모델 추정치',
       disclaimer: '투자 조언 아님 · 모델 추정치',
-      backtestPrefix: '150일 5x LONG 청산',
+      backtestPrefix: '2026-12-18 테스트(150일), 5x LONG 청산',
       stressTest60dLine: (pctText) =>
         `60일 스트레스 테스트: 청산 확률 ${pctText}`,
       footerRightWithSource: (sourceLine) =>

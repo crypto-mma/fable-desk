@@ -104,6 +104,13 @@ export function SafeSizingCard({
         </div>
       </div>
 
+      <p
+        data-testid="sizing-basis-note"
+        className="text-[12px] leading-[18px] text-[#4E5968]"
+      >
+        {copy.sizingBasisNote}
+      </p>
+
       {safeSizing.guardTriggered && (
         <div
           data-testid="guard-notice"

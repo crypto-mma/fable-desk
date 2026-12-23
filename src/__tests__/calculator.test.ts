@@ -50,94 +50,51 @@ describe('liquidation distance & venue evaluation', () => {
     expect(byVenue.RISEx.listed).toBe(true);
     expect(byVenue.RISEx.fundingAprPct).toBeCloseTo(-135.43, 6);
     expect(byVenue.RISEx.funding8hPct).toBeCloseTo(-135.43 / 1095, 6);
-    expect(byVenue.RISEx.isLowestFunding).toBe(true);
-    expect(byVenue.RISEx.isBestFunding).toBe(true);
-    expect(byVenue.RISEx.fundingTag).toBe('lowest');
-  });
-
-  it('highlights lowest funding venues on LONG including ties on MU', () => {
-    const btcRows = evaluateVenues('BTC', 5, false, 'LONG');
-    expect(btcRows.filter((r) => r.isLowestFunding).map((r) => r.venue)).toEqual([
-      'RISEx',
-    ]);
-
-    const nvdaRows = evaluateVenues('NVDA', 5, false, 'LONG');
-    expect(nvdaRows.filter((r) => r.isLowestFunding).map((r) => r.venue)).toEqual([
-      'RISEx',
-    ]);
-
-    const muRows = evaluateVenues('MU', 5, false, 'LONG');
-    expect(muRows.filter((r) => r.isLowestFunding).map((r) => r.venue)).toEqual([
-      'Pacifica',
-      'Variational',
-      'RISEx',
-    ]);
-
-    const soxlRows = evaluateVenues('SOXL', 5, false, 'LONG');
-    expect(soxlRows.filter((r) => r.isLowestFunding).map((r) => r.venue)).toEqual([
-      'RISEx',
-    ]);
-  });
-
-  it('reverse verification (a): SOXL SHORT never highlights RISEx (-135.43%) and tags Variational (10.29%) as best_short', () => {
-    const soxlShort = evaluateVenues('SOXL', 5, false, 'SHORT');
-    const byVenue = Object.fromEntries(soxlShort.map((r) => [r.venue, r]));
-
-    expect(byVenue.RISEx.isBestFunding).toBe(false);
     expect(byVenue.RISEx.isLowestFunding).toBe(false);
+    expect(byVenue.RISEx.isBestFunding).toBe(false);
     expect(byVenue.RISEx.fundingTag).toBeNull();
-
-    expect(byVenue.Variational.isBestFunding).toBe(true);
-    expect(byVenue.Variational.isLowestFunding).toBe(false);
-    expect(byVenue.Variational.fundingTag).toBe('best_short');
-
-    // Also verify through full desk calculation
-    const desk = calculateDeskResult({
-      asset: 'SOXL',
-      direction: 'SHORT',
-      capitalUsd: 1000,
-      leverage: 5,
-      riskPct: 2,
-      variationalTrap: false,
-    });
-    expect(
-      desk.venues.filter((v) => v.isBestFunding).map((v) => v.venue),
-    ).toEqual(['Variational']);
   });
 
-  it('BTC SHORT highlights equal 10.95% venues over RISEx 1.30%', () => {
-    const btcShort = evaluateVenues('BTC', 5, false, 'SHORT');
-    expect(
-      btcShort.filter((r) => r.isBestFunding).map((r) => r.venue),
-    ).toEqual(['Pacifica', 'Arcus', 'Variational']);
-    expect(
-      btcShort.filter((r) => r.fundingTag === 'best_short').map((r) => r.venue),
-    ).toEqual(['Pacifica', 'Arcus', 'Variational']);
-    const risex = btcShort.find((r) => r.venue === 'RISEx')!;
-    expect(risex.isBestFunding).toBe(false);
-    expect(risex.fundingTag).toBeNull();
+  it('never ranks or tags saved snapshot rates, for any asset or direction', () => {
+    for (const asset of ASSETS) {
+      for (const direction of ['LONG', 'SHORT'] as const) {
+        const rows = evaluateVenues(asset, 5, false, direction);
+        expect(rows.every((r) => r.freshness === 'snapshot')).toBe(true);
+        expect(rows.some((r) => r.isBestFunding || r.isLowestFunding)).toBe(false);
+        expect(rows.every((r) => r.fundingTag === null)).toBe(true);
+      }
+    }
   });
 
-  it('reverse verification (c): Arcus NVDA displays 35~49% with no 8h precision and is excluded from funding rank; Arcus MU displays ~30%', () => {
+  it('dates every past model result and saved value in EN and KO', () => {
+    for (const lang of ['en', 'ko'] as const) {
+      const c = COPY[lang];
+      for (const text of [
+        c.verdictLine(5, 'BTC', 'LONG', 20, c.tierLabels.caution),
+        c.shareVerdictLine(5, 'BTC', 'LONG', 20),
+        c.backtestLine('2026-12-03', 'BTC'),
+        c.backtestLine('2026-06-23', 'SOXL'),
+        c.pastModelNote,
+        c.sizingBasisNote,
+        c.venueBasisNote,
+        c.oldReadingAsOf,
+        c.shareCard.modelSizingLabel,
+        c.shareCard.backtestPrefix,
+      ]) {
+        expect(text).toContain('2026-12-18');
+      }
+    }
+  });
+
+  it('reverse verification (c): Arcus NVDA displays 35~49% with no 8h precision; Arcus MU displays ~30%', () => {
     expect(MARKET_DATA.NVDA.venues.Arcus.fundingRangeLabel).toBe('35~49%');
-    expect(MARKET_DATA.NVDA.venues.Arcus.excludeFromBestFunding).toBe(true);
     expect(MARKET_DATA.MU.venues.Arcus.fundingRangeLabel).toBe('~30%');
 
     const nvdaLong = evaluateVenues('NVDA', 5, false, 'LONG');
     const arcusNvdaLong = nvdaLong.find((r) => r.venue === 'Arcus')!;
     expect(arcusNvdaLong.fundingRangeLabel).toBe('35~49%');
-    expect(arcusNvdaLong.excludeFromBestFunding).toBe(true);
     expect(arcusNvdaLong.funding8hPct).toBeNull();
     expect(arcusNvdaLong.isBestFunding).toBe(false);
-
-    // Even on NVDA SHORT (where Arcus midpoint 42% > Pacifica 27.26%), Arcus is excluded
-    const nvdaShort = evaluateVenues('NVDA', 5, false, 'SHORT');
-    const arcusNvdaShort = nvdaShort.find((r) => r.venue === 'Arcus')!;
-    expect(arcusNvdaShort.isBestFunding).toBe(false);
-    expect(arcusNvdaShort.fundingTag).toBeNull();
-    expect(
-      nvdaShort.filter((r) => r.isBestFunding).map((r) => r.venue),
-    ).toEqual(['Pacifica']);
 
     const muLong = evaluateVenues('MU', 5, false, 'LONG');
     const arcusMu = muLong.find((r) => r.venue === 'Arcus')!;
@@ -367,8 +324,6 @@ describe('i18n helpers & copy polish', () => {
     expect(COPY.ko.mcParamsLine('45%', '5.0', true, '+10.3%', true)).toContain(
       '기초 1x, 일일 3x 리셋',
     );
-    expect(COPY.en.tagLowestFundingSnapshot).toBe('Lowest (snapshot)');
-    expect(COPY.ko.tagLowestFundingSnapshot).toBe('최저 (스냅샷)');
     expect(COPY.en.shareCard.stressTest60dLine('34%')).toBe(
       '60-day stress test: 34% liquidation',
     );

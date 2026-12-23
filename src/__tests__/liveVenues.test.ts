@@ -294,7 +294,29 @@ describe('liveVenues funding annualization, outlier detection, and freshness', (
       }),
     };
 
-    // LONG: Variational (-50%, outlier spread) must NOT win lowest funding; RISEx (1.30%, non-outlier) wins.
+    // Only one trusted live reading: nothing is ranked, but it still feeds the simulation.
+    const single = evaluateVenues('BTC', 5, false, 'LONG', feeds, t0);
+    expect(single.some((r) => r.isBestFunding)).toBe(false);
+    expect(selectRefFundingAprPct(single)).toBeCloseTo(10.95, 4);
+
+    feeds.RISEx = {
+      ...feeds.RISEx,
+      source: 'live',
+      fetchedAtMs: t0,
+      quotes: parseRisexPayload({
+        data: {
+          markets: [
+            {
+              base_asset_symbol: 'BTC',
+              funding_rate_8h: '0.0000118721', // +1.30%
+              mark_price: '95000',
+            },
+          ],
+        },
+      }),
+    };
+
+    // LONG: Variational (-50%, outlier spread) must NOT win lowest funding; live RISEx (1.30%) wins.
     const longRows = evaluateVenues('BTC', 5, false, 'LONG', feeds, t0);
     const longByVenue = Object.fromEntries(longRows.map((r) => [r.venue, r]));
     expect(longByVenue.Variational.isOutlier).toBe(true);
@@ -304,6 +326,11 @@ describe('liveVenues funding annualization, outlier detection, and freshness', (
     expect(longByVenue.RISEx.isBestFunding).toBe(true);
     expect(longByVenue.RISEx.fundingTag).toBe('lowest');
     expect(selectRefFundingAprPct(longRows)).toBeCloseTo(1.3, 4);
+
+    // Every reading expired: no ranking and no reference rate.
+    const expired = evaluateVenues('BTC', 5, false, 'LONG', feeds, t0 + 11 * 60_000);
+    expect(expired.some((r) => r.isBestFunding)).toBe(false);
+    expect(selectRefFundingAprPct(expired)).toBeNull();
 
     // SHORT: Arcus (+438%, outlier funding) must NOT win best_short; Pacifica (10.95%, non-outlier) wins.
     const shortRows = evaluateVenues('BTC', 5, false, 'SHORT', feeds, t0);
